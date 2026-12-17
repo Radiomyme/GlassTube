@@ -54,6 +54,8 @@ public final class LibraryViewModel {
     private let api: any InnerTubeAPIProtocol
     private let localHistory: LocalWatchHistoryStore
     private let subscriptionState: SubscriptionStateStore
+    /// The channels followed on the device, which signed-out Subscriptions and Channels show.
+    private let localSubscriptions: LocalSubscriptionStore
     private var nextPageToken: String?
     private var hasAuthToken = false
     /// Settings › History off: the History section shows nothing.
@@ -69,12 +71,14 @@ public final class LibraryViewModel {
     public init(
         api: any InnerTubeAPIProtocol, section: Section = .subscriptions,
         localHistory: LocalWatchHistoryStore = .shared,
-        subscriptionState: SubscriptionStateStore = .shared
+        subscriptionState: SubscriptionStateStore = .shared,
+        localSubscriptions: LocalSubscriptionStore = .shared
     ) {
         self.api = api
         self.section = section
         self.localHistory = localHistory
         self.subscriptionState = subscriptionState
+        self.localSubscriptions = localSubscriptions
         observeChanges()
     }
 
@@ -194,7 +198,7 @@ public final class LibraryViewModel {
                 let group = try await api.fetchSubscriptions(continuationToken: nil)
                 return Content(videos: Self.newestFirst(group.videos), nextPageToken: group.nextPageToken)
             }
-            return Content(videos: Self.newestFirst(await LocalSubscriptionFeedService.shared.fetchFeed(api: api)))
+            return Content(videos: Self.newestFirst(await LocalSubscriptionFeedService.shared.fetchFeed(store: localSubscriptions, api: api)))
         case .history:
             guard historyEnabled else { return Content() }
             // #150: YouTube doesn't reliably credit watches to the account for device-code
@@ -218,7 +222,7 @@ public final class LibraryViewModel {
             if hasAuthToken {
                 return Content(channels: try await api.fetchSubscribedChannels())
             }
-            let local = await LocalSubscriptionStore.shared.allChannelsSortedBySubscriptionDate()
+            let local = await localSubscriptions.allChannelsSortedBySubscriptionDate()
             return Content(channels: local.map { $0.toChannel() })
         }
     }
@@ -311,8 +315,10 @@ public final class LibraryViewModel {
                 owner.reload()
             })
         observerTasks.append(
-            observeNotifications(named: .localSubscriptionsDidChange, for: self) { owner, _ in
-                owner.applyLocalFollowChange()
+            observeNotifications(named: .localSubscriptionsDidChange, for: self) { owner, note in
+                guard let channelId = note.userInfo?["channelId"] as? String else { return }
+                owner.applyLocalFollowChange(
+                    channelId: channelId, followed: note.userInfo?["followed"] as? Bool ?? false)
             })
     }
 
@@ -323,12 +329,22 @@ public final class LibraryViewModel {
         reload()
     }
 
-    /// Signed out, Subscriptions and Channels show the channels followed on the device: a
-    /// follow or unfollow made in this app reloads them. Before the first load, nothing: that
-    /// load reads the new list.
-    func applyLocalFollowChange() {
-        guard !hasAuthToken, loadTask != nil, section == .subscriptions || section == .channels else { return }
-        reload()
+    /// Signed out, Subscriptions and Channels show the channels followed on the device. An
+    /// unfollow drops the channel in place, so the list keeps its scroll position; a follow
+    /// reloads, as only a load brings the new channel and its videos. Before the first load,
+    /// nothing: that load reads the new list.
+    func applyLocalFollowChange(channelId: String, followed: Bool) {
+        guard !hasAuthToken, loadTask != nil else { return }
+        switch section {
+        case .channels where !followed:
+            channels.removeAll { $0.id == channelId }
+        case .subscriptions where !followed:
+            videos.removeAll { $0.channelId == channelId }
+        case .channels, .subscriptions:
+            reload()
+        default:
+            break
+        }
     }
 
     /// Keeps the open Channels or Subscriptions section in step with a subscribe or

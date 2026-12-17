@@ -162,22 +162,43 @@ struct LibraryViewModelTests {
     @Test("signed out, a follow made in the app reloads Channels; signed in or not loaded yet, nothing")
     func localFollowReloads() async {
         let mock = MockInnerTubeAPI()
-        let vm = LibraryViewModel(api: mock, section: .channels)
-        vm.applyLocalFollowChange()
+        let local = LocalSubscriptionStore(suiteName: scratchSuiteName("library-follow"))
+        let vm = LibraryViewModel(api: mock, section: .channels, localSubscriptions: local)
+        vm.applyLocalFollowChange(channelId: "UCa", followed: true)
         #expect(vm.loadTask == nil)
 
         vm.loadIfNeeded()
         await vm.loadTask?.value
         let firstLoad = vm.loadTask
-        vm.applyLocalFollowChange()
+        await local.follow(LocalChannel(id: "UCa", title: "A"))
+        vm.applyLocalFollowChange(channelId: "UCa", followed: true)
         #expect(vm.loadTask != firstLoad)
         await vm.loadTask?.value
+        #expect(vm.channels.map(\.id) == ["UCa"])
 
         await vm.updateAuthToken("token")
         await vm.loadTask?.value
         let signedInLoad = vm.loadTask
-        vm.applyLocalFollowChange()
+        vm.applyLocalFollowChange(channelId: "UCb", followed: true)
         #expect(vm.loadTask == signedInLoad)
+    }
+
+    @Test("signed out, an unfollow drops the channel in place, without a reload that resets the scroll")
+    func localUnfollowInPlace() async {
+        let local = LocalSubscriptionStore(suiteName: scratchSuiteName("library-unfollow"))
+        await local.follow(LocalChannel(id: "UCa", title: "A"))
+        await local.follow(LocalChannel(id: "UCb", title: "B"))
+        let vm = LibraryViewModel(api: MockInnerTubeAPI(), section: .channels, localSubscriptions: local)
+        vm.loadIfNeeded()
+        await vm.loadTask?.value
+        let shownLoad = vm.loadTask
+        #expect(Set(vm.channels.map(\.id)) == ["UCa", "UCb"])
+
+        vm.applyLocalFollowChange(channelId: "UCa", followed: false)
+
+        #expect(vm.loadTask == shownLoad)
+        #expect(!vm.isLoading)
+        #expect(vm.channels.map(\.id) == ["UCb"])
     }
 
     @Test("Library isn't loaded before it is shown")

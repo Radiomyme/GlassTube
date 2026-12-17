@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import SmartTubeCore
 
@@ -72,9 +73,12 @@ struct LocalSubscriptionStoreTests {
     func postsChanges() async {
         let center = NotificationCenter()
         let store = LocalSubscriptionStore(suiteName: scratchSuiteName("test-post"), notificationCenter: center)
-        let posted = PostedFollows()
+        // Mutex needs macOS 15; the package's floor is 14.
+        let posted = OSAllocatedUnfairLock<[PostedFollow]>(initialState: [])
         let observer = center.addObserver(forName: .localSubscriptionsDidChange, object: nil, queue: nil) { note in
-            posted.userInfos.append(note.userInfo ?? [:])
+            let follow = PostedFollow(
+                channelId: note.userInfo?["channelId"] as? String, followed: note.userInfo?["followed"] as? Bool)
+            posted.withLock { $0.append(follow) }
         }
         defer { center.removeObserver(observer) }
 
@@ -83,8 +87,10 @@ struct LocalSubscriptionStoreTests {
         await store.unfollow(channelId: "UCa")
         await store.unfollow(channelId: "UCa")
 
-        #expect(posted.userInfos.map { $0["channelId"] as? String } == ["UCa", "UCa"])
-        #expect(posted.userInfos.map { $0["followed"] as? Bool } == [true, false])
+        #expect(
+            posted.withLock { $0 } == [
+                PostedFollow(channelId: "UCa", followed: true), PostedFollow(channelId: "UCa", followed: false),
+            ])
     }
 
     // MARK: - allChannels sort
@@ -192,7 +198,8 @@ struct LocalSubscriptionStoreTests {
     }
 }
 
-/// Collects the store's `.localSubscriptionsDidChange` posts (delivered synchronously on post).
-private final class PostedFollows: @unchecked Sendable {
-    var userInfos: [[AnyHashable: Any]] = []
+/// One `.localSubscriptionsDidChange` post's userInfo, as Sendable values the lock can hold.
+private struct PostedFollow: Equatable, Sendable {
+    let channelId: String?
+    let followed: Bool?
 }
