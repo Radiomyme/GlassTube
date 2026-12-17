@@ -16,28 +16,6 @@ private let cacheLog = Logger(subsystem: appSubsystem, category: "PreloadCache")
 //     if the cache holds fresh data you avoid all network calls.
 //  3. After a live fetch, store results with `store(...)`.
 
-// MARK: - PrefetchPriority
-
-/// Priority tiers for the prefetch queue.
-/// Higher raw values are dispatched first.
-public enum PrefetchPriority: Int, Comparable, CaseIterable, Sendable {
-    case speculative = 0  // likely next video: autoplay's next, upcoming Shorts
-    case immediate = 1  // the next queue video
-
-    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
-}
-
-// MARK: - PrefetchRequest
-
-private struct PrefetchRequest: Sendable {
-    let videoId: String
-    let sponsorCategories: Set<SponsorSegment.Category>
-    let authToken: String?
-    let deArrowEnabled: Bool
-    let priority: PrefetchPriority
-    let enqueuedAt: Date
-}
-
 public actor VideoPreloadCache {
 
     // MARK: - Singleton
@@ -130,7 +108,7 @@ public actor VideoPreloadCache {
     // MARK: - Network-aware throttling (Phase K)
 
     nonisolated private let pathMonitor = NWPathMonitor()
-    private var currentPath: NWPath?
+    private(set) var currentPath: NWPath?
 
     /// `shared` uses the defaults; tests pass stubbed services, their own disk directory and
     /// `monitorsNetworkPath: false` (no path update, so the Wi-Fi worker cap applies).
@@ -185,34 +163,21 @@ public actor VideoPreloadCache {
         guard gate.allows(videoId: videoId, now: .init()) else { return }
         if let entry = playerInfoCache[videoId], !entry.isExpired { return }
         if prefetchTasks[videoId] != nil { return }
-        // If already queued, upgrade priority if higher and re-sort
-        if let idx = prefetchQueue.firstIndex(where: { $0.videoId == videoId }) {
-            if priority > prefetchQueue[idx].priority {
-                prefetchQueue[idx] = PrefetchRequest(
-                    videoId: videoId,
-                    sponsorCategories: sponsorCategories,
-                    authToken: authToken,
-                    deArrowEnabled: deArrowEnabled,
-                    priority: priority,
-                    enqueuedAt: prefetchQueue[idx].enqueuedAt
-                )
+        var request = PrefetchRequest(
+            videoId: videoId, sponsorCategories: sponsorCategories, authToken: authToken,
+            deArrowEnabled: deArrowEnabled, priority: priority, enqueuedAt: .init())
+        // Already queued: moved up when this priority is higher, keeping its place in time.
+        if let index = prefetchQueue.firstIndex(where: { $0.videoId == videoId }) {
+            if priority > prefetchQueue[index].priority {
+                request.enqueuedAt = prefetchQueue[index].enqueuedAt
+                prefetchQueue[index] = request
                 prefetchQueue.sort { $0.priority > $1.priority }
             }
             return
         }
-        if prefetchQueue.count >= Self.maxQueueDepth {
-            prefetchQueue.removeLast()
-        }
-        let request = PrefetchRequest(
-            videoId: videoId,
-            sponsorCategories: sponsorCategories,
-            authToken: authToken,
-            deArrowEnabled: deArrowEnabled,
-            priority: priority,
-            enqueuedAt: .init()
-        )
-        let insertIdx = prefetchQueue.firstIndex(where: { $0.priority < priority }) ?? prefetchQueue.endIndex
-        prefetchQueue.insert(request, at: insertIdx)
+        if prefetchQueue.count >= Self.maxQueueDepth { prefetchQueue.removeLast() }
+        let insertIndex = prefetchQueue.firstIndex { $0.priority < priority } ?? prefetchQueue.endIndex
+        prefetchQueue.insert(request, at: insertIndex)
         let qDepth = prefetchQueue.count
         let wCount = activeWorkerCount
         cacheLog.notice(
@@ -237,39 +202,6 @@ public actor VideoPreloadCache {
     private func updatePath(_ path: NWPath) {
         currentPath = path
         drainQueue()
-    }
-
-    /// Maximum concurrent prefetch workers for the current network path.
-    /// Returns 0 when offline — new prefetches are paused but in-flight tasks continue.
-    var networkCap: Int {  // internal for tests
-        guard let path = currentPath, path.status == .satisfied else {
-            // No path yet or path unsatisfied — allow WiFi workers until first update.
-            return currentPath == nil ? Self.maxWorkersWiFi : 0
-        }
-        if path.isConstrained || path.isExpensive {
-            return Self.maxWorkersCellular
-        }
-        return Self.maxWorkersWiFi
-    }
-
-    /// Data types allowed for prefetch on the current network path.
-    /// Cellular/expensive paths skip large cosmetic fetches (deArrow). End cards are never
-    /// prefetched: they need a second `/player` request (Web client) per card, and are only
-    /// shown at the end of a video, so the live load fetches them when the video plays.
-    var allowedPrefetchDataTypes: Set<String> {  // internal for tests
-        guard let path = currentPath, path.status == .satisfied else {
-            return currentPath == nil
-                ? ["playerInfo", "nextInfo", "sponsorSegments", "deArrowBranding"] : []
-        }
-        if path.isConstrained || path.isExpensive {
-            return ["playerInfo", "nextInfo", "sponsorSegments"]
-        }
-        return ["playerInfo", "nextInfo", "sponsorSegments", "deArrowBranding"]
-    }
-
-    /// `allowedPrefetchDataTypes` without the DeArrow lookup when DeArrow is off.
-    func prefetchDataTypes(deArrowEnabled: Bool) -> Set<String> {  // internal for tests
-        deArrowEnabled ? allowedPrefetchDataTypes : allowedPrefetchDataTypes.subtracting(["deArrowBranding"])
     }
 
     /// Starts worker tasks up to the current cap until the queue is empty.
@@ -342,27 +274,11 @@ public actor VideoPreloadCache {
     /// returned even when stale, with the type added to `staleFields` — so callers can
     /// use the value immediately and revalidate in the background.
     public func consume(videoId: String) -> CachedVideoData {
-        // Warm up from disk. Disk entries use storedAt: .distantPast so SWR treats them as stale and revalidates.
-        if nextInfoCache[videoId] == nil,
-            let fromDisk = disk.load(NextInfo.self, videoId: videoId, dataType: "nextInfo")
-        {
-            nextInfoCache[videoId] = CacheEntry(value: fromDisk, storedAt: .distantPast, ttl: Self.nextInfoTTL)
-        }
-        if endCardsCache[videoId] == nil,
-            let fromDisk = disk.load([EndCard].self, videoId: videoId, dataType: "endCards")
-        {
-            endCardsCache[videoId] = CacheEntry(value: fromDisk, storedAt: .distantPast, ttl: Self.endCardsTTL)
-        }
-        if sponsorCache[videoId] == nil,
-            let fromDisk = disk.load([SponsorSegment].self, videoId: videoId, dataType: "sponsorSegments")
-        {
-            sponsorCache[videoId] = CacheEntry(value: fromDisk, storedAt: .distantPast, ttl: Self.sponsorTTL)
-        }
-        if deArrowCache[videoId] == nil,
-            let fromDisk = disk.load(DeArrowService.BrandingInfo.self, videoId: videoId, dataType: "deArrowBranding")
-        {
-            deArrowCache[videoId] = CacheEntry(value: fromDisk, storedAt: .distantPast, ttl: Self.deArrowTTL)
-        }
+        // Disk entries count as stale (stored at .distantPast), so they are revalidated.
+        warm(&nextInfoCache, videoId: videoId, dataType: "nextInfo", ttl: Self.nextInfoTTL)
+        warm(&endCardsCache, videoId: videoId, dataType: "endCards", ttl: Self.endCardsTTL)
+        warm(&sponsorCache, videoId: videoId, dataType: "sponsorSegments", ttl: Self.sponsorTTL)
+        warm(&deArrowCache, videoId: videoId, dataType: "deArrowBranding", ttl: Self.deArrowTTL)
         // A miss must not enter the LRU order: it would push out videos that are cached.
         if hasEntry(for: videoId) { touch(videoId) }
         var staleFields = Set<CachedVideoData.DataType>()
@@ -553,6 +469,16 @@ public actor VideoPreloadCache {
             prefetchTasks[evict]?.cancel()
             prefetchTasks.removeValue(forKey: evict)
         }
+    }
+
+    /// Loads `videoId`'s `dataType` from disk into `cache` when memory has none.
+    private func warm<T: Codable & Sendable>(
+        _ cache: inout [String: CacheEntry<T>], videoId: String, dataType: String, ttl: TimeInterval
+    ) {
+        guard cache[videoId] == nil, let fromDisk = disk.load(T.self, videoId: videoId, dataType: dataType) else {
+            return
+        }
+        cache[videoId] = CacheEntry(value: fromDisk, storedAt: .distantPast, ttl: ttl)
     }
 
     private func fresh<T: Sendable>(_ entry: CacheEntry<T>?) -> T? {
