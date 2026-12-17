@@ -7,224 +7,183 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 extension InnerTubeAPI {
 
-    // Mirrors Android's TileItem: getVideoId(), getTitle(), getThumbnails(), getBadgeText(), getChannelId().
+    /// A TVHTML5 `tileRenderer` as a video, nil for ads, other tile types and members-only
+    /// videos. Mirrors Android's TileItem: getVideoId(), getTitle(), getThumbnails(),
+    /// getBadgeText(), getChannelId().
     nonisolated func parseTileRenderer(_ tile: [String: Any]) -> Video? {
-        // Ads and other tile types (nil or non-video contentType) are dropped and logged.
-        // TILE_CONTENT_TYPE_REEL is accepted too: TV tiles for Shorts use it.
-        let contentType = tile["contentType"] as? String
-        switch contentType {
-        case "TILE_CONTENT_TYPE_VIDEO", "TILE_CONTENT_TYPE_REEL":
-            break
-        default:
-            if let ct = contentType {
-                tubeLog.notice("parseTileRenderer: dropping tile contentType=\(ct, privacy: .public)")
-            }
-            return nil
-        }
-
-        // Newer TVHTML5 history/subs responses sometimes nest it under innertubeCommand, or use
-        // navigationEndpoint instead of onSelectCommand — try all paths so regular history
-        // videos are not silently dropped (leaving only reelItemRenderer Shorts visible).
-        // videoId resolution order (most to least common in TVHTML5 history/subs responses):
-        // 1. onSelectCommand.reelWatchEndpoint, then .innertubeCommand.reelWatchEndpoint
-        // 2. navigationEndpoint.reelWatchEndpoint, then .innertubeCommand.reelWatchEndpoint
-        // 3. onSelectCommand.watchEndpoint, then .innertubeCommand.watchEndpoint
-        // 4. navigationEndpoint.watchEndpoint
-        // 5. tile.contentId — confirmed by live log: TVHTML5 history tiles with
-        //    commandExecutorCommand store the id directly here.
-        let onSelectCommand = tile["onSelectCommand"] as? [String: Any]
-        let navigationEndpoint = tile["navigationEndpoint"] as? [String: Any]
-        let reelWatchEndpoint = Self.nestedEndpoint("reelWatchEndpoint", in: [onSelectCommand, navigationEndpoint])
-        let watchEndpoint: [String: Any]? = {
-            if let ep = onSelectCommand?["watchEndpoint"] as? [String: Any] { return ep }
-            if let inner = onSelectCommand?["innertubeCommand"] as? [String: Any],
-                let ep = inner["watchEndpoint"] as? [String: Any]
-            {
-                return ep
-            }
-            if let ep = navigationEndpoint?["watchEndpoint"] as? [String: Any] { return ep }
-            return nil
-        }()
+        guard Self.isVideoTile(tile) else { return nil }
+        // The video ID, most to least common in TVHTML5 history and subscription responses:
+        // 1. reelWatchEndpoint on onSelectCommand, then navigationEndpoint (each directly or
+        //    under its innertubeCommand)
+        // 2. watchEndpoint, in the same places
+        // 3. tile.contentId: TVHTML5 history tiles with commandExecutorCommand keep it there
+        //    (confirmed by live log).
+        // Newer responses nest the endpoints under innertubeCommand or use navigationEndpoint
+        // instead of onSelectCommand: without every path, regular history videos are silently
+        // dropped, leaving only the reelItemRenderer Shorts.
+        let commands = [tile["onSelectCommand"], tile["navigationEndpoint"]].map { $0 as? [String: Any] }
+        let reelWatchEndpoint = Self.nestedEndpoint("reelWatchEndpoint", in: commands)
+        let watchEndpoint = Self.nestedEndpoint("watchEndpoint", in: commands)
         guard
             let videoId = reelWatchEndpoint?["videoId"] as? String
                 ?? watchEndpoint?["videoId"] as? String
                 ?? (tile["contentId"] as? String)
-        else {
+        else { return nil }
+
+        let tileMetadata = (tile["metadata"] as? [String: Any])?["tileMetadataRenderer"] as? [String: Any]
+        // The lines after the channel line: view count, published date, members-only text.
+        let secondaryLineItems = Self.secondaryLineItems(of: tileMetadata)
+        let tileHeader = (tile["header"] as? [String: Any])?["tileHeaderRenderer"] as? [String: Any]
+        let overlays = tileHeader?["thumbnailOverlays"] as? [[String: Any]]
+        if isMembersOnlyTile(overlays: overlays, tileMetadata: tileMetadata, secondaryLineItems: secondaryLineItems) {
+            tubeLog.notice("parseTileRenderer: dropping members-only tile id=\(videoId, privacy: .public)")
             return nil
         }
 
-        // setVideoId: the playlist-entry token (not the video ID); removal from Watch Later needs it.
-        // TV tiles only nest it as `playlistSetVideoId`, else search the tile (Watch Later tiles may
-        // not name a playlist).
-        let setVideoId =
-            watchEndpoint?["playlistSetVideoId"] as? String
-            ?? reelWatchEndpoint?["playlistSetVideoId"] as? String
-            ?? Self.findPlaylistEntryToken(in: tile)
-
-        // title: metadata.tileMetadataRenderer.title — Android: TileItem.getTitle()
-        let tileMetadata = (tile["metadata"] as? [String: Any])?["tileMetadataRenderer"] as? [String: Any]
-        let title = (tileMetadata?["title"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-
-        // channelTitle: tileMetadataRenderer.lines[0].lineRenderer.items[0].lineItemRenderer.text.
-        // Android's TileItem.getUserName() returns null; this is a best-effort extraction.
-        let channelTitle: String = {
-            guard let lines = tileMetadata?["lines"] as? [[String: Any]],
-                let firstLine = lines.first,
-                let lineRenderer = firstLine["lineRenderer"] as? [String: Any],
-                let items = lineRenderer["items"] as? [[String: Any]],
-                let firstItem = items.first,
-                let lineItemRenderer = firstItem["lineItemRenderer"] as? [String: Any],
-                let text = lineItemRenderer["text"] as? [String: Any]
-            else { return "" }
-            return extractText(text) ?? ""
-        }()
-        // The lines after the channel line: view count, published date, members-only text.
-        let secondaryLineItems = Self.secondaryLineItems(of: tileMetadata)
-
-        let channelId = Self.tileChannelId(tile, watchEndpoint: watchEndpoint)
-
-        // thumbnail: header.tileHeaderRenderer.thumbnail.thumbnails — Android: TileItem.getThumbnails()
-        let tileHeader = (tile["header"] as? [String: Any])?["tileHeaderRenderer"] as? [String: Any]
+        // Thumbnail: header.tileHeaderRenderer.thumbnail.thumbnails (Android: getThumbnails()).
         let thumbnails = (tileHeader?["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
-        let thumbURL = Self.lastThumbnailURL(in: thumbnails)
+        // Length: the overlays' thumbnailOverlayTimeStatusRenderer text (Android: getBadgeText()).
+        let timeStatuses = overlays?.compactMap { $0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any] } ?? []
+        let duration = timeStatuses.lazy
+            .compactMap { ($0["text"] as? [String: Any]).flatMap { self.extractText($0) } }
+            .first.flatMap { parseDuration($0) }
+        let timeStatusStyles = timeStatuses.compactMap { $0["style"] as? String }
+        let published = tilePublishedDate(in: secondaryLineItems, videoId: videoId)
 
-        // duration: header.tileHeaderRenderer.thumbnailOverlays[].thumbnailOverlayTimeStatusRenderer.text
-        // Android: TileItem.getBadgeText()
-        let overlays = tileHeader?["thumbnailOverlays"] as? [[String: Any]]
-        let lengthText = overlays?.compactMap {
-            ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any]).flatMap {
-                ($0["text"] as? [String: Any]).flatMap { extractText($0) }
-            }
-        }.first
-        let duration = lengthText.flatMap { parseDuration($0) }
+        return Video(
+            id: videoId,
+            title: (tileMetadata?["title"] as? [String: Any]).flatMap { extractText($0) } ?? "",
+            channelTitle: tileChannelTitle(tileMetadata),
+            channelId: Self.tileChannelId(tile, watchEndpoint: watchEndpoint),
+            thumbnailURL: Self.lastThumbnailURL(in: thumbnails),
+            duration: duration,
+            // One secondary line usually reads "N views" or a compact "1.2K views".
+            viewCount: secondaryLineItems.lazy
+                .compactMap { ($0["text"] as? [String: Any]).flatMap { self.extractText($0) } }
+                .compactMap { self.extractViewCount($0) }
+                .first,
+            publishedAt: published.date,
+            publishedTimeText: published.text,
+            // A LIVE time-status style (Android: isLive()).
+            isLive: timeStatusStyles.contains("LIVE"),
+            isUpcoming: published.isUpcoming,
+            isShort: Self.isShortTile(
+                tile, videoId: videoId, hasReelEndpoint: reelWatchEndpoint != nil, watchEndpoint: watchEndpoint,
+                timeStatusStyles: timeStatusStyles, thumbnails: thumbnails, duration: duration),
+            // percentDurationWatched of the resume overlay, the same path as WEB's.
+            watchProgress: Self.resumePlaybackProgress(in: overlays),
+            setVideoId: Self.tileEntryToken(tile, watchEndpoint: watchEndpoint, reelWatchEndpoint: reelWatchEndpoint),
+            badges: [],
+            feedbackPanel: FeedbackPanelRef.parse(fromTile: tile)
+        )
+    }
 
-        // percentWatched: thumbnailOverlays[].thumbnailOverlayResumePlaybackRenderer.percentDurationWatched
-        // (same path as WEB, used for watch-again resume)
-        let watchProgress = Self.resumePlaybackProgress(in: overlays)
+    /// Whether `tile` is a video or a Short (TV tiles for Shorts use TILE_CONTENT_TYPE_REEL).
+    /// Ads and other tile types are dropped, logged.
+    private nonisolated static func isVideoTile(_ tile: [String: Any]) -> Bool {
+        let contentType = tile["contentType"] as? String
+        if contentType == "TILE_CONTENT_TYPE_VIDEO" || contentType == "TILE_CONTENT_TYPE_REEL" { return true }
+        if let contentType {
+            tubeLog.notice("parseTileRenderer: dropping tile contentType=\(contentType, privacy: .public)")
+        }
+        return false
+    }
 
-        // isLive: thumbnailOverlay style == "LIVE" — Android: TileItem.isLive()
-        let isLive =
-            overlays?.contains {
-                ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any])?["style"] as? String == "LIVE"
-            } ?? false
+    /// The playlist-entry token, not the video ID: removal from Watch Later needs it. TV tiles
+    /// only nest it as `playlistSetVideoId`, else it is searched for in the tile (Watch Later
+    /// tiles may not name a playlist).
+    private nonisolated static func tileEntryToken(
+        _ tile: [String: Any], watchEndpoint: [String: Any]?, reelWatchEndpoint: [String: Any]?
+    ) -> String? {
+        watchEndpoint?["playlistSetVideoId"] as? String
+            ?? reelWatchEndpoint?["playlistSetVideoId"] as? String
+            ?? findPlaylistEntryToken(in: tile)
+    }
 
-        // isShorts: style == "TILE_STYLE_YTLR_SHORTS" — Android: TileItem.isShorts()
-        // Secondary signals (in priority order):
-        //  • reelWatchEndpoint present on onSelectCommand/navigationEndpoint — definitive for Shorts
-        //    tiles that carry neither TILE_STYLE_YTLR_SHORTS nor the overlay SHORTS style.
-        //  • thumbnailOverlayTimeStatusRenderer.style == "SHORTS" — older TV subs feed fallback.
-        //  • ustreamerConfig == "GgIIBQ==" — encodes proto(field3{field1:5}); value 5 is YouTube's
-        //    CONTENT_TYPE_SHORTS hint embedded in the watchEndpoint. Observed on Shorts tiles that
-        //    carry none of the other signals (TILE_STYLE_YTLR_DEFAULT, watchEndpoint not reel,
-        //    landscape thumbnail). Regular videos carry value 1 ("GgIIAQ==") or omit the field.
-        //  • Portrait thumbnail (height > width) — Shorts have 9:16 thumbnails; news/sports clips
-        //    are always landscape 16:9, so this signal has zero false-positive risk for those.
-        let isVerticalThumbnail = Self.hasPortraitThumbnail(in: thumbnails)
+    /// The text of the first item of the first metadata line, best effort: Android's
+    /// TileItem.getUserName() returns null.
+    private nonisolated func tileChannelTitle(_ tileMetadata: [String: Any]?) -> String {
+        let firstLine = (tileMetadata?["lines"] as? [[String: Any]])?.first
+        let firstItem = ((firstLine?["lineRenderer"] as? [String: Any])?["items"] as? [[String: Any]])?.first
+        guard let text = (firstItem?["lineItemRenderer"] as? [String: Any])?["text"] as? [String: Any] else {
+            return ""
+        }
+        return extractText(text) ?? ""
+    }
+
+    /// Whether a tile is a Short. Its style TILE_STYLE_YTLR_SHORTS says so (Android:
+    /// TileItem.isShorts()); so does any of these, for tiles without it:
+    ///  • a reelWatchEndpoint: definitive for Shorts tiles with neither that style nor the
+    ///    SHORTS overlay;
+    ///  • a SHORTS time-status style: the older TV subscription feed's;
+    ///  • ustreamerConfig "GgIIBQ==", which encodes proto(field3{field1:5}), 5 being YouTube's
+    ///    CONTENT_TYPE_SHORTS hint in the watchEndpoint. Seen on Shorts tiles with none of the
+    ///    other signals (TILE_STYLE_YTLR_DEFAULT, no reel endpoint, landscape thumbnail);
+    ///    regular videos carry 1 ("GgIIAQ==") or nothing. YouTube also attaches it to long
+    ///    videos in Shorts-adjacent shelves (subscription Shorts shelf, history, home), so it
+    ///    counts only within the maximum Shorts length (`ShortsLength`), or with no length;
+    ///  • a portrait thumbnail within that length: Shorts are 9:16, while news and sports clips
+    ///    are always landscape.
+    private nonisolated static func isShortTile(
+        _ tile: [String: Any], videoId: String, hasReelEndpoint: Bool, watchEndpoint: [String: Any]?,
+        timeStatusStyles: [String], thumbnails: [[String: Any]]?, duration: TimeInterval?
+    ) -> Bool {
+        let tileStyle = tile["style"] as? String
+        let isVerticalThumbnail = hasPortraitThumbnail(in: thumbnails)
         let ustreamerConfig = watchEndpoint?["ustreamerConfig"] as? String
-        // GgIIBQ== encodes CONTENT_TYPE_SHORTS, but YouTube also attaches it to long-form
-        // videos that appear in Shorts-adjacent shelves (subscription Shorts shelf, history,
-        // home recommendations). Guard with the maximum Shorts length (`ShortsLength`)
-        // so only genuine Shorts are matched. When duration is unknown (nil),
-        // default to trusting the signal.
         let isUstreamerShorts = ustreamerConfig == "GgIIBQ==" && ShortsLength.fits(duration, unknown: true)
-
         let isShort =
-            (tile["style"] as? String) == "TILE_STYLE_YTLR_SHORTS"
-            || reelWatchEndpoint != nil
-            || overlays?.contains {
-                ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any])?["style"] as? String == "SHORTS"
-            } ?? false
-            || isUstreamerShorts
-            || (isVerticalThumbnail && ShortsLength.fits(duration, unknown: true))
-
+            tileStyle == "TILE_STYLE_YTLR_SHORTS" || hasReelEndpoint || timeStatusStyles.contains("SHORTS")
+            || isUstreamerShorts || (isVerticalThumbnail && ShortsLength.fits(duration, unknown: true))
         if isUstreamerShorts {
             tubeLog.debug(
                 "tileRenderer isShort=true id=\(videoId, privacy: .public) signal=ustreamerConfig(\(ustreamerConfig ?? "", privacy: .public))"
             )
         }
-
-        // Diagnostic: log every TV-feed tile's Short signals so Console shows exactly
-        // which signals are (or aren't) present, even for non-Short tiles.
-        let overlayStyle =
-            overlays?.compactMap {
-                ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any])?["style"] as? String
-            }.first ?? "nil"
-        let durationStr = duration.map { Int($0).description } ?? "nil"
+        // Every TV-feed tile's Short signals, so Console shows which are (or aren't) there.
+        let durationText = duration.map { Int($0).description } ?? "nil"
         tubeLog.debug(
-            "tileRenderer id=\(videoId, privacy: .public) tileStyle=\(tile["style"] as? String ?? "nil", privacy: .public) reelEp=\(reelWatchEndpoint != nil, privacy: .public) overlayStyle=\(overlayStyle, privacy: .public) dur=\(durationStr, privacy: .public) vertThumb=\(isVerticalThumbnail, privacy: .public) ustreamerShorts=\(isUstreamerShorts, privacy: .public) → isShort=\(isShort, privacy: .public)"
+            "tileRenderer id=\(videoId, privacy: .public) tileStyle=\(tileStyle ?? "nil", privacy: .public) reelEp=\(hasReelEndpoint, privacy: .public) overlayStyle=\(timeStatusStyles.first ?? "nil", privacy: .public) dur=\(durationText, privacy: .public) vertThumb=\(isVerticalThumbnail, privacy: .public) ustreamerShorts=\(isUstreamerShorts, privacy: .public) → isShort=\(isShort, privacy: .public)"
         )
+        return isShort
+    }
 
-        // publishedAt: best-effort from the secondary lines (one may read "2 years ago").
-        var publishedTimeText: String?
-        var isUpcoming = false
-        let publishedAt: Date? = {
-            for item in secondaryLineItems {
-                guard let text = item["text"] as? [String: Any], let str = extractText(text) else { continue }
-                if let date = parseRelativeDate(str) {
-                    publishedTimeText = spellingOutRelativeDate(str)
-                    tubeLog.debug(
-                        "tileRenderer id=\(videoId, privacy: .public) publishedTimeText='\(str, privacy: .public)'")
-                    return date
-                }
-                // Upcoming/scheduled: "Scheduled for 5/27/26, 4:00 PM"
-                if let date = parseScheduledDate(str) {
-                    publishedTimeText = str
-                    isUpcoming = true
-                    return date
-                }
+    /// The published date in the secondary lines, best effort: a relative one ("2 years ago"),
+    /// or a scheduled one ("Scheduled for 5/27/26, 4:00 PM"), which makes the video upcoming.
+    private nonisolated func tilePublishedDate(
+        in secondaryLineItems: [[String: Any]], videoId: String
+    ) -> (date: Date?, text: String?, isUpcoming: Bool) {
+        for item in secondaryLineItems {
+            guard let text = item["text"] as? [String: Any], let line = extractText(text) else { continue }
+            if let date = parseRelativeDate(line) {
+                tubeLog.debug(
+                    "tileRenderer id=\(videoId, privacy: .public) publishedTimeText='\(line, privacy: .public)'")
+                return (date, spellingOutRelativeDate(line), false)
             }
-            tubeLog.debug(
-                "tileRenderer id=\(videoId, privacy: .public) publishedTimeText=nil (no date in tileMetadata)")
-            return nil
-        }()
-
-        // Members-only: drop tiles for membership-gated content before they enter the feed.
-        // YouTube surfaces these in home/subs/history but they are unplayable without a channel
-        // membership. Three detection signals are checked in priority order:
-        //  1. thumbnailOverlayMembershipBadgeRenderer present in tileHeader.thumbnailOverlays
-        //  2. metadataBadgeRenderer with MEMBERS_ONLY icon or "member" label in tileMetadata.badges
-        //  3. "Members only" text in any secondary line item, a fallback for locales that
-        //     translate the badge label.
-        let isMembersOnly =
-            isMembersOnlyVideo(overlays: overlays, badges: tileMetadata?["badges"] as? [[String: Any]])
-            || secondaryLineItems.contains { item in
-                // Some tile responses encode the line item as a badge instead of text.
-                // Its label is a plain string, which extractText does not handle.
-                let text = (item["text"] as? [String: Any]).flatMap { extractText($0) }
-                let badgeLabel =
-                    ((item["badge"] as? [String: Any])?["metadataBadgeRenderer"] as? [String: Any])?["label"]
-                    as? String
-                return (text ?? badgeLabel)?.lowercased().contains("members only") == true
-            }
-        if isMembersOnly {
-            tubeLog.notice("parseTileRenderer: dropping members-only tile id=\(videoId, privacy: .public)")
-            return nil
+            if let date = parseScheduledDate(line) { return (date, line, true) }
         }
+        tubeLog.debug("tileRenderer id=\(videoId, privacy: .public) publishedTimeText=nil (no date in tileMetadata)")
+        return (nil, nil, false)
+    }
 
-        // viewCount: one secondary line usually reads "N views" or a compact "1.2K views".
-        let viewCount = secondaryLineItems.lazy
-            .compactMap { ($0["text"] as? [String: Any]).flatMap { self.extractText($0) } }
-            .compactMap { self.extractViewCount($0) }
-            .first
-
-        return Video(
-            id: videoId,
-            title: title,
-            channelTitle: channelTitle,
-            channelId: channelId,
-            thumbnailURL: thumbURL,
-            duration: duration,
-            viewCount: viewCount,
-            publishedAt: publishedAt,
-            publishedTimeText: publishedTimeText,
-            isLive: isLive,
-            isUpcoming: isUpcoming,
-            isShort: isShort,
-            watchProgress: watchProgress,
-            setVideoId: setVideoId,
-            badges: [],
-            feedbackPanel: FeedbackPanelRef.parse(fromTile: tile)
-        )
+    /// Whether a tile is membership-gated: YouTube shows these in home, subscriptions and
+    /// history, but they don't play without a channel membership. The signals, in order:
+    ///  1. a thumbnailOverlayMembershipBadgeRenderer among the overlays;
+    ///  2. a metadataBadgeRenderer with the MEMBERS_ONLY icon or a "member" label among the
+    ///     metadata badges;
+    ///  3. "Members only" on a secondary line, for locales that translate the badge label.
+    private nonisolated func isMembersOnlyTile(
+        overlays: [[String: Any]]?, tileMetadata: [String: Any]?, secondaryLineItems: [[String: Any]]
+    ) -> Bool {
+        if isMembersOnlyVideo(overlays: overlays, badges: tileMetadata?["badges"] as? [[String: Any]]) { return true }
+        return secondaryLineItems.contains { item in
+            // Some responses encode the line item as a badge, whose label is a plain string
+            // that extractText does not handle.
+            let text = (item["text"] as? [String: Any]).flatMap { extractText($0) }
+            let badgeLabel =
+                ((item["badge"] as? [String: Any])?["metadataBadgeRenderer"] as? [String: Any])?["label"] as? String
+            return (text ?? badgeLabel)?.lowercased().contains("members only") == true
+        }
     }
 
     /// The `lineItemRenderer` of every item on the metadata lines after the first one (which

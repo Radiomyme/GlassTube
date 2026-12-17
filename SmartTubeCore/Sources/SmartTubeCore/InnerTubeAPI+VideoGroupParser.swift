@@ -21,163 +21,167 @@ extension InnerTubeAPI {
 
     // MARK: - Flat video group parser
 
+    /// Every video of a feed response, in order, with the token of its next page. Handles WEB
+    /// (videoRenderer, richItemRenderer, compactVideoRenderer, gridVideoRenderer) and TVHTML5
+    /// (tileRenderer: subscriptions, history, home) responses.
     nonisolated func parseVideoGroup(from json: [String: Any], title: String?) throws -> VideoGroup {
-        var videos: [Video] = []
-        // A shelf's own token only pages that shelf sideways; the feed's token wins.
-        var (nextPageToken, shelfPageToken): (String?, String?) = (nil, nil)
-        var shelfNesting = 0
-        func noteToken(_ token: String) {
-            if shelfNesting == 0 { nextPageToken = token } else { shelfPageToken = token }
+        var walker = FlatGroupWalker(api: self)
+        walker.walk(json, depth: 0)
+        let videos = walker.videos
+        let shortsCount = videos.filter(\.isShort).count
+        func describe(_ counts: [String: Int]) -> String {
+            counts.isEmpty
+                ? "none" : counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
         }
-        func walkShelf(_ obj: Any, depth: Int) {
-            shelfNesting += 1
-            walk(obj, depth: depth)
-            shelfNesting -= 1
-        }
-        // Tracks the approximate watched/published date from section group headers.
-        // History (and similar sections) use itemSectionRenderer with a header title
-        // like "Today", "Yesterday", "This week" that is the closest available date
-        // when the tile metadata lines contain no relative date string.
-        var currentSectionDate: Date?
-        // Diagnostic counters for unknown/skipped renderers — logged at the end.
-        var rendererHits: [String: Int] = [:]
-        var rendererMisses: [String: Int] = [:]
+        tubeLog.notice(
+            "parseVideoGroup '\(title ?? "nil", privacy: .public)' → \(videos.count, privacy: .public) videos (\(videos.count - shortsCount, privacy: .public) regular, \(shortsCount, privacy: .public) shorts), nextPage=\(walker.nextPageToken != nil ? "yes" : "no", privacy: .public) | hits: \(describe(walker.rendererHits), privacy: .public) | misses: \(describe(walker.rendererMisses), privacy: .public)"
+        )
+        return VideoGroup(title: title, videos: videos, nextPageToken: walker.nextPageToken)
+    }
 
-        // Renderers handled: WEB (videoRenderer, richItemRenderer, compactVideoRenderer), WEB grid
-        // (gridVideoRenderer) and TVHTML5 tileRenderer (subs/history/home on the TV client).
-        func walk(_ obj: Any, depth: Int = 0) {
-            // Limit recursion depth to guard against unbounded/cyclic structures, while still
-            // covering all known YouTube structures: WEB client reaches depth ~6, TVHTML5
-            // home/history reach depth ~8, and the real FEsubscriptions response — which wraps
-            // every tileRenderer inside an extra tvSecondaryNavRenderer/tvSecondaryNavSectionRenderer
-            // "tabs" layer (one tab per subscribed channel) — needs depth 13 to reach tileRenderer.
-            // 16 leaves a little headroom above that.
+    /// Walks a feed response for `parseVideoGroup`, collecting its videos and page tokens.
+    private struct FlatGroupWalker {
+        let api: InnerTubeAPI
+        private(set) var videos: [Video] = []
+        /// The feed's token, and a shelf's own one, which only pages that shelf sideways: the
+        /// feed's wins.
+        private var feedPageToken: String?
+        private var shelfPageToken: String?
+        private var shelfNesting = 0
+        /// The date of the section being walked: History (and similar) group tiles under an
+        /// itemSectionRenderer headed "Today", "Yesterday", "This week"…, the closest date there
+        /// is for tiles whose lines have none.
+        private var sectionDate: Date?
+        /// Renderers found and skipped, logged at the end.
+        private(set) var rendererHits: [String: Int] = [:]
+        private(set) var rendererMisses: [String: Int] = [:]
+
+        var nextPageToken: String? { feedPageToken ?? shelfPageToken }
+
+        /// TVHTML5 structural wrappers and the key of their content, passed through without
+        /// spending depth on them. tvBrowseRenderer wraps everything in a deep stack
+        /// (tvSecondaryNavRenderer → tvSecondaryNavSectionRenderer → tabRenderer →
+        /// tvSurfaceContentRenderer → sectionListRenderer) of ~15 levels before the first tile.
+        private static let passThroughWrappers = [
+            ("tvBrowseRenderer", "content"), ("tvSecondaryNavRenderer", "sections"),
+            ("tvSecondaryNavSectionRenderer", "tabs"), ("tabRenderer", "content"),
+            ("tvSurfaceContentRenderer", "content"),
+        ]
+
+        /// The recursion stops at depth 16, against unbounded or cyclic structures. WEB responses
+        /// reach depth ~6, TVHTML5 home and history ~8, and FEsubscriptions 13: it wraps every
+        /// tile in an extra tvSecondaryNavRenderer/tvSecondaryNavSectionRenderer "tabs" layer,
+        /// one tab per subscribed channel.
+        mutating func walk(_ object: Any, depth: Int) {
             guard depth < 16 else {
                 tubeLog.warning("parseVideoGroup: walk depth limit (16) reached — skipping subtree")
                 return
             }
-            if let dict = obj as? [String: Any] {
-                // TVHTML5 gridRenderer stores its continuation in
-                // gridRenderer.continuations[0].nextContinuationData.continuation.
-                // Check this independently of the renderer dispatch below so we still
-                // recurse into gridRenderer.items to collect the video tiles.
-                if let token = Self.nextContinuationToken(in: dict) { noteToken(token) }
-
-                // TVHTML5 top-level browse response wrapper — jump straight to content.
-                // tvBrowseRenderer wraps everything inside a deep nav/surface stack
-                // (tvSecondaryNavRenderer → tvSecondaryNavSectionRenderer → tabRenderer →
-                //  tvSurfaceContentRenderer → sectionListRenderer) that adds ~15 levels of
-                // depth before reaching the first tileRenderer. Pass-through each wrapper
-                // so we don't burn depth budget on structural-only nodes.
-                if let r = dict["tvBrowseRenderer"] as? [String: Any] {
-                    walk(r["content"] as Any, depth: depth + 1)
-                    return
-                }
-                if let r = dict["tvSecondaryNavRenderer"] as? [String: Any] {
-                    walk(r["sections"] as Any, depth: depth + 1)
-                    return
-                }
-                if let r = dict["tvSecondaryNavSectionRenderer"] as? [String: Any] {
-                    walk(r["tabs"] as Any, depth: depth + 1)
-                    return
-                }
-                if let r = dict["tabRenderer"] as? [String: Any] {
-                    walk(r["content"] as Any, depth: depth + 1)
-                    return
-                }
-                if let r = dict["tvSurfaceContentRenderer"] as? [String: Any] {
-                    walk(r["content"] as Any, depth: depth + 1)
-                    return
-                }
-                if let r = dict["sectionListRenderer"] as? [String: Any] {
-                    if let token = Self.nextContinuationToken(in: r) { noteToken(token) }
-                    walk(r["contents"] as Any, depth: depth + 1)
-                    return
-                }
-                // A shelf's own continuation pages the shelf, so it is used only without a feed token.
-                if let r = dict["shelfRenderer"] as? [String: Any] {
-                    if let token = Self.nextContinuationToken(in: r) { shelfPageToken = token }
-                    walkShelf(r["content"] as Any, depth: depth + 1)
-                    return
-                }
-                if let r = dict["horizontalListRenderer"] as? [String: Any] {
-                    if let token = Self.nextContinuationToken(in: r) { shelfPageToken = token }
-                    walkShelf(r["items"] as Any, depth: depth + 1)
-                    return
-                }
-                // WEB shelves: a continuation inside one pages the shelf, not the feed.
-                if let r = (dict["richShelfRenderer"] ?? dict["reelShelfRenderer"]) as? [String: Any] {
-                    walkShelf(r, depth: depth + 1)
-                    return
-                }
-
-                // TVHTML5 History groups tiles under itemSectionRenderer with a date
-                // header ("Today", "Yesterday", "This week", …). Capture that header
-                // and apply it as a fallback publishedAt for tiles with no explicit date.
-                if let sectionRenderer = dict["itemSectionRenderer"] as? [String: Any] {
-                    let prevDate = currentSectionDate
-                    if let header = sectionRenderer["header"] as? [String: Any] {
-                        let headerTitle = extractSectionTitle(from: header)
-                        currentSectionDate = headerTitle.flatMap { parseSectionDate($0) }
-                        tubeLog.debug(
-                            "parseVideoGroup: section '\(headerTitle ?? "nil", privacy: .public)' → date=\(currentSectionDate != nil ? "yes" : "nil", privacy: .public)"
-                        )
-                    }
-                    walk(sectionRenderer["contents"] as Any, depth: depth + 1)
-                    currentSectionDate = prevDate
-                    return
-                }
-
-                if let (key, video) = videoItem(in: dict) {
-                    if var video {
-                        if video.publishedAt == nil { video.publishedAt = currentSectionDate }
-                        videos.append(video)
-                        rendererHits[key, default: 0] += 1
-                    } else {
-                        rendererMisses[key, default: 0] += 1
-                    }
-                } else if let renderer = dict["richItemRenderer"] as? [String: Any],
-                    let content = renderer["content"] as? [String: Any]
-                {
-                    if let (key, video) = videoItem(in: content) {
-                        if var video {
-                            if video.publishedAt == nil { video.publishedAt = currentSectionDate }
-                            videos.append(video)
-                            rendererHits["richItem/\(key)", default: 0] += 1
-                        } else {
-                            rendererMisses["richItem/\(key)", default: 0] += 1
-                        }
-                    } else if let token = Self.continuationItemToken(in: content) {
-                        // Continuation token nested inside richItemRenderer.
-                        noteToken(token)
-                    } else {
-                        // Unknown richItemRenderer content type — log keys once, then recurse.
-                        let unknownKeys = content.keys.sorted().joined(separator: ",")
-                        tubeLog.notice(
-                            "parseVideoGroup: unknown richItem content keys: [\(unknownKeys, privacy: .public)]")
-                        rendererMisses["richItem/unknown", default: 0] += 1
-                        for value in content.values { walk(value, depth: depth + 1) }
-                    }
-                } else if let token = Self.continuationItemToken(in: dict) {
-                    noteToken(token)
-                } else {
-                    for value in dict.values { walk(value, depth: depth + 1) }
-                }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
+            if let dict = object as? [String: Any] {
+                walk(dict, depth: depth)
+            } else if let array = object as? [Any] {
+                for item in array { walk(item, depth: depth + 1) }
             }
         }
 
-        walk(json)
-        let shortsCount = videos.filter { $0.isShort }.count
-        let hitsDesc = rendererHits.sorted(by: { $0.key < $1.key }).map { "\($0.key)=\($0.value)" }.joined(
-            separator: " ")
-        let missDesc = rendererMisses.sorted(by: { $0.key < $1.key }).map { "\($0.key)=\($0.value)" }.joined(
-            separator: " ")
-        tubeLog.notice(
-            "parseVideoGroup '\(title ?? "nil", privacy: .public)' → \(videos.count, privacy: .public) videos (\(videos.count - shortsCount, privacy: .public) regular, \(shortsCount, privacy: .public) shorts), nextPage=\((nextPageToken ?? shelfPageToken) != nil ? "yes" : "no", privacy: .public) | hits: \(hitsDesc.isEmpty ? "none" : hitsDesc, privacy: .public) | misses: \(missDesc.isEmpty ? "none" : missDesc, privacy: .public)"
-        )
-        return VideoGroup(title: title, videos: videos, nextPageToken: nextPageToken ?? shelfPageToken)
+        private mutating func walk(_ dict: [String: Any], depth: Int) {
+            // gridRenderer keeps its continuation here; its items are still walked below.
+            if let token = InnerTubeAPI.nextContinuationToken(in: dict) { notePageToken(token) }
+            if walkContainer(dict, depth: depth) { return }
+            if let item = api.videoItem(in: dict) {
+                record(item.video, key: item.key)
+            } else if let content = (dict["richItemRenderer"] as? [String: Any])?["content"] as? [String: Any] {
+                walkRichItem(content, depth: depth)
+            } else if let token = InnerTubeAPI.continuationItemToken(in: dict) {
+                notePageToken(token)
+            } else {
+                for value in dict.values { walk(value, depth: depth + 1) }
+            }
+        }
+
+        /// Walks `dict`'s content when it is a wrapper, list, shelf or section. Returns false
+        /// for anything else.
+        private mutating func walkContainer(_ dict: [String: Any], depth: Int) -> Bool {
+            for (wrapper, contentKey) in Self.passThroughWrappers {
+                if let renderer = dict[wrapper] as? [String: Any] {
+                    walk(renderer[contentKey] as Any, depth: depth + 1)
+                    return true
+                }
+            }
+            if let renderer = dict["sectionListRenderer"] as? [String: Any] {
+                if let token = InnerTubeAPI.nextContinuationToken(in: renderer) { notePageToken(token) }
+                walk(renderer["contents"] as Any, depth: depth + 1)
+                return true
+            }
+            // A TV shelf's own continuation pages the shelf, so it is used only without a feed token.
+            for (shelf, contentKey) in [("shelfRenderer", "content"), ("horizontalListRenderer", "items")] {
+                if let renderer = dict[shelf] as? [String: Any] {
+                    if let token = InnerTubeAPI.nextContinuationToken(in: renderer) { shelfPageToken = token }
+                    walkShelf(renderer[contentKey] as Any, depth: depth + 1)
+                    return true
+                }
+            }
+            // WEB shelves: a continuation inside one pages the shelf, not the feed.
+            if let renderer = (dict["richShelfRenderer"] ?? dict["reelShelfRenderer"]) as? [String: Any] {
+                walkShelf(renderer, depth: depth + 1)
+                return true
+            }
+            if let section = dict["itemSectionRenderer"] as? [String: Any] {
+                walkSection(section, depth: depth)
+                return true
+            }
+            return false
+        }
+
+        /// Walks a History section with its header's date as the fallback published date.
+        private mutating func walkSection(_ section: [String: Any], depth: Int) {
+            let outerDate = sectionDate
+            if let header = section["header"] as? [String: Any] {
+                let headerTitle = api.extractSectionTitle(from: header)
+                let date = headerTitle.flatMap { api.parseSectionDate($0) }
+                sectionDate = date
+                tubeLog.debug(
+                    "parseVideoGroup: section '\(headerTitle ?? "nil", privacy: .public)' → date=\(date != nil ? "yes" : "nil", privacy: .public)"
+                )
+            }
+            walk(section["contents"] as Any, depth: depth + 1)
+            sectionDate = outerDate
+        }
+
+        private mutating func walkShelf(_ content: Any, depth: Int) {
+            shelfNesting += 1
+            walk(content, depth: depth)
+            shelfNesting -= 1
+        }
+
+        /// A richItemRenderer's content: a video, a continuation, or an unknown type, which is
+        /// logged and walked into.
+        private mutating func walkRichItem(_ content: [String: Any], depth: Int) {
+            if let item = api.videoItem(in: content) {
+                record(item.video, key: "richItem/\(item.key)")
+            } else if let token = InnerTubeAPI.continuationItemToken(in: content) {
+                notePageToken(token)
+            } else {
+                let unknownKeys = content.keys.sorted().joined(separator: ",")
+                tubeLog.notice("parseVideoGroup: unknown richItem content keys: [\(unknownKeys, privacy: .public)]")
+                rendererMisses["richItem/unknown", default: 0] += 1
+                for value in content.values { walk(value, depth: depth + 1) }
+            }
+        }
+
+        private mutating func record(_ video: Video?, key: String) {
+            guard var video else {
+                rendererMisses[key, default: 0] += 1
+                return
+            }
+            if video.publishedAt == nil { video.publishedAt = sectionDate }
+            videos.append(video)
+            rendererHits[key, default: 0] += 1
+        }
+
+        private mutating func notePageToken(_ token: String) {
+            if shelfNesting == 0 { feedPageToken = token } else { shelfPageToken = token }
+        }
     }
 
     /// `continuations[0].nextContinuationData.continuation` of a TVHTML5 renderer (grid, section
