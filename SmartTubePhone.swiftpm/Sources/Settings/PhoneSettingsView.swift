@@ -84,7 +84,8 @@ private struct AccountSettings: View {
                     NavigationLink {
                         ChannelSwitcher()
                     } label: {
-                        LabeledContent("Channel", value: auth.activeChannel?.name ?? "")
+                        // Choosing a channel also makes it the account's name.
+                        LabeledContent("Channel", value: auth.activeChannel?.name ?? auth.accountName ?? "")
                     }
                 }
                 Section {
@@ -107,6 +108,8 @@ private struct AccountSettings: View {
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showsSignIn) { PhoneSignInView() }
+        // The channels aren't kept across launches: without them the Channel row is empty.
+        .task(id: auth.isSignedIn) { await auth.loadChannelsIfNeeded() }
     }
 }
 
