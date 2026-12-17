@@ -2,7 +2,7 @@ import SmartTubeKit
 import SwiftUI
 
 /// Home: the featured video large, then the feed's rows (subscriptions, recommended, Shorts,
-/// history…) side-scrolling, as on Apple TV. Settings › Home & Feeds choose the rows.
+/// playlists…) side-scrolling, as on Apple TV. Settings › Home & Feeds choose the rows.
 struct PhoneHomeView: View {
     @Environment(TVHomeFeedViewModel.self) private var home
     @Environment(AuthService.self) private var auth
@@ -10,8 +10,18 @@ struct PhoneHomeView: View {
     @Environment(PlayerPresenter.self) private var player
     @Environment(\.navigate) private var navigate
     @Environment(\.scenePhase) private var scenePhase
+    /// Home is on screen, not under a pushed page or another tab: only then does coming back
+    /// to the app reload it (a reload would replace the open "see all" list).
+    @State private var isShown = false
 
-    private var rows: [HomeRow] { home.feed.rows.filter { !$0.videos.isEmpty } }
+    /// A stored sign-in whose token expired waits this long for the refreshed one before
+    /// loading without it (offline, the refresh doesn't come).
+    private static let tokenWait: Duration = .seconds(5)
+
+    /// The rows with something to show. Recommended stays when the age filter leaves nothing:
+    /// it then says why.
+    private var rows: [HomeRow] { home.feed.rows.filter { !$0.cards.isEmpty || $0.kind == .recommended } }
+    private var isEmpty: Bool { rows.isEmpty && home.feed.featured.isEmpty }
 
     var body: some View {
         ScrollView {
@@ -26,24 +36,42 @@ struct PhoneHomeView: View {
                     .videoMenu(featured)
                     .padding(.horizontal)
                 }
-                ForEach(rows) { row in
-                    HomeRowSection(row: row)
+                // In the rows' order: a row whose request failed shows Try Again in its place.
+                ForEach(HomeRowKind.allCases, id: \.self) { kind in
+                    if let row = rows.first(where: { $0.kind == kind }) {
+                        HomeRowSection(row: row)
+                    } else if failedRowShown(kind) {
+                        FailedHomeRow(kind: kind, isRetrying: home.retryingRows.contains(kind)) { home.retry(kind) }
+                    }
                 }
             }
             .padding(.vertical)
         }
         .overlay {
-            FeedStatus(isLoading: home.isLoading || home.loadedAt == nil, isEmpty: rows.isEmpty) { home.load() }
+            FeedStatus(
+                isLoading: home.isLoading || home.loadedAt == nil, isEmpty: isEmpty,
+                error: home.failedRows.isEmpty ? nil : HomeLoadError()
+            ) { home.load() }
         }
         .navigationTitle("GlassTube")
-        .refreshable { home.load() }
+        .refreshable { await home.refresh() }
         .task(id: auth.accessToken) {
+            home.featuredCount = 1
             home.enabledRows = store.settings.tvHomeRows
             apply(FeedFilter(store.settings, for: .home))
             home.recommendedAge = store.settings.tvRecommendedAge
+            if auth.isSignedIn, auth.accessToken == nil {
+                // The refresh under way sets a token, which runs this task again.
+                try? await Task.sleep(for: Self.tokenWait)
+                guard !Task.isCancelled else { return }
+            }
             await home.updateAuthToken(auth.accessToken)
         }
-        .onAppear { home.refreshIfStale() }
+        .onAppear {
+            isShown = true
+            home.refreshIfStale()
+        }
+        .onDisappear { isShown = false }
         .onChange(of: player.video) { old, new in
             if old != nil, new == nil { home.refreshContinueWatching() }
         }
@@ -51,13 +79,38 @@ struct PhoneHomeView: View {
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in home.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { home.refreshIfStale() }
+            if phase == .active, isShown { home.refreshIfStale() }
         }
     }
 
     private func apply(_ filter: FeedFilter) {
         home.hideShorts = filter.hidesShorts
         home.blockedChannelIDs = filter.blockedChannelIDs
+    }
+
+    /// A row the user wants whose request failed and isn't there. With nothing at all on Home,
+    /// the page's own error says it instead.
+    private func failedRowShown(_ kind: HomeRowKind) -> Bool {
+        guard !isEmpty, home.failedRows.contains(kind), home.enabledRows.contains(kind) else { return false }
+        return !(kind == .shorts && home.hideShorts)
+    }
+}
+
+/// Home's error when nothing could be loaded.
+private struct HomeLoadError: LocalizedError {
+    var errorDescription: String? { String(localized: "Check your connection and try again.") }
+}
+
+private extension HomeRow {
+    /// What the row shows: its videos, or its playlists as cards that open them.
+    var cards: [Video] {
+        guard videos.isEmpty else { return videos }
+        return playlists.map { playlist in
+            Video(
+                id: playlist.id, title: playlist.title,
+                channelTitle: playlist.videoCount.map { String(localized: "\($0) videos") } ?? "",
+                thumbnailURL: playlist.thumbnailURL, playlistId: playlist.id)
+        }
     }
 }
 
@@ -85,7 +138,8 @@ private struct FeaturedVideoCard: View {
     }
 }
 
-/// One Home row: its title, which opens all of it, then its videos scrolling sideways.
+/// One Home row: its title, which opens all of it, then its videos (or playlists) scrolling
+/// sideways.
 private struct HomeRowSection: View {
     let row: HomeRow
     @Environment(PlayerPresenter.self) private var player
@@ -103,34 +157,77 @@ private struct HomeRowSection: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(row.videos, id: \.gridID) { video in
-                        if row.kind == .shorts {
-                            Button {
-                                player.playShorts(row.videos, startingAt: video, fetchesMore: true)
-                            } label: {
-                                ShortCard(video: video).frame(width: 140)
-                            }
-                            .buttonStyle(.plain)
-                            .videoMenu(video, context: .short)
-                        } else {
-                            Button {
-                                player.open(video, navigate: navigate)
-                            } label: {
-                                VideoCard(video: video).frame(width: 250)
-                            }
-                            .buttonStyle(.plain)
-                            .videoMenu(video)
+            if row.cards.isEmpty {
+                // Recommended, all of it older than Settings › Recommended From allows.
+                Text("None this recent: see Recommended From in Settings › Home & Feeds.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.horizontal)
+            } else {
+                cards
+            }
+        }
+    }
+
+    private var cards: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: 14) {
+                ForEach(row.cards, id: \.gridID) { video in
+                    if row.kind == .shorts {
+                        Button {
+                            player.playShorts(row.videos, startingAt: video, fetchesMore: true)
+                        } label: {
+                            ShortCard(video: video).frame(width: 140)
                         }
+                        .buttonStyle(.plain)
+                        .videoMenu(video, context: .short)
+                    } else if video.isPlaylistCard {
+                        // A playlist has no video menu: its actions would act on a placeholder.
+                        Button {
+                            player.open(video, navigate: navigate)
+                        } label: {
+                            VideoCard(video: video).frame(width: 250)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button {
+                            player.open(video, navigate: navigate)
+                        } label: {
+                            VideoCard(video: video).frame(width: 250)
+                        }
+                        .buttonStyle(.plain)
+                        .videoMenu(video)
                     }
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.viewAligned)
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .scrollIndicators(.hidden)
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .scrollIndicators(.hidden)
+    }
+}
+
+/// A row the user wants whose request failed: its title, and Try Again in place of its videos.
+private struct FailedHomeRow: View {
+    let kind: HomeRowKind
+    let isRetrying: Bool
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(LocalizedStringKey(kind.settingsTitle)).font(.title3.bold())
+            HStack(spacing: 12) {
+                Label("This row couldn't be loaded.", systemImage: AppSymbol.warningOutline)
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                if isRetrying {
+                    ProgressView()
+                } else {
+                    Button("Try Again", action: retry).buttonStyle(.bordered)
+                }
+            }
+        }
+        .padding(.horizontal)
     }
 }
 
@@ -141,7 +238,7 @@ struct HomeRowPage: View {
 
     var body: some View {
         let row = home.feed.rows.first { $0.id == rowID }
-        let videos = row?.videos ?? []
+        let videos = row?.cards ?? []
         ScrollView {
             if row?.kind == .shorts {
                 ShortsGrid(videos: videos, fetchesMore: true)
