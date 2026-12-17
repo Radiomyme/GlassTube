@@ -129,6 +129,9 @@ extension PlaybackViewModel {
                 playerLog.notice("[upgrade] ✅ quality upgrade via AndroidVR adaptive complete")
                 return
             }
+            // The track loads ignore cancellation and can outlast the switch to another video,
+            // whose session and resume position this is now.
+            guard isCurrentLoad(video) else { return }
             session.savedPositionToRestore = nil
             restoreProgressiveItem(progressive, generation: generation)
             // The picker keeps AndroidVR's list so a quality tap can retry.

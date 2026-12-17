@@ -296,8 +296,8 @@ extension PlaybackViewModel {
 
     /// Swaps `item` into the player and waits for it: on `.readyToPlay` runs the shared
     /// bookkeeping (duration, seek restore, audio tracks, loading state, Phase 2) and returns
-    /// true; on `.failed` calls `onFailure` and returns false, as after
-    /// `PlaybackTuning.itemStatusTimeout` without either.
+    /// true, unless another video loaded meanwhile; on `.failed` calls `onFailure` and returns
+    /// false, as after `PlaybackTuning.itemStatusTimeout` without either.
     func playPreparedItem(
         _ item: AVPlayerItem, for video: Video, info: PlayerInfo, route: PlaybackRoute,
         onFailure: (AVPlayerItem) -> Void = { _ in }
@@ -323,6 +323,9 @@ extension PlaybackViewModel {
                 itemBecameReady(item)
                 recordTimeToPlay(streamType: label)
                 await didStartPlayback(item, video: video, info: info, route: route)
+                // In audio-only mode the start awaits the audio stream: another video may have
+                // loaded meanwhile, and the caller must then leave its state alone.
+                guard isCurrentLoad(video) else { return false }
                 startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:

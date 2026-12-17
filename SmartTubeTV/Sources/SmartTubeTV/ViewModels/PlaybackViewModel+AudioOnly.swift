@@ -182,6 +182,40 @@ extension PlaybackViewModel {
         if time > 0.5 { seek(to: time) }
         if isPlaying { player.rate = Float(effectivePlaybackSpeed) }
         loadAudioTracks(from: videoItem)
+        // The audio item may have replaced the video's before it was ready, cancelling the
+        // observer that would have ended the load: without this the spinner stays.
+        if isLoading { finishLoad(on: videoItem) }
+    }
+
+    /// Ends the load on `item`, back in the player before it was ready: the shared
+    /// `.readyToPlay` bookkeeping once it is, a reload of YouTube's HLS stream if it fails.
+    private func finishLoad(on item: AVPlayerItem) {
+        guard item.status != .readyToPlay else {
+            itemBecameReady(item)
+            return
+        }
+        itemObserverTask?.cancel()
+        itemObserverTask = loadBoundTask { [weak self] in
+            for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
+                guard let self, item === self.player.currentItem else { return }
+                switch status {
+                case .readyToPlay:
+                    self.itemBecameReady(item)
+                    return
+                case .failed:
+                    audioOnlyLog.error("❌ video item failed after audio-only fell back to it — reloading")
+                    await self.reloadHLSItem(seekTo: self.currentTime, quality: self.effectiveQuality)
+                    return
+                case .unknown:
+                    continue
+                @unknown default:
+                    continue
+                }
+            }
+            guard let self, item.status == .unknown, item === self.player.currentItem else { return }
+            audioOnlyLog.error("❌ video item not ready after audio-only fell back to it — reloading")
+            await self.reloadHLSItem(seekTo: self.currentTime, quality: self.effectiveQuality)
+        }
     }
 
     /// Fetches player info with the android_vr client and retries loading the audio URL.

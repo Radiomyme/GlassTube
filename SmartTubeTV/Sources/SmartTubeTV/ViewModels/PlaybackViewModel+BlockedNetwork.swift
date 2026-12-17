@@ -230,7 +230,8 @@ extension PlaybackViewModel {
             webMRemuxServer?.stop()
             webMRemuxServer = nil
         }
-        session.savedPositionToRestore = resumePosition
+        // A load that replaced this one has its own resume position.
+        if isCurrentLoad(video) { session.savedPositionToRestore = resumePosition }
         blockedLog.notice("[\(label, privacy: .public)] failed")
         return false
     }
