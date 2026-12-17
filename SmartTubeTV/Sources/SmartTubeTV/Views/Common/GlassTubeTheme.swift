@@ -8,7 +8,7 @@ import SwiftUI
 
 enum GlassTubeTheme {
     /// The warm red accent.
-    static let accent = Color(red: 0.949, green: 0.290, blue: 0.235)
+    static let accent = Color.glassTubeRed
     static let warning = Color(red: 1.0, green: 0.78, blue: 0.24)
     /// Behind every page.
     static let background = Color(red: 0.035, green: 0.035, blue: 0.045)

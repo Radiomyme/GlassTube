@@ -178,8 +178,3 @@ private struct VideoGridLine: View, Equatable {
         return nil
     }
 }
-
-extension Video {
-    /// A playlist can hold a video twice: its position tells the two entries apart.
-    var gridID: String { "\(playlistIndex ?? -1)-\(id)" }
-}

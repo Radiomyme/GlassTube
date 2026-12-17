@@ -38,7 +38,7 @@ extension PlaybackViewModel {
     }
 
     /// Stops what plays after the ended video: the countdown, and the pick before it starts.
-    func cancelUpNext() {
+    public func cancelUpNext() {
         upNext = nil
         playbackEndTask?.cancel()
     }

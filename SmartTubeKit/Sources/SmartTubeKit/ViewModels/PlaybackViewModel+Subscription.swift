@@ -9,7 +9,7 @@ import SmartTubeCore
 extension PlaybackViewModel {
 
     /// The playing video's channel (`UC…` ID), when known.
-    var currentChannelId: String? {
+    public var currentChannelId: String? {
         let channelId = playerInfo?.video.channelId ?? currentVideo?.channelId
         return channelId?.isEmpty == false ? channelId : nil
     }

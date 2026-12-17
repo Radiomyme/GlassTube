@@ -7,7 +7,7 @@ import SwiftUI
 // Mirrors the colour values used in Android's SponsorBlockData.
 
 extension SponsorSegment.Category {
-    var color: Color {
+    public var color: Color {
         switch self {
         case .sponsor: return Color(red: 0.00, green: 0.83, blue: 0.00)  // #00d400
         case .selfPromo: return Color(red: 1.00, green: 1.00, blue: 0.00)  // #ffff00
@@ -23,7 +23,7 @@ extension SponsorSegment.Category {
     }
 
     /// Human-readable label shown in the skip toast and settings UI.
-    var displayName: String {
+    public var displayName: String {
         switch self {
         case .sponsor: return String(localized: "Sponsor")
         case .selfPromo: return String(localized: "Self-Promotion")

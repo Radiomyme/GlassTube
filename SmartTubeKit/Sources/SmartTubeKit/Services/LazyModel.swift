@@ -6,10 +6,12 @@
 // holder survives, and the model is built once, when the body first asks for it.
 
 @MainActor
-final class LazyModel<Model: AnyObject> {
+public final class LazyModel<Model: AnyObject> {
     private var model: Model?
 
-    func callAsFunction(_ make: () -> Model) -> Model {
+    public init() {}
+
+    public func callAsFunction(_ make: () -> Model) -> Model {
         if let model { return model }
         let made = make()
         model = made

@@ -25,3 +25,9 @@ extension Video {
         return cleaned.isEmpty ? nil : cleaned
     }
 }
+
+extension Video {
+    /// A list's ID for the video: a playlist can hold a video twice, and its position tells
+    /// the two entries apart.
+    public var gridID: String { "\(playlistIndex ?? -1)-\(id)" }
+}
