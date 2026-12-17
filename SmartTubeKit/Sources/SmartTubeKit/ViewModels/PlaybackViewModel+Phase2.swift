@@ -88,19 +88,20 @@ extension PlaybackViewModel {
         return nextInfo
     }
 
-    /// Fills Related (and with it Next) from `related`, else from a search for the title. A
-    /// queue video with an item after it keeps Next on. Returns false when another load
-    /// started meanwhile.
+    /// Fills Related (and with it Next) from `related`, else from a search for the title, without
+    /// the blocked channels. A queue video with an item after it keeps Next on. Returns false
+    /// when another load started meanwhile.
     private func applyRelatedVideos(_ related: [Video], to video: Video) async -> Bool {
         if !related.isEmpty {
-            relatedVideos = related.filter { $0.id != video.id }
+            relatedVideos = withoutBlockedChannels(related.filter { $0.id != video.id })
             hasNext = !relatedVideos.isEmpty
         } else if !video.title.isEmpty {
             let searched = try? await api.search(query: video.title)
             // A later load may have started while the search ran: these aren't its videos.
             guard !Task.isCancelled, currentVideo?.id == video.id else { return false }
             relatedVideos = Array(
-                (searched?.videos ?? []).filter { $0.id != video.id }.prefix(InnerTubeClients.maxVideoResults))
+                withoutBlockedChannels((searched?.videos ?? []).filter { $0.id != video.id })
+                    .prefix(InnerTubeClients.maxVideoResults))
             hasNext = !relatedVideos.isEmpty
         }
         if !hasNext, video.playlistId == CurrentQueueStore.playlistID, let index = video.playlistIndex {

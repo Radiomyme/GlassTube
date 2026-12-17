@@ -268,6 +268,8 @@ public final class PlaybackViewModel {
     }
     /// `handleBackground()` paused a playing video: `handleForeground()` plays it again.
     @ObservationIgnored var resumesInForeground = false
+    /// Take videos hidden from the feeds out of Related (`PlaybackViewModel+FeedHiding.swift`).
+    @ObservationIgnored var feedHidingTasks: [Task<Void, Never>] = []
     /// Tests set `.zero`: the cascade then stops after its first source.
     @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
     var stallObserverTask: Task<Void, Never>?
@@ -405,6 +407,7 @@ public final class PlaybackViewModel {
         setupRateObserver()
         setupPlaybackFailureObservers()
         setupRemoteCommandCenter()
+        observeFeedHiding()
 
         // Wire delegates (self is now fully initialised).
         sbm.delegate = self
@@ -421,6 +424,7 @@ public final class PlaybackViewModel {
         itemStatusObserver?.invalidate()
         session.cancelTasks()
         for task in [itemObserverTask, endObserverTask, stallObserverTask, durationObserverTask] { task?.cancel() }
+        for task in feedHidingTasks { task.cancel() }
         webMRemuxServer?.stop()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         // Only its own: another player may be the active one by now.
