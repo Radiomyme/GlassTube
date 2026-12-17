@@ -563,21 +563,11 @@ extension InnerTubeAPI {
     /// Depth-limited search for a playlist-entry token (`playlistSetVideoId` or `setVideoId`)
     /// anywhere in a renderer dictionary. Both keys only ever identify a playlist entry, so the
     /// first string value found is the entry this renderer represents.
-    static func findPlaylistEntryToken(in value: Any, depth: Int = 0) -> String? {
-        guard depth < 12 else { return nil }
-        if let dict = value as? [String: Any] {
-            for key in ["playlistSetVideoId", "setVideoId"] {
-                if let token = dict[key] as? String, !token.isEmpty { return token }
-            }
-            for child in dict.values {
-                if let token = findPlaylistEntryToken(in: child, depth: depth + 1) { return token }
-            }
-        } else if let array = value as? [Any] {
-            for child in array {
-                if let token = findPlaylistEntryToken(in: child, depth: depth + 1) { return token }
-            }
+    static func findPlaylistEntryToken(in value: Any) -> String? {
+        JSONSearch.first(in: value, maxDepth: 12) { dict in
+            ["playlistSetVideoId", "setVideoId"].lazy
+                .compactMap { dict[$0] as? String }.first { !$0.isEmpty }
         }
-        return nil
     }
 
     // MARK: – Shorts reelItemRenderer parser

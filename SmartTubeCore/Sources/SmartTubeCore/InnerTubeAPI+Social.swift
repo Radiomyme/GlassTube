@@ -157,26 +157,15 @@ extension InnerTubeAPI {
     /// Walks a `/next` (WEB) response and returns the first `feedbackEndpoint` token
     /// whose `menuServiceItemRenderer.icon.iconType` matches `iconType`.
     nonisolated private func parseFeedbackToken(iconType: String, from json: [String: Any]) -> String? {
-        var found: String?
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard found == nil, depth < 50 else { return }
-            if let dict = obj as? [String: Any] {
-                if let svc = dict["menuServiceItemRenderer"] as? [String: Any],
-                    let endpoint = svc["serviceEndpoint"] as? [String: Any],
-                    let token = (endpoint["feedbackEndpoint"] as? [String: Any])?["feedbackToken"] as? String,
-                    let type = (svc["icon"] as? [String: Any])?["iconType"] as? String,
-                    type == iconType
-                {
-                    found = token
-                    return
-                }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
-            }
+        JSONSearch.first(in: json, maxDepth: 50) { dict in
+            guard let svc = dict["menuServiceItemRenderer"] as? [String: Any],
+                let endpoint = svc["serviceEndpoint"] as? [String: Any],
+                let token = (endpoint["feedbackEndpoint"] as? [String: Any])?["feedbackToken"] as? String,
+                let type = (svc["icon"] as? [String: Any])?["iconType"] as? String,
+                type == iconType
+            else { return nil }
+            return token
         }
-        walk(json)
-        return found
     }
 
     // MARK: - Comments
@@ -195,7 +184,10 @@ extension InnerTubeAPI {
     /// The token of the next comments page: the `continuationItemRenderer` at the end of the
     /// list. The sort menu's tokens (in the header) are not followed.
     static func parseCommentsNextPageToken(from json: [String: Any]) -> String? {
-        guard let endpoints = json["onResponseReceivedEndpoints"] as? [[String: Any]] else { return nil }
+        guard let endpoints = json["onResponseReceivedEndpoints"] as? [[String: Any]] else {
+            tubeLog.notice("parseCommentsNextPageToken: no onResponseReceivedEndpoints in response")
+            return nil
+        }
         var token: String?
         for endpoint in endpoints {
             let command =
@@ -210,21 +202,10 @@ extension InnerTubeAPI {
         return token
     }
 
-    private static func findContinuationToken(in obj: Any, depth: Int = 0) -> String? {
-        guard depth < 12 else { return nil }
-        if let dict = obj as? [String: Any] {
-            if let command = dict["continuationCommand"] as? [String: Any], let token = command["token"] as? String {
-                return token
-            }
-            for value in dict.values {
-                if let token = findContinuationToken(in: value, depth: depth + 1) { return token }
-            }
-        } else if let array = obj as? [Any] {
-            for item in array {
-                if let token = findContinuationToken(in: item, depth: depth + 1) { return token }
-            }
+    private static func findContinuationToken(in obj: Any) -> String? {
+        JSONSearch.first(in: obj, maxDepth: 12) {
+            ($0["continuationCommand"] as? [String: Any])?["token"] as? String
         }
-        return nil
     }
 
     /// Each comment thread's replies token, by comment ID. A thread is a
@@ -232,25 +213,15 @@ extension InnerTubeAPI {
     /// and, when it has replies, a `continuationItemRenderer` in `replies.commentRepliesRenderer`.
     static func parseReplyTokens(from json: [String: Any]) -> [String: String] {
         var tokens: [String: String] = [:]
-        func walk(_ obj: Any, depth: Int) {
-            guard depth < 30 else { return }
-            if let dict = obj as? [String: Any] {
-                if let thread = dict["commentThreadRenderer"] as? [String: Any] {
-                    let viewModel = (thread["commentViewModel"] as? [String: Any])?["commentViewModel"]
-                    let legacy = (thread["comment"] as? [String: Any])?["commentRenderer"]
-                    let id = ((viewModel ?? legacy) as? [String: Any])?["commentId"] as? String
-                    let replies = (thread["replies"] as? [String: Any])?["commentRepliesRenderer"] as? [String: Any]
-                    let item = (replies?["contents"] as? [[String: Any]])?
-                        .lazy.compactMap { $0["continuationItemRenderer"] }.first
-                    if let id, let item, let token = findContinuationToken(in: item) { tokens[id] = token }
-                    return
-                }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let array = obj as? [Any] {
-                for item in array { walk(item, depth: depth + 1) }
-            }
+        for thread in JSONSearch.allDictionaries(forKey: "commentThreadRenderer", in: json, maxDepth: 30) {
+            let viewModel = (thread["commentViewModel"] as? [String: Any])?["commentViewModel"]
+            let legacy = (thread["comment"] as? [String: Any])?["commentRenderer"]
+            let id = ((viewModel ?? legacy) as? [String: Any])?["commentId"] as? String
+            let replies = (thread["replies"] as? [String: Any])?["commentRepliesRenderer"] as? [String: Any]
+            let item = (replies?["contents"] as? [[String: Any]])?
+                .lazy.compactMap { $0["continuationItemRenderer"] }.first
+            if let id, let item, let token = findContinuationToken(in: item) { tokens[id] = token }
         }
-        walk(json, depth: 0)
         return tokens
     }
 
@@ -296,39 +267,29 @@ extension InnerTubeAPI {
     /// - WEB client: `videoPrimaryInfoRenderer.likeStatus` → string "LIKE" / "DISLIKE" / "INDIFFERENT"
     /// - TV/WEB client: `segmentedLikeDislikeButtonRenderer.{like,dislike}Button.toggleButtonRenderer.isToggled`
     nonisolated func parseLikeStatus(from json: [String: Any]) -> LikeStatus {
-        var found: LikeStatus?
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard found == nil else { return }
-            guard depth < 50 else { return }
-            if let dict = obj as? [String: Any] {
-                // Strategy 1: direct likeStatus string (videoPrimaryInfoRenderer on WEB)
-                if let statusStr = dict["likeStatus"] as? String {
-                    switch statusStr {
-                    case "LIKE": found = .like
-                    case "DISLIKE": found = .dislike
-                    default: found = LikeStatus.none
-                    }
-                    return
+        let found: LikeStatus? = JSONSearch.first(in: json, maxDepth: 50) { dict -> LikeStatus? in
+            // Strategy 1: direct likeStatus string (videoPrimaryInfoRenderer on WEB)
+            if let statusStr = dict["likeStatus"] as? String {
+                switch statusStr {
+                case "LIKE": return LikeStatus.like
+                case "DISLIKE": return LikeStatus.dislike
+                default: return LikeStatus.none
                 }
-                // Strategy 2: segmentedLikeDislikeButtonRenderer (WEB + TV clients)
-                if let seg = dict["segmentedLikeDislikeButtonRenderer"] as? [String: Any] {
-                    let liked =
-                        (seg["likeButton"] as? [String: Any])
-                        .flatMap { $0["toggleButtonRenderer"] as? [String: Any] }
-                        .flatMap { $0["isToggled"] as? Bool } ?? false
-                    let disliked =
-                        (seg["dislikeButton"] as? [String: Any])
-                        .flatMap { $0["toggleButtonRenderer"] as? [String: Any] }
-                        .flatMap { $0["isToggled"] as? Bool } ?? false
-                    found = liked ? .like : disliked ? .dislike : LikeStatus.none
-                    return
-                }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
             }
+            // Strategy 2: segmentedLikeDislikeButtonRenderer (WEB + TV clients)
+            if let seg = dict["segmentedLikeDislikeButtonRenderer"] as? [String: Any] {
+                let liked =
+                    (seg["likeButton"] as? [String: Any])
+                    .flatMap { $0["toggleButtonRenderer"] as? [String: Any] }
+                    .flatMap { $0["isToggled"] as? Bool } ?? false
+                let disliked =
+                    (seg["dislikeButton"] as? [String: Any])
+                    .flatMap { $0["toggleButtonRenderer"] as? [String: Any] }
+                    .flatMap { $0["isToggled"] as? Bool } ?? false
+                return liked ? LikeStatus.like : disliked ? LikeStatus.dislike : LikeStatus.none
+            }
+            return nil
         }
-        walk(json)
         tubeLog.notice("parseLikeStatus → \(String(describing: found ?? .none), privacy: .public)")
         return found ?? .none
     }
@@ -341,22 +302,14 @@ extension InnerTubeAPI {
         var videos: [Video] = []
         var seenIDs = Set<String>()
         var rendererKeysFound: Set<String> = []
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard depth < 50 else { return }
-            if let dict = obj as? [String: Any] {
-                // Collect any *Renderer keys for diagnostics
-                for k in dict.keys where k.hasSuffix("Renderer") { rendererKeysFound.insert(k) }
-                if dict["reelShelfRenderer"] != nil { return }
-                if let (_, video) = videoItem(in: dict), let video {
-                    if seenIDs.insert(video.id).inserted { videos.append(video) }
-                } else {
-                    for value in dict.values { walk(value, depth: depth + 1) }
-                }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
-            }
+        JSONSearch.walk(json, maxDepth: 50) { dict in
+            // Collect any *Renderer keys for diagnostics
+            for k in dict.keys where k.hasSuffix("Renderer") { rendererKeysFound.insert(k) }
+            if dict["reelShelfRenderer"] != nil { return .skipChildren }
+            guard let (_, video) = videoItem(in: dict), let video else { return .descend }
+            if seenIDs.insert(video.id).inserted { videos.append(video) }
+            return .skipChildren
         }
-        walk(json)
         tubeLog.notice(
             "[parseRelatedVideos] found=\(videos.count, privacy: .public) rendererKeys=\(rendererKeysFound.sorted().joined(separator: ","), privacy: .public)"
         )
@@ -370,40 +323,28 @@ extension InnerTubeAPI {
     ///   - `onTap.watchEndpoint.startTimeSeconds` (Int) — preferred, or
     ///   - `timeDescription` text object — fallback (parsed via `parseDuration`).
     nonisolated func parseChapters(from json: [String: Any]) -> [Chapter] {
-        var chapters: [Chapter] = []
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard depth < 50 else { return }
-            if let dict = obj as? [String: Any] {
-                if let renderer = dict["macroMarkersListItemRenderer"] as? [String: Any] {
-                    let title = (renderer["title"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-                    // startTimeSeconds arrives as Int, Double, or NSNumber depending on
-                    // how JSONSerialization bridges the JSON number — handle all three.
-                    let startTime: TimeInterval? = {
-                        if let watchEndpoint = (renderer["onTap"] as? [String: Any])
-                            .flatMap({ $0["watchEndpoint"] as? [String: Any] })
-                        {
-                            let raw = watchEndpoint["startTimeSeconds"]
-                            if let n = raw as? Int { return TimeInterval(n) }
-                            if let n = raw as? Double { return n }
-                            if let n = raw as? NSNumber { return n.doubleValue }
-                            if let s = raw as? String { return TimeInterval(s) }
-                        }
-                        // Fallback: parse the visible time description (e.g. "1:23")
-                        return (renderer["timeDescription"] as? [String: Any])
-                            .flatMap { extractText($0) }
-                            .flatMap { parseDuration($0) }
-                    }()
-                    if let t = startTime {
-                        chapters.append(Chapter(title: title, startTime: t))
-                    }
-                    return
+        let renderers = JSONSearch.allDictionaries(forKey: "macroMarkersListItemRenderer", in: json, maxDepth: 50)
+        let chapters = renderers.compactMap { renderer -> Chapter? in
+            let title = (renderer["title"] as? [String: Any]).flatMap { extractText($0) } ?? ""
+            // startTimeSeconds arrives as Int, Double, or NSNumber depending on
+            // how JSONSerialization bridges the JSON number — handle all three.
+            let startTime: TimeInterval? = {
+                if let watchEndpoint = (renderer["onTap"] as? [String: Any])
+                    .flatMap({ $0["watchEndpoint"] as? [String: Any] })
+                {
+                    let raw = watchEndpoint["startTimeSeconds"]
+                    if let n = raw as? Int { return TimeInterval(n) }
+                    if let n = raw as? Double { return n }
+                    if let n = raw as? NSNumber { return n.doubleValue }
+                    if let s = raw as? String { return TimeInterval(s) }
                 }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
-            }
+                // Fallback: parse the visible time description (e.g. "1:23")
+                return (renderer["timeDescription"] as? [String: Any])
+                    .flatMap { extractText($0) }
+                    .flatMap { parseDuration($0) }
+            }()
+            return startTime.map { Chapter(title: title, startTime: $0) }
         }
-        walk(json)
         return chapters.sorted { $0.startTime < $1.startTime }
     }
 
@@ -411,7 +352,10 @@ extension InnerTubeAPI {
     /// `/next` response — looks for the panel whose `panelIdentifier` or header title
     /// contains "comment".
     nonisolated func parseCommentsContinuationToken(from json: [String: Any]) -> String? {
-        guard let panels = json["engagementPanels"] as? [[String: Any]] else { return nil }
+        guard let panels = json["engagementPanels"] as? [[String: Any]] else {
+            tubeLog.notice("parseCommentsContinuationToken: no engagementPanels in response")
+            return nil
+        }
         for panel in panels {
             guard let pslr = panel["engagementPanelSectionListRenderer"] as? [String: Any] else { continue }
             let panelId = pslr["panelIdentifier"] as? String ?? ""
@@ -423,27 +367,11 @@ extension InnerTubeAPI {
             guard panelId.lowercased().contains("comment") || headerTitle.lowercased().contains("comment") else {
                 continue
             }
-            var found: String?
-            func findToken(_ obj: Any, depth: Int = 0) {
-                guard found == nil else { return }
-                guard depth < 50 else { return }
-                if let dict = obj as? [String: Any] {
-                    if let contItem = dict["continuationItemRenderer"] as? [String: Any],
-                        let endpoint = contItem["continuationEndpoint"] as? [String: Any],
-                        let cmd = endpoint["continuationCommand"] as? [String: Any],
-                        let t = cmd["token"] as? String
-                    {
-                        found = t
-                        return
-                    }
-                    for v in dict.values { findToken(v, depth: depth + 1) }
-                } else if let arr = obj as? [Any] {
-                    for item in arr { findToken(item, depth: depth + 1) }
-                }
+            if let t = JSONSearch.first(in: pslr["content"] as Any, maxDepth: 50, where: Self.continuationItemToken) {
+                return t
             }
-            findToken(pslr["content"] as Any)
-            if let t = found { return t }
         }
+        tubeLog.notice("parseCommentsContinuationToken: no comments panel with a continuationItemRenderer token")
         return nil
     }
 
@@ -473,42 +401,34 @@ extension InnerTubeAPI {
         }
 
         // Legacy format: commentRenderer nested in the response tree.
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard depth < 50 else { return }
-            if let dict = obj as? [String: Any] {
-                if let cr = dict["commentRenderer"] as? [String: Any] {
-                    let id = cr["commentId"] as? String ?? UUID().uuidString
-                    let author = (cr["authorText"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-                    let avatarURL = ((cr["authorThumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
-                        .last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
-                    let text = (cr["contentText"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-                    let likeCount = Self.commentCount((cr["voteCount"] as? [String: Any]).flatMap { extractText($0) })
-                    let publishedTime = (cr["publishedTimeText"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-                    let isLiked = cr["isLiked"] as? Bool ?? false
-                    comments.append(
-                        Comment(
-                            id: id,
-                            author: author,
-                            authorAvatarURL: avatarURL,
-                            text: text,
-                            likeCount: likeCount,
-                            publishedTime: publishedTime,
-                            isLiked: isLiked
-                        ))
-                    return
-                }
-                for v in dict.values { walk(v, depth: depth + 1) }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
-            }
+        for cr in JSONSearch.allDictionaries(forKey: "commentRenderer", in: json, maxDepth: 50) {
+            let id = cr["commentId"] as? String ?? UUID().uuidString
+            let author = (cr["authorText"] as? [String: Any]).flatMap { extractText($0) } ?? ""
+            let avatarURL = ((cr["authorThumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
+                .last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
+            let text = (cr["contentText"] as? [String: Any]).flatMap { extractText($0) } ?? ""
+            let likeCount = Self.commentCount((cr["voteCount"] as? [String: Any]).flatMap { extractText($0) })
+            let publishedTime = (cr["publishedTimeText"] as? [String: Any]).flatMap { extractText($0) } ?? ""
+            let isLiked = cr["isLiked"] as? Bool ?? false
+            comments.append(
+                Comment(
+                    id: id,
+                    author: author,
+                    authorAvatarURL: avatarURL,
+                    text: text,
+                    likeCount: likeCount,
+                    publishedTime: publishedTime,
+                    isLiked: isLiked
+                ))
         }
-        walk(json)
         if !comments.isEmpty {
             tubeLog.notice(
                 "parseComments: legacy commentRenderer format → \(comments.count, privacy: .public) comments")
         } else {
             let topKeys = Array(json.keys.prefix(6))
-            tubeLog.notice("parseComments: 0 comments — top-level keys: \(topKeys, privacy: .public)")
+            tubeLog.notice(
+                "parseComments: 0 comments (no commentEntityPayload or commentRenderer) — top-level keys: \(topKeys, privacy: .public)"
+            )
         }
         return comments
     }

@@ -155,31 +155,27 @@ extension InnerTubeAPI {
             return PlaylistInfo(id: id, title: title, videoCount: count, thumbnailURL: thumbURL)
         }
 
-        func walk(_ obj: Any) {
-            if let dict = obj as? [String: Any] {
-                let rendererKeys = ["playlistRenderer", "gridPlaylistRenderer", "compactPlaylistRenderer"]
-                if let key = rendererKeys.first(where: { dict[$0] is [String: Any] }),
-                    let renderer = dict[key] as? [String: Any],
-                    let info = extractPlaylist(from: renderer)
-                {
-                    playlists.append(info)
-                } else if let tile = dict["tileRenderer"] as? [String: Any],
-                    let info = extractPlaylistFromTile(tile)
-                {
-                    playlists.append(info)
-                } else if let renderer = dict["specialCollectionRenderer"] as? [String: Any],
-                    let info = extractSpecialCollection(from: renderer)
-                {
-                    playlists.append(info)
-                } else {
-                    for value in dict.values { walk(value) }
-                }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item) }
+        // No depth limit here (never had one).
+        let rendererKeys = ["playlistRenderer", "gridPlaylistRenderer", "compactPlaylistRenderer"]
+        JSONSearch.walk(json, maxDepth: .max) { dict in
+            if let key = rendererKeys.first(where: { dict[$0] is [String: Any] }),
+                let renderer = dict[key] as? [String: Any],
+                let info = extractPlaylist(from: renderer)
+            {
+                playlists.append(info)
+            } else if let tile = dict["tileRenderer"] as? [String: Any],
+                let info = extractPlaylistFromTile(tile)
+            {
+                playlists.append(info)
+            } else if let renderer = dict["specialCollectionRenderer"] as? [String: Any],
+                let info = extractSpecialCollection(from: renderer)
+            {
+                playlists.append(info)
+            } else {
+                return .descend
             }
+            return .skipChildren
         }
-
-        walk(json)
         tubeLog.notice("parsePlaylists → \(playlists.count, privacy: .public) playlists")
         return playlists
     }

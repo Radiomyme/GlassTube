@@ -172,15 +172,7 @@ extension InnerTubeAPI {
     }
 
     /// Every `thumbnailBadgeViewModel` under a lockup's thumbnail overlays, in order.
-    nonisolated private func lockupThumbnailBadges(in obj: Any, depth: Int = 0) -> [[String: Any]] {
-        guard depth < 8 else { return [] }
-        if let dict = obj as? [String: Any] {
-            if let badge = dict["thumbnailBadgeViewModel"] as? [String: Any] { return [badge] }
-            return dict.values.flatMap { lockupThumbnailBadges(in: $0, depth: depth + 1) }
-        }
-        if let array = obj as? [Any] {
-            return array.flatMap { lockupThumbnailBadges(in: $0, depth: depth + 1) }
-        }
-        return []
+    nonisolated private func lockupThumbnailBadges(in obj: Any) -> [[String: Any]] {
+        JSONSearch.allDictionaries(forKey: "thumbnailBadgeViewModel", in: obj, maxDepth: 8)
     }
 }

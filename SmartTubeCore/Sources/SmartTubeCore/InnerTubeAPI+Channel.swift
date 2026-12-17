@@ -106,30 +106,17 @@ extension InnerTubeAPI {
         let data = try await send(profile: .web, endpoint: "search", body: body)
         let targetPath = "/" + handle.lowercased()
 
-        var found: String?
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard found == nil, depth < 50 else { return }
-            if let dict = obj as? [String: Any] {
-                if let renderer = dict["channelRenderer"] as? [String: Any],
-                    let channelId = renderer["channelId"] as? String, !channelId.isEmpty
-                {
-                    let runs = ((renderer["longBylineText"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []
-                    let canonicalBaseUrl = runs.first
-                        .flatMap { ($0["navigationEndpoint"] as? [String: Any]) }
-                        .flatMap { ($0["browseEndpoint"] as? [String: Any]) }
-                        .flatMap { $0["canonicalBaseUrl"] as? String }
-                    if canonicalBaseUrl?.lowercased() == targetPath {
-                        found = channelId
-                        return
-                    }
-                }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
-            }
+        return JSONSearch.first(in: data, maxDepth: 50) { dict -> String? in
+            guard let renderer = dict["channelRenderer"] as? [String: Any],
+                let channelId = renderer["channelId"] as? String, !channelId.isEmpty
+            else { return nil }
+            let runs = ((renderer["longBylineText"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []
+            let canonicalBaseUrl = runs.first
+                .flatMap { ($0["navigationEndpoint"] as? [String: Any]) }
+                .flatMap { ($0["browseEndpoint"] as? [String: Any]) }
+                .flatMap { $0["canonicalBaseUrl"] as? String }
+            return canonicalBaseUrl?.lowercased() == targetPath ? channelId : nil
         }
-        walk(data)
-        return found
     }
 
     nonisolated private func parseChannel(from json: [String: Any], channelId: String) throws -> (Channel, VideoGroup) {
@@ -250,75 +237,68 @@ extension InnerTubeAPI {
         var seen = Set<String>()
         var firstEntryDumped = false
 
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard depth < 50 else {
+        JSONSearch.walk(
+            json, maxDepth: 50,
+            onDepthLimit: {
                 tubeLog.warning("parseGuideChannels: walk depth limit (50) reached — skipping subtree")
-                return
             }
-            if let dict = obj as? [String: Any] {
-                if let entry = dict["guideEntryRenderer"] as? [String: Any] {
-                    let browseEndpoint =
-                        (entry["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any]
-                    let channelId = browseEndpoint?["browseId"] as? String
+        ) { dict in
+            guard let entry = dict["guideEntryRenderer"] as? [String: Any] else { return .descend }
+            let browseEndpoint =
+                (entry["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any]
+            let channelId = browseEndpoint?["browseId"] as? String
 
-                    // Dump the first entry that has a browseId (channel entry) regardless of thumbnail
-                    if !firstEntryDumped, let channelId, !channelId.isEmpty {
-                        firstEntryDumped = true
-                        let allKeys = entry.keys.sorted()
-                        tubeLog.notice("guideEntryRenderer (channel) keys: \(allKeys, privacy: .public)")
-                        if let data = try? JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys]),
-                            let str = String(data: data, encoding: .utf8)
-                        {
-                            tubeLog.notice(
-                                "guideEntryRenderer (channel) JSON: \(String(str.prefix(1500)), privacy: .public)")
-                        }
-                    }
-
-                    guard let channelId, !channelId.isEmpty else { return }
-
-                    let title =
-                        (entry["formattedTitle"] as? [String: Any]).flatMap { extractText($0) }
-                        ?? entry["title"] as? String
-                        ?? ""
-
-                    // Try several known thumbnail paths in the TV guide
-                    let thumbURL: URL? = {
-                        if let url = ((entry["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
-                            .last.flatMap({ $0["url"] as? String }).flatMap({ URL(string: $0) })
-                        {
-                            return url
-                        }
-                        if let url = ((entry["thumbnailDetails"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
-                            .last.flatMap({ $0["url"] as? String }).flatMap({ URL(string: $0) })
-                        {
-                            return url
-                        }
-                        if let iconDict = entry["icon"] as? [String: Any],
-                            let thumbs = iconDict["thumbnails"] as? [[String: Any]],
-                            let urlStr = thumbs.last?["url"] as? String,
-                            let url = URL(string: urlStr)
-                        {
-                            return url
-                        }
-                        return nil
-                    }()
-
-                    // Only add channel-looking browseIds (UC... or @handle) — skip Home/Trending/etc.
-                    guard channelId.hasPrefix("UC") || channelId.hasPrefix("@") else { return }
-
-                    let channel = Channel(id: channelId, title: title, thumbnailURL: thumbURL)
-                    if seen.insert(channelId).inserted {
-                        channels.append(channel)
-                    }
-                    return
+            // Dump the first entry that has a browseId (channel entry) regardless of thumbnail
+            if !firstEntryDumped, let channelId, !channelId.isEmpty {
+                firstEntryDumped = true
+                let allKeys = entry.keys.sorted()
+                tubeLog.notice("guideEntryRenderer (channel) keys: \(allKeys, privacy: .public)")
+                if let data = try? JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys]),
+                    let str = String(data: data, encoding: .utf8)
+                {
+                    tubeLog.notice(
+                        "guideEntryRenderer (channel) JSON: \(String(str.prefix(1500)), privacy: .public)")
                 }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
             }
-        }
 
-        walk(json)
+            guard let channelId, !channelId.isEmpty else { return .skipChildren }
+
+            let title =
+                (entry["formattedTitle"] as? [String: Any]).flatMap { extractText($0) }
+                ?? entry["title"] as? String
+                ?? ""
+
+            // Try several known thumbnail paths in the TV guide
+            let thumbURL: URL? = {
+                if let url = ((entry["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
+                    .last.flatMap({ $0["url"] as? String }).flatMap({ URL(string: $0) })
+                {
+                    return url
+                }
+                if let url = ((entry["thumbnailDetails"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
+                    .last.flatMap({ $0["url"] as? String }).flatMap({ URL(string: $0) })
+                {
+                    return url
+                }
+                if let iconDict = entry["icon"] as? [String: Any],
+                    let thumbs = iconDict["thumbnails"] as? [[String: Any]],
+                    let urlStr = thumbs.last?["url"] as? String,
+                    let url = URL(string: urlStr)
+                {
+                    return url
+                }
+                return nil
+            }()
+
+            // Only add channel-looking browseIds (UC... or @handle) — skip Home/Trending/etc.
+            guard channelId.hasPrefix("UC") || channelId.hasPrefix("@") else { return .skipChildren }
+
+            let channel = Channel(id: channelId, title: title, thumbnailURL: thumbURL)
+            if seen.insert(channelId).inserted {
+                channels.append(channel)
+            }
+            return .skipChildren
+        }
         let withThumbs = channels.filter { $0.thumbnailURL != nil }.count
         // Sort alphabetically so the list is stable and predictable regardless of
         // the order YouTube's guide API returns entries. Matches LocalSubscriptionStore.
@@ -380,38 +360,31 @@ extension InnerTubeAPI {
         }
 
         var tileDumped = false
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard depth < 50 else {
+        JSONSearch.walk(
+            json, maxDepth: 50,
+            onDepthLimit: {
                 tubeLog.warning("parseSubscribedChannels: walk depth limit (50) reached — skipping subtree")
-                return
             }
-            if let dict = obj as? [String: Any] {
-                if let tile = dict["tileRenderer"] as? [String: Any] {
-                    // Dump the first tile to reveal its full structure
-                    if !tileDumped {
-                        tileDumped = true
-                        if let data = try? JSONSerialization.data(withJSONObject: tile, options: [.sortedKeys]),
-                            let str = String(data: data, encoding: .utf8)
-                        {
-                            tubeLog.notice(
-                                "parseSubscribedChannels first tileRenderer JSON: \(String(str.prefix(2000)), privacy: .public)"
-                            )
-                        }
-                    }
-                    if let channel = channelFromTile(tile) {
-                        if seen.insert(channel.id).inserted {
-                            channels.append(channel)
-                        }
-                    }
-                    return
+        ) { dict in
+            guard let tile = dict["tileRenderer"] as? [String: Any] else { return .descend }
+            // Dump the first tile to reveal its full structure
+            if !tileDumped {
+                tileDumped = true
+                if let data = try? JSONSerialization.data(withJSONObject: tile, options: [.sortedKeys]),
+                    let str = String(data: data, encoding: .utf8)
+                {
+                    tubeLog.notice(
+                        "parseSubscribedChannels first tileRenderer JSON: \(String(str.prefix(2000)), privacy: .public)"
+                    )
                 }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
             }
+            if let channel = channelFromTile(tile) {
+                if seen.insert(channel.id).inserted {
+                    channels.append(channel)
+                }
+            }
+            return .skipChildren
         }
-
-        walk(json)
         // Sort alphabetically so the channel list is stable. Matches LocalSubscriptionStore.
         channels.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         tubeLog.notice("parseSubscribedChannels → \(channels.count, privacy: .public) unique channels")

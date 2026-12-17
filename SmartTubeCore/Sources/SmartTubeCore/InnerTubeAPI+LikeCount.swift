@@ -25,35 +25,29 @@ extension InnerTubeAPI {
             guard let count, count >= 0, candidates[priority] == nil else { return }
             candidates[priority] = (count, source)
         }
-        func walk(_ obj: Any, depth: Int) {
-            guard depth < 60 else { return }
-            if let dict = obj as? [String: Any] {
-                if let entity = dict["likeCountEntity"] as? [String: Any] {
-                    offer(1, number(entity["likeCountIfIndifferentNumber"]), "likeCountEntity number")
-                    let expanded = (entity["expandedLikeCountIfIndifferent"] as? [String: Any])?["content"]
-                    offer(3, (expanded as? String).flatMap(countFromText), "likeCountEntity expanded")
-                }
-                if let renderer = dict["likeButtonRenderer"] as? [String: Any] {
-                    offer(2, number(renderer["likeCount"]), "likeButtonRenderer.likeCount")
-                }
-                if let viewModel = dict["segmentedLikeDislikeButtonViewModel"] as? [String: Any],
-                    let likeButton = viewModel["likeButtonViewModel"]
-                {
-                    offer(4, firstString("accessibilityText", in: likeButton).flatMap(countFromText), "like a11y")
-                    offer(5, firstString("title", in: likeButton).flatMap(countFromText), "like title")
-                }
-                if let renderer = dict["segmentedLikeDislikeButtonRenderer"] as? [String: Any],
-                    let likeButton = renderer["likeButton"]
-                {
-                    offer(4, firstString("label", in: likeButton).flatMap(countFromText), "like label")
-                    offer(5, firstString("simpleText", in: likeButton).flatMap(countFromText), "like text")
-                }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let array = obj as? [Any] {
-                for item in array { walk(item, depth: depth + 1) }
+        JSONSearch.walk(json, maxDepth: 60) { dict in
+            if let entity = dict["likeCountEntity"] as? [String: Any] {
+                offer(1, number(entity["likeCountIfIndifferentNumber"]), "likeCountEntity number")
+                let expanded = (entity["expandedLikeCountIfIndifferent"] as? [String: Any])?["content"]
+                offer(3, (expanded as? String).flatMap(countFromText), "likeCountEntity expanded")
             }
+            if let renderer = dict["likeButtonRenderer"] as? [String: Any] {
+                offer(2, number(renderer["likeCount"]), "likeButtonRenderer.likeCount")
+            }
+            if let viewModel = dict["segmentedLikeDislikeButtonViewModel"] as? [String: Any],
+                let likeButton = viewModel["likeButtonViewModel"]
+            {
+                offer(4, firstString("accessibilityText", in: likeButton).flatMap(countFromText), "like a11y")
+                offer(5, firstString("title", in: likeButton).flatMap(countFromText), "like title")
+            }
+            if let renderer = dict["segmentedLikeDislikeButtonRenderer"] as? [String: Any],
+                let likeButton = renderer["likeButton"]
+            {
+                offer(4, firstString("label", in: likeButton).flatMap(countFromText), "like label")
+                offer(5, firstString("simpleText", in: likeButton).flatMap(countFromText), "like text")
+            }
+            return .descend
         }
-        walk(json, depth: 0)
         guard let best = candidates.keys.min().flatMap({ candidates[$0] }) else {
             likeCountLog.notice("parseLikeCount → none")
             return nil
@@ -72,20 +66,10 @@ extension InnerTubeAPI {
     }
 
     /// The first `key` string anywhere under `obj`.
-    private static func firstString(_ key: String, in obj: Any, depth: Int = 0) -> String? {
-        guard depth < 20 else { return nil }
-        if let dict = obj as? [String: Any] {
-            if let text = dict[key] as? String { return text }
-            if let text = (dict[key] as? [String: Any])?["content"] as? String { return text }
-            for value in dict.values {
-                if let text = firstString(key, in: value, depth: depth + 1) { return text }
-            }
-        } else if let array = obj as? [Any] {
-            for item in array {
-                if let text = firstString(key, in: item, depth: depth + 1) { return text }
-            }
+    private static func firstString(_ key: String, in obj: Any) -> String? {
+        JSONSearch.first(in: obj, maxDepth: 20) { dict in
+            dict[key] as? String ?? (dict[key] as? [String: Any])?["content"] as? String
         }
-        return nil
     }
 
     /// "12,345 likes" → 12345, "1.2K" → 1200, "3M" → 3000000; `nil` without a number.

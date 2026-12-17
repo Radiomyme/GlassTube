@@ -1,4 +1,7 @@
 import Foundation
+import os
+
+private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 // MARK: - Title and description from a `/next` response
 //
@@ -10,7 +13,9 @@ extension InnerTubeAPI {
 
     /// The WEB response's `videoSecondaryInfoRenderer` description, or `nil` when it has none.
     nonisolated func parseDescription(from json: [String: Any]) -> String? {
-        guard let info = Self.firstDictionary(named: "videoSecondaryInfoRenderer", in: json, depth: 0) else {
+        guard let info = JSONSearch.firstDictionary(forKey: "videoSecondaryInfoRenderer", in: json, maxDepth: 30)
+        else {
+            tubeLog.notice("parseDescription: no videoSecondaryInfoRenderer in /next response")
             return nil
         }
         let text =
@@ -21,8 +26,11 @@ extension InnerTubeAPI {
 
     /// The WEB response's `videoPrimaryInfoRenderer` title, or `nil` when it has none.
     nonisolated func parseTitle(from json: [String: Any]) -> String? {
-        guard let info = Self.firstDictionary(named: "videoPrimaryInfoRenderer", in: json, depth: 0),
-            let title = (info["title"] as? [String: Any]).flatMap({ extractText($0) }), !title.isEmpty
+        guard let info = JSONSearch.firstDictionary(forKey: "videoPrimaryInfoRenderer", in: json, maxDepth: 30) else {
+            tubeLog.notice("parseTitle: no videoPrimaryInfoRenderer in /next response")
+            return nil
+        }
+        guard let title = (info["title"] as? [String: Any]).flatMap({ extractText($0) }), !title.isEmpty
         else { return nil }
         return title
     }

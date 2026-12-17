@@ -74,20 +74,9 @@ public struct FeedbackPanelTokens: Equatable, Sendable {
         return current
     }
 
-    private static func firstFeedbackToken(in value: Any, depth: Int = 0) -> String? {
-        guard depth < 20 else { return nil }
-        if let dict = value as? [String: Any] {
-            if let token = (dict["feedbackEndpoint"] as? [String: Any])?["feedbackToken"] as? String {
-                return token
-            }
-            for child in dict.values {
-                if let token = firstFeedbackToken(in: child, depth: depth + 1) { return token }
-            }
-        } else if let array = value as? [Any] {
-            for child in array {
-                if let token = firstFeedbackToken(in: child, depth: depth + 1) { return token }
-            }
+    private static func firstFeedbackToken(in value: Any) -> String? {
+        JSONSearch.first(in: value, maxDepth: 20) {
+            ($0["feedbackEndpoint"] as? [String: Any])?["feedbackToken"] as? String
         }
-        return nil
     }
 }

@@ -148,6 +148,7 @@ extension InnerTubeAPI {
         walk(json)
 
         if rows.isEmpty {
+            tubeLog.notice("parseVideoGroupRows: no richShelfRenderer/reelShelfRenderer rows — using the flat parser")
             if let flat = try? parseVideoGroup(from: json, title: Self.homeFeedTitle) {
                 return [flat]
             }
