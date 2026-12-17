@@ -1,5 +1,33 @@
 <div align="center">
 
+<img src="docs/glasstube-logo.jpg" width="200" alt="GlassTube logo"/>
+
+# GlassTube
+
+**A fork of [SmartTube for Apple TV](https://github.com/Lacrowx/smarttube-tvos) by Lacrowx, with a different look.**
+
+</div>
+
+> [!NOTE]
+> GlassTube is a fork of [Lacrowx/smarttube-tvos](https://github.com/Lacrowx/smarttube-tvos), free software
+> under the [GPL-3.0](LICENSE), and keeps that licence. All the playback, account and SponsorBlock work is the
+> original project's; please report anything about them there. This fork changes:
+>
+> - **Home**: a full-screen billboard in the style of Popcorn Time (backdrop that follows the focus, title,
+>   facts and summary, Play / Channel / Watch Later, page dots that fill as the pages turn).
+> - **Look**: a dark theme with a red accent, neutral glass controls, rounded cards, a "New" badge.
+> - **Errors you can see**: a corner notice when YouTube didn't take an action; a Home row that fails to load
+>   shows "Try Again" instead of disappearing.
+> - **Code**: one JSON search helper in place of 16 hand-written walkers; the player view split into files.
+> - **Name and icon**: GlassTube, with its own icon and Top Shelf image; French strings for the new screens,
+>   dates and view counts. In-app updates are turned off (they would install the original app).
+>
+> The rest of this page is the original README.
+
+---
+
+<div align="center">
+
 <img src="docs/screenshots/icon.png" width="160" alt="SmartTube app icon"/>
 
 # SmartTube for Apple TV
