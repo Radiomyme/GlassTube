@@ -94,8 +94,8 @@ struct PlayerActions: View {
         Task {
             do {
                 if saved {
-                    guard let token = store.entryToken(
-                            for: video, listedInWatchLater: video.playlistId == HomeFeedComposer.watchLaterPlaylistID) else {
+                    let listedInWatchLater = video.playlistId == HomeFeedComposer.watchLaterPlaylistID
+                    guard let token = store.entryToken(for: video, listedInWatchLater: listedInWatchLater) else {
                         notices.notify(String(localized: "Could Not Remove"), detail: video.title, isError: true)
                         return
                     }
