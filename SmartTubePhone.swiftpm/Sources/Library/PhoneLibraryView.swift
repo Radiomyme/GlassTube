@@ -79,24 +79,31 @@ struct PhoneLibraryView: View {
         }
     }
 
-    /// The sections as chips, as on Apple TV; the selected one again reloads it.
+    /// The sections as chips, as on Apple TV; the selected one again reloads it, and scrolls
+    /// fully into view (the last ones start past the screen's edge).
     private var sectionChips: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(Section.allCases) { chip in
-                    Button(chip.title) {
-                        if section == chip { vm.reload() } else { section = chip }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(Section.allCases) { chip in
+                        Button(chip.title) {
+                            if section == chip { vm.reload() } else { section = chip }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .tint(section == chip ? accent : Color(.systemGray5))
+                        .foregroundStyle(section == chip ? .white : .primary)
+                        .accessibilityAddTraits(section == chip ? .isSelected : [])
+                        .id(chip)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(section == chip ? accent : Color(.systemGray5))
-                    .foregroundStyle(section == chip ? .white : .primary)
-                    .accessibilityAddTraits(section == chip ? .isSelected : [])
                 }
+                .padding(.horizontal)
             }
-            .padding(.horizontal)
+            .scrollIndicators(.hidden)
+            .onChange(of: section, initial: true) { _, chip in
+                withAnimation { proxy.scrollTo(chip, anchor: .center) }
+            }
         }
-        .scrollIndicators(.hidden)
     }
 
     @ViewBuilder private var content: some View {
