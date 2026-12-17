@@ -19,17 +19,21 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
 
     private var channels: [String: LocalChannel] = [:]
     let defaults: UserDefaults
+    /// Where `.localSubscriptionsDidChange` is posted; tests pass their own.
+    private let notificationCenter: NotificationCenter
 
     // MARK: - Init
 
     private init() {
         self.defaults = .standard
+        self.notificationCenter = .default
         if let loaded = Self.loadFrom(.standard) { channels = loaded }
     }
 
     /// Test-only: a unique `suiteName` isolates the store.
-    init(suiteName: String) {
+    init(suiteName: String, notificationCenter: NotificationCenter = NotificationCenter()) {
         self.defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        self.notificationCenter = notificationCenter
         if let loaded = Self.loadFrom(self.defaults) { channels = loaded }
     }
 
@@ -55,12 +59,21 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
         guard channels[channel.id] == nil else { return }
         channels[channel.id] = channel
         persist()
+        postChange(channelId: channel.id, followed: true)
     }
 
     /// Unfollows a channel by ID. No-op if the channel is not currently followed.
     public func unfollow(channelId: String) {
-        channels.removeValue(forKey: channelId)
+        guard channels.removeValue(forKey: channelId) != nil else { return }
         persist()
+        postChange(channelId: channelId, followed: false)
+    }
+
+    /// Tells the signed-out Library the followed channels changed, so it shows them at once.
+    private func postChange(channelId: String, followed: Bool) {
+        notificationCenter.post(
+            name: .localSubscriptionsDidChange, object: nil,
+            userInfo: ["channelId": channelId, "followed": followed])
     }
 
     /// A channel's name and thumbnail as an RSS refresh found them.

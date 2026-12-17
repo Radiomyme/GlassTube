@@ -310,12 +310,24 @@ public final class LibraryViewModel {
                 guard store === owner.localHistory, owner.section == .history else { return }
                 owner.reload()
             })
+        observerTasks.append(
+            observeNotifications(named: .localSubscriptionsDidChange, for: self) { owner, _ in
+                owner.applyLocalFollowChange()
+            })
     }
 
     /// Another account, or none. It changes in Settings, where Library doesn't see the token
     /// change, and a new token alone looks like a refresh.
     func reloadForAccountChange(signedIn: Bool) {
         hasAuthToken = signedIn
+        reload()
+    }
+
+    /// Signed out, Subscriptions and Channels show the channels followed on the device: a
+    /// follow or unfollow made in this app reloads them. Before the first load, nothing: that
+    /// load reads the new list.
+    func applyLocalFollowChange() {
+        guard !hasAuthToken, loadTask != nil, section == .subscriptions || section == .channels else { return }
         reload()
     }
 

@@ -66,6 +66,27 @@ struct LocalSubscriptionStoreTests {
         #expect(all.isEmpty)
     }
 
+    // MARK: - Change notification
+
+    @Test("a follow or unfollow is posted once; a repeat or an unknown channel posts nothing")
+    func postsChanges() async {
+        let center = NotificationCenter()
+        let store = LocalSubscriptionStore(suiteName: scratchSuiteName("test-post"), notificationCenter: center)
+        let posted = PostedFollows()
+        let observer = center.addObserver(forName: .localSubscriptionsDidChange, object: nil, queue: nil) { note in
+            posted.userInfos.append(note.userInfo ?? [:])
+        }
+        defer { center.removeObserver(observer) }
+
+        await store.follow(makeChannel(id: "UCa"))
+        await store.follow(makeChannel(id: "UCa"))
+        await store.unfollow(channelId: "UCa")
+        await store.unfollow(channelId: "UCa")
+
+        #expect(posted.userInfos.map { $0["channelId"] as? String } == ["UCa", "UCa"])
+        #expect(posted.userInfos.map { $0["followed"] as? Bool } == [true, false])
+    }
+
     // MARK: - allChannels sort
 
     @Test("allChannels returns channels sorted alphabetically by title")
@@ -169,4 +190,9 @@ struct LocalSubscriptionStoreTests {
         #expect(channel.title == "Converted")
         #expect(channel.isSubscribed == true)
     }
+}
+
+/// Collects the store's `.localSubscriptionsDidChange` posts (delivered synchronously on post).
+private final class PostedFollows: @unchecked Sendable {
+    var userInfos: [[AnyHashable: Any]] = []
 }

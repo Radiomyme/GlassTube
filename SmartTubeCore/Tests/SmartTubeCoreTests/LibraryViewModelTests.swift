@@ -159,6 +159,27 @@ struct LibraryViewModelTests {
         #expect(vm.videos.map(\.id) == ["subvid_BBBB"])
     }
 
+    @Test("signed out, a follow made in the app reloads Channels; signed in or not loaded yet, nothing")
+    func localFollowReloads() async {
+        let mock = MockInnerTubeAPI()
+        let vm = LibraryViewModel(api: mock, section: .channels)
+        vm.applyLocalFollowChange()
+        #expect(vm.loadTask == nil)
+
+        vm.loadIfNeeded()
+        await vm.loadTask?.value
+        let firstLoad = vm.loadTask
+        vm.applyLocalFollowChange()
+        #expect(vm.loadTask != firstLoad)
+        await vm.loadTask?.value
+
+        await vm.updateAuthToken("token")
+        await vm.loadTask?.value
+        let signedInLoad = vm.loadTask
+        vm.applyLocalFollowChange()
+        #expect(vm.loadTask == signedInLoad)
+    }
+
     @Test("Library isn't loaded before it is shown")
     func noLoadAtCreation() {
         let mock = MockInnerTubeAPI()

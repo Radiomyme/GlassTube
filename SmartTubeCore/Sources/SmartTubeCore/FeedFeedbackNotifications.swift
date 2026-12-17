@@ -33,4 +33,8 @@ public extension Notification.Name {
     /// channel, so feeds and channel lists drop or pick up that channel without waiting.
     /// userInfo keys: "channelId" (String), "subscribed" (Bool), "channel" (Channel, optional)
     static let subscriptionsDidChange = Notification.Name("com.smarttube.subscriptionsDidChange")
+    /// Posted by LocalSubscriptionStore after a channel was followed or unfollowed on the
+    /// device (signed out), so the Library's Subscriptions and Channels update without a refresh.
+    /// userInfo keys: "channelId" (String), "followed" (Bool)
+    static let localSubscriptionsDidChange = Notification.Name("com.smarttube.localSubscriptionsDidChange")
 }
