@@ -27,6 +27,9 @@ final class PhonePlayerSession {
     /// AVKit's restore completion, held until the player brought back is on screen.
     @ObservationIgnored private var pendingRestore: ((Bool) -> Void)?
     @ObservationIgnored private let delegate = Delegate()
+    /// Hosts the captions and spinner in the controller's content overlay view (kept here: it is
+    /// no child of the controller, see `addContentOverlay`).
+    @ObservationIgnored private var contentOverlay: UIViewController?
 
     init(vm: PlaybackViewModel) {
         self.vm = vm
@@ -39,7 +42,7 @@ final class PhonePlayerSession {
         controller.entersFullScreenWhenPlaybackBegins = false
         controller.delegate = delegate
         delegate.session = self
-        Self.addContentOverlay(PlayerContentOverlay(vm: vm), to: controller)
+        contentOverlay = Self.addContentOverlay(PlayerContentOverlay(vm: vm), to: controller)
         let supported = AVPictureInPictureController.isPictureInPictureSupported()
         pipLog.notice("Picture in Picture supported: \(supported, privacy: .public)")
     }
@@ -68,14 +71,18 @@ final class PhonePlayerSession {
 
     /// Captions and the loading spinner sit in the controller's content overlay view, between
     /// the video and Apple's controls: it goes full screen with the video, SwiftUI overlays don't.
-    private static func addContentOverlay(_ rootView: some View, to controller: AVPlayerViewController) {
+    /// The hosting controller is not made a child of the player controller: full screen moves
+    /// the content overlay view under AVKit's own full-screen controller, and UIKit throws on a
+    /// child whose view ends up under another controller.
+    private static func addContentOverlay(
+        _ rootView: some View, to controller: AVPlayerViewController
+    ) -> UIViewController? {
         controller.loadViewIfNeeded()
-        guard let content = controller.contentOverlayView else { return }
+        guard let content = controller.contentOverlayView else { return nil }
         let overlay = UIHostingController(rootView: rootView)
         overlay.view.backgroundColor = .clear
         overlay.view.isUserInteractionEnabled = false
         overlay.view.translatesAutoresizingMaskIntoConstraints = false
-        controller.addChild(overlay)
         content.addSubview(overlay.view)
         NSLayoutConstraint.activate([
             overlay.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -83,7 +90,7 @@ final class PhonePlayerSession {
             overlay.view.topAnchor.constraint(equalTo: content.topAnchor),
             overlay.view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
-        overlay.didMove(toParent: controller)
+        return overlay
     }
 
     /// Hears Picture in Picture starting, stopping and asking for the player back.
