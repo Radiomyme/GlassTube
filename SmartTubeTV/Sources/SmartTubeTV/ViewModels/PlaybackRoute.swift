@@ -33,6 +33,13 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         }
     }
 
+    /// The label of the route's log lines: `description`, plus "/adaptive" for a composition
+    /// of separate video and audio files (see `StreamAttempt.Method.composition`).
+    var logLabel: String {
+        if case .attempt(let attempt) = stream, attempt.method == .composition { return "\(description)/adaptive" }
+        return description
+    }
+
     /// The fallback client whose answer plays, if one does.
     var source: FallbackSource? {
         if case .attempt(let attempt) = stream { return attempt.source }

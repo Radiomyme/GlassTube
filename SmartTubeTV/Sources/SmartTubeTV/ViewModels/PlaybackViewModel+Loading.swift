@@ -345,11 +345,10 @@ extension PlaybackViewModel {
     /// SponsorBlock; stale ones are revalidated there too.
     private func applyCachedSponsorSegments(_ cached: CachedVideoData, for video: Video) {
         sponsorSegments = []
-        let channelIsExcluded = video.channelId.map { settings.sponsorBlockExcludedChannels.keys.contains($0) } ?? false
         playerLog.notice(
-            "[sponsorBlock] enabled=\(settings.sponsorBlockEnabled) channelExcluded=\(channelIsExcluded) categories=\(settings.activeSponsorCategories.count)"
+            "[sponsorBlock] enabled=\(settings.sponsorBlockEnabled) applies=\(sponsorBlockApplies(to: video)) categories=\(settings.activeSponsorCategories.count)"
         )
-        guard settings.sponsorBlockEnabled, !channelIsExcluded else {
+        guard sponsorBlockApplies(to: video) else {
             playerLog.notice("[sponsorBlock] skipped (disabled or channel excluded)")
             return
         }
@@ -357,12 +356,10 @@ extension PlaybackViewModel {
             playerLog.notice("[sponsorBlock] cache MISS — will fetch in phase2")
             return
         }
-        let minDur = settings.sponsorBlockMinSegmentDuration
-        let filtered = minDur > 0 ? cachedSegments.filter { ($0.end - $0.start) >= minDur } : cachedSegments
-        sponsorSegments = filtered
+        sponsorSegments = withoutShortSegments(cachedSegments)
         let sbCacheLabel = cached.staleFields.contains(.sponsorSegments) ? "STALE" : "HIT"
         playerLog.notice(
-            "[sponsorBlock] cache \(sbCacheLabel): \(cachedSegments.count) raw -> \(filtered.count) applied")
+            "[sponsorBlock] cache \(sbCacheLabel): \(cachedSegments.count) raw -> \(sponsorSegments.count) applied")
     }
 
     /// Sets the saved position the first item seeks to, unless the video was finished on

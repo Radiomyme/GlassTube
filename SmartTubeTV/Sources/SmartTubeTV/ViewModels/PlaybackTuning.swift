@@ -27,8 +27,13 @@ enum PlaybackTuning {
     /// The same for a client exempt from `rqh=1`, whose stalls are more likely and whose fast
     /// files load in ~0.4 s.
     static let rqhExemptTrackLoadTimeout: Duration = .seconds(2)
+    /// How long a mid-playback quality switch's video and audio files may take to load their
+    /// tracks; without a limit an rqh=1 file hangs the switch forever.
+    static let qualitySwitchTrackLoadTimeout: Duration = .seconds(10)
     /// How long the 128 KB probe of an `rqh=1` file may take before the CDN counts as stalling.
     static let rqhProbeTimeout: Duration = .milliseconds(1500)
+    /// A first frame later than this after `load()` is logged as a slow video load.
+    static let slowLoadThreshold: Duration = .seconds(4)
     /// How long the Up Next card counts down before autoplay starts the recommendation.
     static let upNextCountdownSeconds = 8
 }

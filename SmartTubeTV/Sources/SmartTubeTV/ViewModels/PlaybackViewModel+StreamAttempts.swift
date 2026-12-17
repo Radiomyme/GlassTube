@@ -10,23 +10,23 @@ private let rqhProbeSession = URLSession(configuration: .ephemeral)
 //
 // Plays one stream of a client's answer (`StreamAttempt`): an HLS playlist or file through
 // `attemptURL`, separate video and audio files through `attemptComposition`, or an item a route
-// prepared itself through `playPreparedItem`. The cascade that orders them is in
-// `PlaybackViewModel+Fallback.swift`.
+// prepared itself through `playPreparedItem`, which all of them end in. The cascade that orders
+// them is in `PlaybackViewModel+Fallback.swift`.
 
 extension PlaybackViewModel {
 
-    /// `statusStream` finishes after `.readyToPlay`, `.failed` or `PlaybackTuning.itemStatusTimeout`.
+    // MARK: HLS playlist or file
+
+    /// Plays `url`, an HLS master playlist or a file of `info`. Returns whether it started.
     func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
         let label = attempt.description
         playerLog.notice("[\(label)]: \(url.logDescription)")
 
-        let isHLSManifest = attempt.isHLS
         let hlsPolicy = HLSPlaybackPolicy.resolve(
-            source: attempt.source, isHLS: isHLSManifest,
+            source: attempt.source, isHLS: attempt.isHLS,
             allowsVP9: settings.tvVideoCodec != .h264 && HLSPlaybackPolicy.vp9DecoderAvailable,
             allowsHDR: AVPlayer.eligibleForHDRPlayback
         )
-        let newFormats = hlsPolicy.menuFormats(from: info.formats)
         // The variant fetch comes before any write, so an attempt whose load was replaced
         // meanwhile leaves the next video's formats, user agent and quality cap alone.
         var fetchedVariants: (variants: [Int: URL], fromCache: Bool)?
@@ -42,120 +42,274 @@ extension PlaybackViewModel {
             return false
         }
         playerInfo = info
-        // Never reduce quality options for adaptive/HLS streams — preserve the richest set seen.
-        // Exception: the muxed fallback always resets availableFormats to
-        // the muxed-only formats. This prevents stale rqh=1-blocked adaptive formats from
-        // appearing in the quality picker when they can never actually play.
-        // Also reset for the tvOS VP9 stream: an earlier list's AV1 UHD entries would be
-        // dropped by its codec filter below and hide the VP9 1440p/2160p entries.
+        // The muxed fallback always replaces the menu with the muxed-only formats, so stale
+        // rqh=1-blocked adaptive formats never show when they can never play. So does the tvOS
+        // VP9 stream: an earlier list's AV1 UHD entries would be dropped by its codec filter
+        // below and hide the VP9 1440p/2160p entries.
+        adoptMenuFormats(
+            hlsPolicy.menuFormats(from: info.formats), inputCount: info.formats.count,
+            evenIfPoorer: attempt.method == .muxed || hlsPolicy.keepsVP9, label: label)
+        availableCaptions = info.captionTracks
+        autoApplyCaptionPreference(tracks: info.captionTracks)
+
+        let streamURL: URL
+        let isHLSStream: Bool
+        if let hlsURL = info.hlsURL, let fetchedVariants {
+            streamURL = configureHLSStream(
+                master: hlsURL, variants: fetchedVariants.variants, variantsFromCache: fetchedVariants.fromCache,
+                policy: hlsPolicy, label: label)
+            isHLSStream = true
+        } else {
+            playerLog.notice("[\(label)] non-HLS URL — no EXT-X-MEDIA, audio tracks will be unavailable")
+            streamURL = url
+            isHLSStream = false
+        }
+        session.lastAttemptedStreamURL = streamURL
+
+        // HLS requests carry Origin and Referer (browser-style headers).
+        var headers = ["User-Agent": hlsPolicy.userAgent]
+        if attempt.isHLS {
+            headers["Origin"] = "https://www.youtube.com"
+            headers["Referer"] = "https://www.youtube.com/"
+        }
+        let options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": headers]
+        let item: AVPlayerItem
+        if isHLSStream {
+            // AVFoundation's native HLS sends our UA on manifest and segment requests.
+            item = AVPlayerItem(asset: qualityManager.makeHLSAsset(url: streamURL, options: options))
+            playerLog.notice("[\(label)] HLS via AVURLAsset (native stack) url=\(streamURL.lastPathComponent)")
+            applyQualityHints(to: item, policy: hlsPolicy, label: label)
+        } else {
+            // Non-HLS (muxed / DASH): direct AVURLAsset with the client's user agent.
+            item = AVPlayerItem(asset: AVURLAsset(url: streamURL, options: options))
+        }
+        return await playPreparedItem(item, for: video, info: info, route: PlaybackRoute(.attempt(attempt))) { _ in
+            HLSManifestCache.shared.invalidate(for: video.id, source: attempt.manifestCacheSource)
+        }
+    }
+
+    /// Adopts `newFormats` as the quality menu unless it is poorer than the one shown (fewer
+    /// entries and no taller one): a later attempt never takes options away, unless
+    /// `evenIfPoorer`.
+    private func adoptMenuFormats(_ newFormats: [VideoFormat], inputCount: Int, evenIfPoorer: Bool, label: String) {
         let maxCurrentHeight = availableFormats.map(\.height).max() ?? 0
         let maxNewHeight = newFormats.map(\.height).max() ?? 0
-        let isMuxedFallback = attempt.method == .muxed
-        if isMuxedFallback || hlsPolicy.keepsVP9 || newFormats.count > availableFormats.count
-            || maxNewHeight > maxCurrentHeight || availableFormats.isEmpty
+        if evenIfPoorer || newFormats.count > availableFormats.count || maxNewHeight > maxCurrentHeight
+            || availableFormats.isEmpty
         {
             availableFormats = newFormats
         }
         playerLog.notice(
-            "[\(label)] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
+            "[\(label)] availableFormats after dedup: input=\(inputCount) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
         )
+    }
+
+    /// Narrows the quality menu to the HLS variants and configures the quality manager for
+    /// them. Returns the URL to play: the master playlist, or the chosen variant where the
+    /// master would stall.
+    private func configureHLSStream(
+        master: URL, variants allVariants: [Int: URL], variantsFromCache: Bool, policy: HLSPlaybackPolicy,
+        label: String
+    ) -> URL {
+        var streamURL = master
+        let variants = policy.maximumHeight.map { cap in allVariants.filter { $0.key <= cap } } ?? allVariants
+        playerLog.notice(
+            "[\(label)] HLS: hlsURL=yes variantCount=\(variants.count) effectiveQuality=\(effectiveQuality)")
+        if policy.allowedVideoCodecs != nil {
+            availableFormats = availableFormats.filter { policy.allowsFormat(height: $0.height, mimeType: $0.mimeType) }
+        }
+        if variants.isEmpty {
+            playerLog.notice("[\(label)] HLS manifest fetch returned 0 variants — using master as-is")
+        } else {
+            hlsVariantURLs = variants
+            availableFormats = availableFormats.filter { variants.keys.contains($0.height) }
+            // The per-video pick (when set) takes precedence over the persisted default: a
+            // mid-playback 403 recovery must not silently revert the user's choice.
+            let preferredMaxH = policy.cappedHeight(requested: effectiveQuality.maxHeight)
+            let chosen =
+                preferredMaxH.flatMap { h in variants.filter { $0.key <= h }.max(by: { $0.key < $1.key }) }
+                ?? variants.max(by: { $0.key < $1.key })
+            if let chosen {
+                // Variant playlists play where the master stalls on manifest.googlevideo.com
+                // (it needs session auth AVPlayer lacks); filtered or cached ones use the master.
+                if policy.filtersMasterManifest || variantsFromCache {
+                    playerLog.notice(
+                        "[\(label)] HLS: using master filtered to \(policy.allowedVideoCodecs ?? []) with \(chosen.key)p cap and audio renditions"
+                    )
+                } else {
+                    streamURL = chosen.value
+                    playerLog.notice("[\(label)] HLS: selected variant \(chosen.key)p")
+                }
+            }
+        }
+        qualityManager.configureHLSPlayback(
+            userAgent: policy.userAgent, maximumHeight: policy.maximumHeight,
+            allowedVideoCodecs: policy.allowedVideoCodecs)
+        qualityManager.setSelectedFormatForCurrentPreference()
+        return streamURL
+    }
+
+    /// Caps the HLS item's ABR at the preferred quality, or clears every cap for Auto.
+    private func applyQualityHints(to item: AVPlayerItem, policy: HLSPlaybackPolicy, label: String) {
+        if let maxH = policy.cappedHeight(requested: effectiveQuality.maxHeight) {
+            item.preferredMaximumResolution = CGSize(width: CGFloat(maxH) * 4, height: CGFloat(maxH))
+            item.preferredPeakBitRate = peakBitRate(for: maxH)
+            playerLog.notice(
+                "[\(label)] HLS ABR hints: maxH=\(maxH)p peakBitRate=\(peakBitRate(for: maxH) / 1_000_000)Mbps (master URL preserved)"
+            )
+        } else {
+            // Auto: remove all constraints so AVPlayer picks the best available variant.
+            item.preferredMaximumResolution = .zero
+            item.preferredPeakBitRate = 0
+            playerLog.notice("[\(label)] HLS ABR hints cleared (Auto quality, unconstrained)")
+        }
+    }
+
+    // MARK: Separate video and audio files
+
+    /// Plays `videoURL` and `audioURL`, adaptive files of `info`, composed into one item.
+    /// Returns whether it started.
+    func attemptComposition(
+        videoURL: URL, audioURL: URL,
+        for video: Video, info: PlayerInfo, attempt: StreamAttempt
+    ) async -> Bool {
+        let label = "\(attempt.description)/adaptive"
+        // The files are signed for the client that answered: fetch them with its user agent.
+        let profile = attempt.profile
+        let videoRqh = videoURL.absoluteString.contains("rqh=1") || videoURL.absoluteString.contains("/rqh/1")
+        // Skip every rqh=1 stream except an exempt client's, which is probed first.
+        if videoRqh {
+            guard profile.exemptFromRqh else {
+                playerLog.notice("[\(label)] skipping rqh=1 (client=\(profile.name)) — not exempt")
+                return false
+            }
+        }
+        playerLog.notice(
+            "[\(label)] videoItag=\(Self.itag(of: videoURL)) client=\(profile.name) audioItag=\(Self.itag(of: audioURL))"
+        )
+        if videoRqh, await !Self.rqhFileIsReadable(videoURL, userAgent: profile.userAgent, label: label) {
+            return false
+        }
+
+        let headers = ["User-Agent": profile.userAgent]
+        let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+        let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+        // Exempt clients get a shorter timeout: their probe passes but loadTracks stalls; their
+        // fast files load in ~0.4 s.
+        let timeout =
+            profile.exemptFromRqh
+            ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
+        let composition: AVMutableComposition
+        do {
+            guard let built = try await Self.composition(of: videoAsset, audioAsset, timeout: timeout, label: label)
+            else { return false }
+            composition = built
+        } catch {
+            let nsErr = error as NSError
+            playerLog.error(
+                "❌ [\(label)] setup failed: domain=\(nsErr.domain) code=\(nsErr.code) httpStatus=\(Self.httpStatus(of: nsErr))"
+            )
+            return false
+        }
+        playerLog.notice("✅ [\(label)] composition built — testing playback for \(video.id)")
+        // Written only now: the probe and track loads above may outlast this video's load.
+        guard isCurrentLoad(video) else { return false }
+        playerInfo = info
+        adoptMenuFormats(
+            PlaybackQualityManager.deduplicatedVideoFormats(info.formats), inputCount: info.formats.count,
+            evenIfPoorer: false, label: label)
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
+        session.lastAttemptedStreamURL = videoURL
+        return await playPreparedItem(
+            AVPlayerItem(asset: composition), for: video, info: info, route: PlaybackRoute(.attempt(attempt)))
+    }
 
-        var effectiveURL = url
-        var applyHLSHints = false
-        if let hlsURL = info.hlsURL, let fetchedVariants {
-            let (allVariantURLs, variantsFromCache) = fetchedVariants
-            let variantURLs =
-                hlsPolicy.maximumHeight.map { cap in
-                    allVariantURLs.filter { $0.key <= cap }
-                } ?? allVariantURLs
+    /// Reads the first 128 KB of an `rqh=1` file, which covers the moov atom. The CDN serves
+    /// such small ranges (206) for files it lets through but stalls larger reads, so a refusal
+    /// or a stall predicts a loadTracks failure.
+    private static func rqhFileIsReadable(_ url: URL, userAgent: String, label: String) async -> Bool {
+        var probe = URLRequest(url: url)
+        probe.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        probe.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
+        probe.timeoutInterval = PlaybackTuning.rqhProbeTimeout / .seconds(1)
+        guard let (_, response) = try? await rqhProbeSession.data(for: probe),
+            let http = response as? HTTPURLResponse
+        else {
             playerLog.notice(
-                "[\(label)] HLS: hlsURL=yes variantCount=\(variantURLs.count) effectiveQuality=\(effectiveQuality)")
-            if hlsPolicy.allowedVideoCodecs != nil {
-                availableFormats = availableFormats.filter { format in
-                    hlsPolicy.allowsFormat(height: format.height, mimeType: format.mimeType)
-                }
-            }
-            if !variantURLs.isEmpty {
-                hlsVariantURLs = variantURLs
-                let playableFormats = availableFormats.filter { variantURLs.keys.contains($0.height) }
-                availableFormats = playableFormats
-                // Variant playlists play where the master stalls on manifest.googlevideo.com (needs session auth
-                // AVPlayer lacks); filtered or cached ones use the master.
-                // Per-video pick (when set) takes precedence over the persisted default —
-                // a mid-playback 403 recovery must not silently revert the user's choice.
-                let preferredMaxH = hlsPolicy.cappedHeight(requested: effectiveQuality.maxHeight)
-                let chosen =
-                    preferredMaxH
-                    .flatMap { h in variantURLs.filter { $0.key <= h }.max(by: { $0.key < $1.key }) }
-                    ?? variantURLs.max(by: { $0.key < $1.key })
-                if let chosen {
-                    if hlsPolicy.filtersMasterManifest || variantsFromCache {
-                        effectiveURL = hlsURL
-                        playerLog.notice(
-                            "[\(label)] HLS: using master filtered to \(hlsPolicy.allowedVideoCodecs ?? []) with \(chosen.key)p cap and audio renditions"
-                        )
-                    } else {
-                        effectiveURL = chosen.value
-                        playerLog.notice("[\(label)] HLS: selected variant \(chosen.key)p")
-                    }
-                }
-            } else {
-                playerLog.notice("[\(label)] HLS manifest fetch returned 0 variants — using master as-is")
-            }
-            qualityManager.configureHLSPlayback(
-                userAgent: hlsPolicy.userAgent,
-                maximumHeight: hlsPolicy.maximumHeight,
-                allowedVideoCodecs: hlsPolicy.allowedVideoCodecs
+                "⚠️ [\(label)] rqh=1 probe: timeout after \(PlaybackTuning.rqhProbeTimeout) (128KB stall) — CDN enforcing SABR, skipping composition"
             )
-            qualityManager.setSelectedFormatForCurrentPreference()
-            applyHLSHints = true
-        } else {
-            playerLog.notice("[\(label)] non-HLS URL — no EXT-X-MEDIA, audio tracks will be unavailable")
+            return false
         }
+        if http.statusCode == 403 || http.statusCode == 401 {
+            playerLog.notice(
+                "❌ [\(label)] rqh=1 probe: HTTP \(http.statusCode) — CDN enforcing rqh, skipping composition")
+            return false
+        }
+        playerLog.notice(
+            "[\(label)] rqh=1 probe: HTTP \(http.statusCode) 128KB delivered — moov atom accessible, proceeding")
+        return true
+    }
 
-        session.lastAttemptedStreamURL = effectiveURL
-        // HLS requests carry Origin and Referer (browser-style headers).
-        let hlsUA = hlsPolicy.userAgent
-        var hlsHeaders: [String: String] = ["User-Agent": hlsUA]
-        if isHLSManifest {
-            hlsHeaders["Origin"] = "https://www.youtube.com"
-            hlsHeaders["Referer"] = "https://www.youtube.com/"
+    /// One item over the video track of `videoAsset` and the audio track of `audioAsset`, nil
+    /// when their tracks don't load within `timeout`. loadTracks can stall indefinitely when
+    /// rqh=1 CDN URLs don't fail fast; `LoadedTracks` runs it off the main actor, whose
+    /// scheduling pressure made a task group unreliable.
+    private static func composition(
+        of videoAsset: AVURLAsset, _ audioAsset: AVURLAsset, timeout: Duration, label: String
+    ) async throws -> AVMutableComposition? {
+        guard let tracks = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: timeout) else {
+            playerLog.error("❌ [\(label)] loadTracks timed out after \(timeout.components.seconds)s or failed")
+            return nil
         }
+        return try await composition(of: tracks, duration: videoAsset.load(.duration), label: label)
+    }
 
-        let item: AVPlayerItem
-        if applyHLSHints {
-            // AVFoundation's native HLS sends our UA on manifest and segment requests.
-            let uaOpts: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": hlsHeaders]
-            let asset = qualityManager.makeHLSAsset(url: effectiveURL, options: uaOpts)
-            playerLog.notice("[\(label)] HLS via AVURLAsset (native stack) url=\(effectiveURL.lastPathComponent)")
-            item = AVPlayerItem(asset: asset)
-        } else {
-            // Non-HLS (muxed / DASH): direct AVURLAsset with iOS UA headers.
-            let uaOpts: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": hlsHeaders]
-            item = AVPlayerItem(asset: AVURLAsset(url: effectiveURL, options: uaOpts))
+    /// One item over the first video and audio track of `tracks`, `duration` long. nil, logged,
+    /// when either track is missing.
+    static func composition(
+        of tracks: LoadedTracks, duration: CMTime, label: String
+    ) throws
+        -> AVMutableComposition?
+    {
+        guard let videoTrack = tracks.video.first, let audioTrack = tracks.audio.first else {
+            playerLog.error("❌ [\(label)] no tracks in remote assets")
+            return nil
         }
-        item.audioTimePitchAlgorithm = .spectral
-        // Short startup buffer; reset to system default after readyToPlay.
-        item.preferredForwardBufferDuration = 0.5
-        Task { [weak item] in
-            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
-            item?.preferredForwardBufferDuration = 0
+        let timeRange = CMTimeRange(start: .zero, duration: duration)
+        let composition = AVMutableComposition()
+        guard
+            let compositionVideo = composition.addMutableTrack(
+                withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+            let compositionAudio = composition.addMutableTrack(
+                withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+        else {
+            playerLog.error("❌ [\(label)] could not add composition tracks")
+            return nil
         }
-        if applyHLSHints {
-            if let maxH = hlsPolicy.cappedHeight(requested: effectiveQuality.maxHeight) {
-                item.preferredMaximumResolution = CGSize(width: CGFloat(maxH) * 4, height: CGFloat(maxH))
-                item.preferredPeakBitRate = peakBitRate(for: maxH)
-                playerLog.notice(
-                    "[\(label)] HLS ABR hints: maxH=\(maxH)p peakBitRate=\(peakBitRate(for: maxH) / 1_000_000)Mbps (master URL preserved)"
-                )
-            } else {
-                // Auto: remove all constraints so AVPlayer picks the best available variant.
-                item.preferredMaximumResolution = .zero
-                item.preferredPeakBitRate = 0
-                playerLog.notice("[\(label)] HLS ABR hints cleared (Auto quality, unconstrained)")
-            }
+        try compositionVideo.insertTimeRange(timeRange, of: videoTrack, at: .zero)
+        try compositionAudio.insertTimeRange(timeRange, of: audioTrack, at: .zero)
+        return composition
+    }
+
+    // MARK: Playing an item
+
+    /// Swaps `item` into the player and waits for it: on `.readyToPlay` runs the shared
+    /// bookkeeping (duration, seek restore, audio tracks, loading state, Phase 2) and returns
+    /// true; on `.failed` calls `onFailure` and returns false, as after
+    /// `PlaybackTuning.itemStatusTimeout` without either.
+    func playPreparedItem(
+        _ item: AVPlayerItem, for video: Video, info: PlayerInfo, route: PlaybackRoute,
+        onFailure: (AVPlayerItem) -> Void = { _ in }
+    ) async -> Bool {
+        let label = route.logLabel
+        applyFastStart(to: item)
+        // Guard cancellation and video identity before touching the player.
+        guard isCurrentLoad(video) else {
+            playerLog.notice(
+                "⚠️ [\(label)] fix235: task cancelled or video changed (current=\(currentVideo?.id ?? "nil") expected=\(video.id)) — aborting replaceCurrentItem"
+            )
+            return false
         }
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
@@ -167,229 +321,17 @@ extension PlaybackViewModel {
                 playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(video.id) title=\(video.title)")
                 playerLog.notice("✅ [\(label)] readyToPlay")
                 itemBecameReady(item)
-                session.timeToPlayMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
-                if session.timeToPlayMs > 4_000 {
-                    AppLogger.logSlowVideoLoad(
-                        videoId: video.id,
-                        elapsedMs: session.timeToPlayMs,
-                        streamType: label,
-                        hasError: false
-                    )
-                }
-                await didStartPlayback(item, video: video, info: info, route: PlaybackRoute(.attempt(attempt)))
+                recordTimeToPlay(streamType: label)
+                await didStartPlayback(item, video: video, info: info, route: route)
                 startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:
-                let err = item.error?.logDescription ?? "nil"
                 let nsErr = item.error as? NSError
-                let failURL = (nsErr?.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.logDescription
-                playerLog.error("❌ [\(label)] AVPlayerItem failed: \(err)")
-                HLSManifestCache.shared.invalidate(for: video.id, source: attempt.manifestCacheSource)
-                if let failURL {
-                    playerLog.error("❌ [\(label)] failing URL: \(failURL)")
-                }
-                return false
-            case .unknown:
-                continue
-            @unknown default:
-                continue
-            }
-        }
-        return false
-    }
-
-    func attemptComposition(
-        videoURL: URL, audioURL: URL,
-        for video: Video, info: PlayerInfo, attempt: StreamAttempt
-    ) async -> Bool {
-        let label = attempt.description
-        let videoItag =
-            URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        let audioItag =
-            URLComponents(url: audioURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        let videoRqh = videoURL.absoluteString.contains("rqh=1") || videoURL.absoluteString.contains("/rqh/1")
-
-        // The files are signed for the client that answered: fetch them with its user agent.
-        let profile = attempt.profile
-        let clientParam = profile.name
-        let ua = profile.userAgent
-
-        // Skip every rqh=1 stream except an exempt client's (probed below).
-        if videoRqh && !profile.exemptFromRqh {
-            playerLog.notice("[\(label)/adaptive] skipping rqh=1 (client=\(clientParam)) — not exempt")
-            return false
-        }
-
-        playerLog.notice("[\(label)/adaptive] videoItag=\(videoItag) client=\(clientParam) audioItag=\(audioItag)")
-
-        let assetHeaders: [String: String] = ["User-Agent": ua]
-
-        // Range 0-131071 covers the moov atom: the CDN serves small ranges (206) for SABR videos but stalls larger
-        // reads; a stall times out at rqhProbeTimeout.
-        if videoRqh && profile.exemptFromRqh {
-            var probeReq = URLRequest(url: videoURL)
-            probeReq.setValue(ua, forHTTPHeaderField: "User-Agent")
-            probeReq.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
-            probeReq.timeoutInterval = PlaybackTuning.rqhProbeTimeout / .seconds(1)
-            if let (_, probeResp) = try? await rqhProbeSession.data(for: probeReq),
-                let http = probeResp as? HTTPURLResponse
-            {
-                if http.statusCode == 403 || http.statusCode == 401 {
-                    playerLog.notice(
-                        "❌ [\(label)/adaptive] rqh=1 probe: HTTP \(http.statusCode) — CDN enforcing rqh, skipping composition"
-                    )
-                    return false
-                }
-                playerLog.notice(
-                    "[\(label)/adaptive] rqh=1 probe: HTTP \(http.statusCode) 128KB delivered — moov atom accessible, proceeding"
-                )
-            } else {
-                // A stall predicts a loadTracks failure (moov atom not accessible): bail now.
-                playerLog.notice(
-                    "⚠️ [\(label)/adaptive] rqh=1 probe: timeout after 1.5s (128KB stall) — CDN enforcing SABR, skipping composition"
-                )
-                return false
-            }
-        }
-
-        let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": assetHeaders])
-        let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": assetHeaders])
-
-        do {
-            // loadTracks can stall indefinitely when rqh=1 CDN URLs don't fail fast.
-            // Detached tasks avoid main-actor scheduling pressure that made withThrowingTaskGroup unreliable.
-            let vTracks: [AVAssetTrack]
-            let aTracks: [AVAssetTrack]
-            do {
-                // Exempt clients get a shorter timeout: their bytes=0-0 probe passes but loadTracks stalls;
-                // fast files load in ~0.4 s.
-                let timeout =
-                    profile.exemptFromRqh
-                    ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
-                if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: timeout) {
-                    vTracks = box.video
-                    aTracks = box.audio
-                } else {
-                    let reason = "timed out after \(timeout.components.seconds)s or loadTracks failed"
-                    playerLog.error("❌ [\(label)/adaptive] loadTracks \(reason) (rqh=\(videoRqh))")
-                    return false
-                }
-            }
-
-            guard let sourceVideoTrack = vTracks.first,
-                let sourceAudioTrack = aTracks.first
-            else {
-                playerLog.error("❌ [\(label)/adaptive] no tracks in remote assets (rqh=\(videoRqh))")
-                return false
-            }
-
-            let videoDuration = try await videoAsset.load(.duration)
-            let timeRange = CMTimeRange(start: .zero, duration: videoDuration)
-            let composition = AVMutableComposition()
-
-            guard
-                let compVideo = composition.addMutableTrack(
-                    withMediaType: .video,
-                    preferredTrackID: kCMPersistentTrackID_Invalid),
-                let compAudio = composition.addMutableTrack(
-                    withMediaType: .audio,
-                    preferredTrackID: kCMPersistentTrackID_Invalid)
-            else {
-                playerLog.error("❌ [\(label)/adaptive] could not add composition tracks")
-                return false
-            }
-
-            try compVideo.insertTimeRange(timeRange, of: sourceVideoTrack, at: .zero)
-            try compAudio.insertTimeRange(timeRange, of: sourceAudioTrack, at: .zero)
-
-            playerLog.notice("✅ [\(label)/adaptive] composition built — testing playback for \(video.id)")
-            // Written only now: the probe and track loads above may outlast this video's load.
-            guard isCurrentLoad(video) else { return false }
-            adoptCompositionInfo(info, label: label)
-            session.lastAttemptedStreamURL = videoURL
-            let compositeItem = AVPlayerItem(asset: composition)
-            return await playPreparedItem(
-                compositeItem, for: video, info: info, route: PlaybackRoute(.attempt(attempt)))
-        } catch {
-            let nsErr = error as NSError
-            let httpStatus = (nsErr.userInfo[NSUnderlyingErrorKey] as? NSError)?.code == -12660 ? 403 : nsErr.code
-            playerLog.error(
-                "❌ [\(label)/adaptive] setup failed: domain=\(nsErr.domain) code=\(nsErr.code) httpStatus=\(httpStatus)"
-            )
-            return false
-        }
-    }
-
-    /// The player answer, quality menu and captions of a composition about to play.
-    private func adoptCompositionInfo(_ info: PlayerInfo, label: String) {
-        playerInfo = info
-        let newFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
-        // Never reduce quality options — same policy as attemptURL.
-        let maxCurrentHeight = availableFormats.map(\.height).max() ?? 0
-        let maxNewHeight = newFormats.map(\.height).max() ?? 0
-        if newFormats.count > availableFormats.count || maxNewHeight > maxCurrentHeight || availableFormats.isEmpty {
-            availableFormats = newFormats
-        }
-        playerLog.notice(
-            "[\(label)/adaptive] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
-        )
-        availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks)
-    }
-
-    /// Swaps `compositeItem` into the player and runs the shared `.readyToPlay` bookkeeping
-    /// (duration, seek restore, audio tracks, loading state, Phase 2). Extracted from
-    /// `attemptComposition` so the tvOS AV1 DASH→HLS path can reuse it.
-    func playPreparedItem(
-        _ compositeItem: AVPlayerItem, for video: Video, info: PlayerInfo, route: PlaybackRoute
-    ) async -> Bool {
-        let label = route.description
-        compositeItem.audioTimePitchAlgorithm = .spectral
-        // Short startup buffer (0.5 s), reset after startup, as in the HLS paths.
-        compositeItem.preferredForwardBufferDuration = 0.5
-        Task { [weak compositeItem] in
-            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
-            compositeItem?.preferredForwardBufferDuration = 0
-        }
-        // Guard cancellation and video identity before touching the player.
-        guard isCurrentLoad(video) else {
-            playerLog.notice(
-                "⚠️ [\(label)/adaptive] fix235: task cancelled or video changed (current=\(currentVideo?.id ?? "nil") expected=\(video.id)) — aborting replaceCurrentItem"
-            )
-            return false
-        }
-        player.replaceCurrentItem(with: compositeItem)
-        itemObserverTask?.cancel()
-
-        for await status in compositeItem.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
-            switch status {
-            case .readyToPlay:
-                guard isCurrentLoad(video) else { return false }
-                playerLog.notice(
-                    "[benchmark] readyToPlay — \(label)/adaptive — videoId=\(video.id) title=\(video.title)")
-                playerLog.notice("✅ [\(label)/adaptive] readyToPlay")
-                itemBecameReady(compositeItem)
-                session.timeToPlayMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
-                if session.timeToPlayMs > 4_000 {
-                    AppLogger.logSlowVideoLoad(
-                        videoId: video.id,
-                        elapsedMs: session.timeToPlayMs,
-                        streamType: "\(label)/adaptive",
-                        hasError: false
-                    )
-                }
-                await didStartPlayback(compositeItem, video: video, info: info, route: route)
-                startQualityPrefetch(video: video, info: info)
-                return true
-            case .failed:
-                let nsErr = compositeItem.error as? NSError
-                let httpStatus =
-                    (nsErr?.userInfo[NSUnderlyingErrorKey] as? NSError)?.code == -12660 ? 403 : (nsErr?.code ?? -1)
+                let failingURL = (nsErr?.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.logDescription ?? "nil"
                 playerLog.error(
-                    "❌ [\(label)/adaptive] AVPlayerItem failed: domain=\(nsErr?.domain ?? "?") code=\(nsErr?.code ?? -1) httpStatus=\(httpStatus)"
+                    "❌ [\(label)] AVPlayerItem failed: \(item.error?.logDescription ?? "nil") httpStatus=\(nsErr.map { Self.httpStatus(of: $0) } ?? -1) failingURL=\(failingURL)"
                 )
+                onFailure(item)
                 return false
             case .unknown:
                 continue
@@ -398,5 +340,43 @@ extension PlaybackViewModel {
             }
         }
         return false
+    }
+
+    /// A short startup buffer (0.5 s) so the first frame comes fast, back to the system
+    /// default after `PlaybackTuning.startupBufferResetDelay` so scrubbing has lookahead; and
+    /// the highest-quality pitch-preserving time-stretch at non-1× speeds.
+    func applyFastStart(to item: AVPlayerItem) {
+        item.audioTimePitchAlgorithm = .spectral
+        item.preferredForwardBufferDuration = 0.5
+        Task { [weak item] in
+            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
+            item?.preferredForwardBufferDuration = 0
+        }
+    }
+
+    /// Records the time from `load()` to the first frame, logged as slow past
+    /// `PlaybackTuning.slowLoadThreshold`. Returns it in milliseconds.
+    @discardableResult
+    func recordTimeToPlay(streamType: String, error: (any Error)? = nil) -> Int {
+        let elapsedMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
+        session.timeToPlayMs = elapsedMs
+        if elapsedMs > Int(PlaybackTuning.slowLoadThreshold / .milliseconds(1)) {
+            AppLogger.logSlowVideoLoad(
+                videoId: currentVideo?.id ?? "unknown", elapsedMs: elapsedMs, streamType: streamType,
+                hasError: error != nil, errorDescription: error?.localizedDescription)
+        }
+        return elapsedMs
+    }
+
+    // MARK: Helpers
+
+    /// The `itag` query parameter of a googlevideo URL, for the log.
+    static func itag(of url: URL) -> String {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "itag" }?.value ?? "?"
+    }
+
+    /// The HTTP status behind an AVFoundation error: CoreMedia's -12660 wraps a 403.
+    private static func httpStatus(of error: NSError) -> Int {
+        (error.userInfo[NSUnderlyingErrorKey] as? NSError)?.code == -12660 ? 403 : error.code
     }
 }
