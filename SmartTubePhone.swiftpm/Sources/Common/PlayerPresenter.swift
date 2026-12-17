@@ -22,6 +22,9 @@ final class PlayerPresenter {
         if let kept = pictureInPicture {
             pictureInPicture = nil
             if kept.vm.currentVideo?.id == video.id {
+                // Back on screen: the window's callbacks no longer apply until it is kept again.
+                kept.restoreUserInterface = nil
+                kept.pictureInPictureDidStop = nil
                 resuming = kept
             } else {
                 kept.end()
@@ -41,7 +44,9 @@ final class PlayerPresenter {
     func keepInPictureInPicture(_ session: PhonePlayerSession) {
         pictureInPicture = session
         session.restoreUserInterface = { [weak self, weak session] in
-            guard let self, let session, pictureInPicture === session, let video = session.vm.currentVideo else {
+            guard let self, let session else { return }
+            guard pictureInPicture === session, let video = session.vm.currentVideo else {
+                session.finishRestore(false)
                 return
             }
             play(video)

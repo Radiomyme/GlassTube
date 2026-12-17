@@ -24,6 +24,8 @@ final class PhonePlayerSession {
     @ObservationIgnored var restoreUserInterface: (() -> Void)?
     /// Set by the presenter while it keeps the session: the window closed.
     @ObservationIgnored var pictureInPictureDidStop: (() -> Void)?
+    /// AVKit's restore completion, held until the player brought back is on screen.
+    @ObservationIgnored private var pendingRestore: ((Bool) -> Void)?
     @ObservationIgnored private let delegate = Delegate()
 
     init(vm: PlaybackViewModel) {
@@ -44,8 +46,24 @@ final class PhonePlayerSession {
 
     /// Ends the session for good: the view model closes and the controller lets go of the player.
     func end() {
+        finishRestore(false)
         vm.close()
         controller.player = nil
+    }
+
+    /// Tells AVKit whether the player Picture in Picture asked for is back on screen, once.
+    func finishRestore(_ restored: Bool) {
+        guard let pendingRestore else { return }
+        self.pendingRestore = nil
+        pendingRestore(restored)
+    }
+
+    /// The player's full-screen cover can show: SwiftUI presents one cover or sheet at a time,
+    /// so a sheet already up (sign-in, a playlist picker) keeps it from coming back.
+    private static var canPresentPlayer: Bool {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let root = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController else { return false }
+        return root.presentedViewController == nil
     }
 
     /// Captions and the loading spinner sit in the controller's content overlay view, between
@@ -96,8 +114,19 @@ final class PhonePlayerSession {
                 @escaping (Bool) -> Void
         ) {
             // With the player still on screen there is nothing to bring back.
-            session?.restoreUserInterface?()
-            completionHandler(true)
+            guard let session, let restore = session.restoreUserInterface else {
+                completionHandler(true)
+                return
+            }
+            // No player can come back: the window just closes, which ends the session.
+            guard PhonePlayerSession.canPresentPlayer else {
+                pipLog.notice("Picture in Picture restore skipped: a sheet is up")
+                completionHandler(false)
+                return
+            }
+            // Answered by the player once it is on screen (`finishRestore`).
+            session.pendingRestore = completionHandler
+            restore()
         }
     }
 }

@@ -61,6 +61,8 @@ struct PhonePlayerView: View {
             // Back from full screen, or opened again from Picture in Picture: already playing.
             guard !session.hasStarted else { return }
             session.hasStarted = true
+            // Brought back from Picture in Picture: AVKit can end its window now.
+            session.finishRestore(true)
             // Before loading: history, SponsorBlock and the requests need them.
             vm.updateSettings(store.settings)
             applyBackgroundPolicy(store.settings)
