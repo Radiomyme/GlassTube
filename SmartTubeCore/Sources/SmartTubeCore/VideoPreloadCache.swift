@@ -152,6 +152,10 @@ public actor VideoPreloadCache {
         pathMonitor.start(queue: .global(qos: .background))
     }
 
+    deinit {
+        pathMonitor.cancel()
+    }
+
     // MARK: - Public: auth token
 
     /// Makes prefetches use the app's InnerTubeAPI, so they send its token and a 401 gets its
@@ -338,7 +342,6 @@ public actor VideoPreloadCache {
     /// returned even when stale, with the type added to `staleFields` — so callers can
     /// use the value immediately and revalidate in the background.
     public func consume(videoId: String) -> CachedVideoData {
-        touch(videoId)
         // Warm up from disk. Disk entries use storedAt: .distantPast so SWR treats them as stale and revalidates.
         if nextInfoCache[videoId] == nil,
             let fromDisk = disk.load(NextInfo.self, videoId: videoId, dataType: "nextInfo")
@@ -360,6 +363,8 @@ public actor VideoPreloadCache {
         {
             deArrowCache[videoId] = CacheEntry(value: fromDisk, storedAt: .distantPast, ttl: Self.deArrowTTL)
         }
+        // A miss must not enter the LRU order: it would push out videos that are cached.
+        if hasEntry(for: videoId) { touch(videoId) }
         var staleFields = Set<CachedVideoData.DataType>()
         let data = CachedVideoData(
             playerInfo: fresh(playerInfoCache[videoId]),
@@ -445,6 +450,7 @@ public actor VideoPreloadCache {
         prefetchQueue.removeAll()
         prefetchTasks.values.forEach { $0.cancel() }
         prefetchTasks.removeAll()
+        inFlightPlayerFetches.values.forEach { $0.cancel() }
         inFlightPlayerFetches.removeAll()
     }
 
@@ -523,6 +529,12 @@ public actor VideoPreloadCache {
     }
 
     // MARK: - Private: LRU helpers
+
+    /// Whether any of the caches holds something for `videoId`.
+    private func hasEntry(for videoId: String) -> Bool {
+        playerInfoCache[videoId] != nil || trackingCache[videoId] != nil || nextInfoCache[videoId] != nil
+            || endCardsCache[videoId] != nil || sponsorCache[videoId] != nil || deArrowCache[videoId] != nil
+    }
 
     private func touch(_ videoId: String) {
         accessOrder.removeAll { $0 == videoId }

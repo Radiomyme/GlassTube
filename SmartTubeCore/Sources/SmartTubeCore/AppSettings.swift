@@ -55,9 +55,9 @@ public struct AppSettings: Codable, Equatable {
     /// Mirrors Android's `GeneralData.historyEnabled`.
     public enum HistoryState: String, Codable, CaseIterable, Sendable {
         /// Default — history is fetched from YouTube and local positions are saved.
-        case enabled = "enabled"
+        case enabled
         /// History section shows nothing and local watch positions are not saved.
-        case disabled = "disabled"
+        case disabled
     }
     public var historyState: HistoryState
 
@@ -67,11 +67,11 @@ public struct AppSettings: Codable, Equatable {
     /// Mirrors Android's per-category action setting in `SponsorBlockData`.
     public enum SponsorBlockAction: String, Codable, CaseIterable, Sendable {
         /// Automatically skip the segment without user interaction.
-        case skip = "skip"
+        case skip
         /// Show a dismissible toast and let the user manually skip.
-        case showToast = "showToast"
+        case showToast
         /// Take no action — segment plays through normally.
-        case nothing = "nothing"
+        case nothing
     }
 
     public var sponsorBlockEnabled: Bool

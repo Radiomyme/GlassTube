@@ -3,21 +3,20 @@ import os
 
 private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
+private let visitorDataRegexes: [NSRegularExpression] = [
+    #"\"VISITOR_DATA\"\s*:\s*\"([^\"]+)\""#,
+    #"\"visitorData\"\s*:\s*\"([^\"]+)\""#,
+].compactMap { try? NSRegularExpression(pattern: $0) }
+
 /// Extracts the visitor identifier embedded in a YouTube watch page.
 /// YouTube currently emits either the uppercase ytcfg key or lower-camel JSON key.
 func extractYouTubeVisitorData(from html: String) -> String? {
-    let patterns = [
-        #"\"VISITOR_DATA\"\s*:\s*\"([^\"]+)\""#,
-        #"\"visitorData\"\s*:\s*\"([^\"]+)\""#,
-    ]
-    for pattern in patterns {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-            let match = regex.firstMatch(
-                in: html, range: NSRange(html.startIndex..., in: html)
-            ),
-            let range = Range(match.range(at: 1), in: html)
+    let range = NSRange(html.startIndex..., in: html)
+    for regex in visitorDataRegexes {
+        guard let match = regex.firstMatch(in: html, range: range),
+            let capture = Range(match.range(at: 1), in: html)
         else { continue }
-        let encodedValue = String(html[range])
+        let encodedValue = String(html[capture])
         let quotedJSON = Data("\"\(encodedValue)\"".utf8)
         let value =
             (try? JSONDecoder().decode(String.self, from: quotedJSON))
@@ -51,7 +50,9 @@ extension InnerTubeAPI {
 
     /// The anonymous watch page for `videoId`, with the consent cookie.
     func loadWatchPage(videoId: String) async throws -> String {
-        var components = URLComponents(string: "https://www.youtube.com/watch")!
+        guard var components = URLComponents(string: "https://www.youtube.com/watch") else {
+            throw APIError.invalidURL("watch")
+        }
         components.queryItems = [
             URLQueryItem(name: "v", value: videoId),
             URLQueryItem(name: "bpctr", value: "9999999999"),

@@ -149,15 +149,16 @@ extension InnerTubeAPI {
             return nil
         }
         let unit = String(stripped[unitRange])
+        let count = TimeInterval(value)
         let seconds: TimeInterval
         switch unit {
-        case "second": seconds = TimeInterval(value)
-        case "minute": seconds = TimeInterval(value * 60)
-        case "hour": seconds = TimeInterval(value * 3_600)
-        case "day": seconds = TimeInterval(value * 86_400)
-        case "week": seconds = TimeInterval(value * 7 * 86_400)
-        case "month": seconds = TimeInterval(value * 30 * 86_400)
-        case "year": seconds = TimeInterval(value * 365 * 86_400)
+        case "second": seconds = count
+        case "minute": seconds = count * 60
+        case "hour": seconds = count * 3_600
+        case "day": seconds = count * 86_400
+        case "week": seconds = count * 7 * 86_400
+        case "month": seconds = count * 30 * 86_400
+        case "year": seconds = count * 365 * 86_400
         default: return nil
         }
         let result = Date(timeIntervalSinceNow: -seconds)

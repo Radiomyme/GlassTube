@@ -166,9 +166,7 @@ extension InnerTubeAPI {
 
     public func fetchShorts() async throws -> VideoGroup {
         // FEshorts was removed: YouTube rejects the browseId (HTTP 400 on every client, 2026-05-24);
-        // search is the only working path.
-        // TODO: re-add a FEshorts attempt if YouTube re-enables it, or find a replacement
-        // browseId/params that yields a Shorts feed.
+        // search is the only working path unless YouTube re-enables FEshorts or adds a new browseId.
 
         // Search "#shorts" with the YouTube Shorts duration filter (EgIYAQ== / sp=EgIYAQ%3D%3D).
         // WEB client videoRenderer items in search results rarely carry reelWatchEndpoint or

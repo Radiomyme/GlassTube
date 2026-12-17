@@ -63,17 +63,18 @@ final class VideoDiskCache: @unchecked Sendable {
         let writtenBytes = data.count
         queue.async { [weak self] in
             guard let self else { return }
+            let previousBytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             try? data.write(to: url, options: .atomic)
-            self.estimatedBytes += writtenBytes
+            self.estimatedBytes = max(0, self.estimatedBytes + writtenBytes - previousBytes)
             self.evictIfNeeded()
         }
     }
 
-    // MARK: - Read (synchronous, called from consume() cold path on actor context)
+    // MARK: - Read (synchronous, serialized with writes/eviction on `queue`)
 
     func load<T: Decodable>(_ type: T.Type, videoId: String, dataType: String) -> T? {
         let url = fileURL(videoId: videoId, dataType: dataType)
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let data = queue.sync(execute: { try? Data(contentsOf: url) }) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
     }
 

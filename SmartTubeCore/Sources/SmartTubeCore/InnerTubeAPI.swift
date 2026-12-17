@@ -109,6 +109,10 @@ public actor InnerTubeAPI {
         self.activeChannel = activeChannel
     }
 
+    deinit {
+        pathMonitor.cancel()
+    }
+
     // MARK: - Private: Network path handler
 
     private func handlePathUpdate(_ path: NWPath) {

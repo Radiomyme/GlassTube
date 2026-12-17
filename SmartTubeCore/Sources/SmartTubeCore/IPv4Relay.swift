@@ -63,25 +63,45 @@ final class IPv4Relay: @unchecked Sendable {
         return session
     }
 
+    /// How long a new listener gets to reach `.ready`. It can stay in `.setup` or `.waiting`
+    /// indefinitely, and every caller of `session` waits on this start, so it must give up.
+    static let startTimeout: Duration = .seconds(1)
+
     private func start() async -> NWListener? {
         let parameters = NWParameters.tcp
         parameters.requiredInterfaceType = .loopback
         guard let listener = try? NWListener(using: parameters, on: .any) else { return nil }
         listener.newConnectionHandler = { connection in Self.accept(connection) }
-        listener.stateUpdateHandler = { [weak self, weak listener] state in
-            relayLog.notice("relay listener: \(String(describing: state), privacy: .public)")
-            guard let listener else { return }
-            switch state {
-            case .failed, .cancelled: self?.forget(listener)
-            default: break
+        let ready = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            // The state handler and the timeout race; only the first answer resumes.
+            let answered = OSAllocatedUnfairLock(initialState: false)
+            @Sendable func answer(_ isReady: Bool) {
+                let isFirst = answered.withLock { done in
+                    defer { done = true }
+                    return !done
+                }
+                if isFirst { continuation.resume(returning: isReady) }
+            }
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
+                relayLog.notice("relay listener: \(String(describing: state), privacy: .public)")
+                switch state {
+                case .ready:
+                    answer(true)
+                case .failed, .cancelled:
+                    answer(false)
+                    if let listener { self?.forget(listener) }
+                default:
+                    break
+                }
+            }
+            // NWListener requires a dispatch queue.
+            listener.start(queue: .global(qos: .userInitiated))
+            Task {
+                try? await Task.sleep(for: Self.startTimeout)
+                answer(false)
             }
         }
-        // NWListener requires a dispatch queue.
-        listener.start(queue: .global(qos: .userInitiated))
-        for _ in 0..<40 where (listener.port?.rawValue ?? 0) == 0 {
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        guard let port = listener.port, port.rawValue != 0 else {
+        guard ready, let port = listener.port, port.rawValue != 0 else {
             listener.cancel()
             relayLog.error("relay could not listen")
             return nil
@@ -199,10 +219,7 @@ final class IPv4Relay: @unchecked Sendable {
 
     /// What a client's `CONNECT host:port HTTP/1.1` header asks for.
     static func connectTarget(_ bytes: [UInt8]) -> ConnectHeader {
-        let end: [UInt8] = [13, 10, 13, 10]
-        guard bytes.count >= 4,
-            let headerEnd = bytes.indices.dropLast(3).first(where: { bytes[$0..<$0 + 4].elementsEqual(end) })
-        else {
+        guard bytes.count >= 4, let headerEnd = LoopbackHTTPRequest.headerEndIndex(in: bytes) else {
             return bytes.count > LoopbackHTTPRequest.maximumHeaderBytes ? .refused : .incomplete
         }
         guard let text = String(bytes: bytes[..<headerEnd], encoding: .utf8),

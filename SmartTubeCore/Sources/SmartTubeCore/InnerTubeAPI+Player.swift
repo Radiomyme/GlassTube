@@ -481,23 +481,7 @@ extension InnerTubeAPI {
         session: TrackingSession,
         params: [String: String]
     ) async {
-        var comps = URLComponents(string: "https://www.youtube.com/api/stats/\(endpoint)")!
-        var items = [
-            URLQueryItem(name: "ns", value: "yt"),
-            URLQueryItem(name: "ver", value: "2"),
-        ]
-        items += params.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
-        items += [
-            URLQueryItem(name: "ei", value: session.eventId),
-            URLQueryItem(name: "vm", value: session.visitorMonitoring),
-            URLQueryItem(name: "of", value: session.ofParam),
-        ]
-        if let plid = session.playlistId {
-            items.append(URLQueryItem(name: "plid", value: plid))
-        }
-        comps.queryItems = items
-        comps.percentEncodedQuery = comps.percentEncodedQuery.map(Self.encodingPlus)
-        guard let url = comps.url else {
+        guard let url = Self.statsURL(endpoint, session: session, params: params) else {
             tubeLog.error("pingStatsEndpoint: failed to build URL for \(endpoint, privacy: .public)")
             return
         }
@@ -519,52 +503,43 @@ extension InnerTubeAPI {
     /// on transient failures. The stats server answers 200 for both credited and
     /// silently-dropped pings, so the body is the only attribution signal available.
     private func sendTrackingRequest(_ request: URLRequest, url: URL) async {
-        do {
-            let (data, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                tubeLog.warning(
-                    "trackingPing: HTTP \(http.statusCode) for \(url.absoluteString.prefix(120), privacy: .public)")
-            } else {
-                let bodyPreview =
-                    String(data: data.prefix(200), encoding: .utf8)?
-                    .replacingOccurrences(of: "\n", with: " ")
-                    ?? "(non-utf8 \(data.count) bytes)"
-                tubeLog.notice(
-                    "trackingPing: ok — body=\(bodyPreview, privacy: .public) for \(url.absoluteString.prefix(120), privacy: .public)"
-                )
-            }
-        } catch is CancellationError {
-            // Task was cancelled (user navigated away) — expected, do not retry.
-        } catch {
-            tubeLog.warning(
-                "trackingPing: transient error (\(error.localizedDescription, privacy: .public)) — retrying once")
+        let shortURL = url.absoluteString.prefix(120)
+        for attempt in 1...2 {
+            let isRetry = attempt > 1
+            let label = isRetry ? "trackingPing retry" : "trackingPing"
             do {
                 let (data, response) = try await session.data(for: request)
+                // An HTTP error is an answer, not a transient failure: it is not retried.
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     tubeLog.error(
-                        "trackingPing: retry HTTP \(http.statusCode) for \(url.absoluteString.prefix(120), privacy: .public)"
-                    )
+                        "\(label, privacy: .public): HTTP \(http.statusCode) for \(shortURL, privacy: .public)")
                 } else {
                     let bodyPreview =
                         String(data: data.prefix(200), encoding: .utf8)?
                         .replacingOccurrences(of: "\n", with: " ")
                         ?? "(non-utf8 \(data.count) bytes)"
                     tubeLog.notice(
-                        "trackingPing: retry ok — body=\(bodyPreview, privacy: .public) for \(url.absoluteString.prefix(120), privacy: .public)"
+                        "\(label, privacy: .public): ok — body=\(bodyPreview, privacy: .public) for \(shortURL, privacy: .public)"
                     )
                 }
+                return
+            } catch is CancellationError {
+                // Task was cancelled (user navigated away) — expected, do not retry.
+                return
             } catch {
-                tubeLog.error("trackingPing: retry also failed — \(error.localizedDescription, privacy: .public)")
+                tubeLog.error(
+                    "\(label, privacy: .public): transient error (\(error.localizedDescription, privacy: .public))\(isRetry ? "" : " — retrying once", privacy: .public)"
+                )
             }
         }
     }
 
-    // MARK: - Test helpers (for AuthenticatedTrackingURLsTests)
-
-    static func statsURLForTesting(
+    /// `https://www.youtube.com/api/stats/<endpoint>` with the session's identifiers and
+    /// `params` (sorted, so the URL is stable), `+` encoded the way YouTube expects.
+    static func statsURL(
         _ endpoint: String, session: TrackingSession, params: [String: String]
     ) -> URL? {
-        var comps = URLComponents(string: "https://www.youtube.com/api/stats/\(endpoint)")!
+        guard var comps = URLComponents(string: "https://www.youtube.com/api/stats/\(endpoint)") else { return nil }
         var items = [
             URLQueryItem(name: "ns", value: "yt"),
             URLQueryItem(name: "ver", value: "2"),

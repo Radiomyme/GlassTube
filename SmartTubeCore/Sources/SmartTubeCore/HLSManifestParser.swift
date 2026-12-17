@@ -227,8 +227,24 @@ public func hlsVariant(forBandwidth bandwidth: Double, inMultivariant manifest: 
 /// Reads `NAME=value` or `NAME="value"` from an HLS attribute list. Matches whole attribute
 /// names only, so `BANDWIDTH` does not match inside `AVERAGE-BANDWIDTH`.
 private func hlsAttribute(_ name: String, in line: String) -> String? {
-    guard let range = line.range(of: #"(?<=[:,])"# + name + #"=("[^"]*"|[^,]*)"#, options: .regularExpression)
-    else { return nil }
-    let value = line[range].dropFirst(name.count + 1)
-    return String(value).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+    let token = "\(name)="
+    var searchStart = line.startIndex
+    while let match = line.range(of: token, range: searchStart..<line.endIndex) {
+        if match.lowerBound > line.startIndex {
+            let before = line[line.index(before: match.lowerBound)]
+            if before == ":" || before == "," {
+                let valueStart = match.upperBound
+                guard valueStart < line.endIndex else { return "" }
+                if line[valueStart] == "\"" {
+                    let contentStart = line.index(after: valueStart)
+                    guard let closingQuote = line[contentStart...].firstIndex(of: "\"") else { return nil }
+                    return String(line[contentStart..<closingQuote])
+                }
+                let valueEnd = line[valueStart...].firstIndex(of: ",") ?? line.endIndex
+                return String(line[valueStart..<valueEnd])
+            }
+        }
+        searchStart = match.upperBound
+    }
+    return nil
 }

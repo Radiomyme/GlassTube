@@ -81,7 +81,7 @@ extension InnerTubeAPI {
 
         // thumbnail: contentImage.thumbnailViewModel.image.thumbnails
         let thumbnails = (thumbVM?["image"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
-        let thumbURL = thumbnails?.last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
+        let thumbURL = Self.lastThumbnailURL(in: thumbnails)
 
         // duration: the length badge on the thumbnail, contentImage.thumbnailViewModel.overlays,
         // as thumbnailOverlayBadgeViewModel.thumbnailBadges[] or (newer)
@@ -97,13 +97,7 @@ extension InnerTubeAPI {
             // Only log the suspicious case (portrait thumbnail but not flagged as a
             // Short) rather than every regular video — keeps this from flooding the
             // log while still catching #41's likely failure mode.
-            let isVerticalThumbnail =
-                thumbnails?.contains {
-                    let w = ($0["width"] as? Int) ?? 0
-                    let h = ($0["height"] as? Int) ?? 0
-                    return h > w && w > 0
-                } ?? false
-            if isVerticalThumbnail {
+            if Self.hasPortraitThumbnail(in: thumbnails) {
                 tubeLog.debug(
                     "lockupViewModel isShort=false but has portrait thumbnail (#41 diagnostic) id=\(videoId, privacy: .public) thumbDims=\(thumbnails?.map { "\($0["width"] ?? 0)x\($0["height"] ?? 0)" }.joined(separator: ",") ?? "nil", privacy: .public)"
                 )
