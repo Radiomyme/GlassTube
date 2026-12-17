@@ -108,6 +108,22 @@ public struct DASHSegmentIndex: Equatable, Sendable {
 
 /// Builds HLS playlists over byte ranges of DASH files.
 public enum DASHToHLS {
+    public struct KeyframeTrack: Equatable, Sendable {
+        public let uri: String
+        public let codecs: String
+        public let width: Int
+        public let height: Int
+        public let peakBitrate: Int
+
+        public init(uri: String, codecs: String, width: Int, height: Int, peakBitrate: Int) {
+            self.uri = uri
+            self.codecs = codecs
+            self.width = width
+            self.height = height
+            self.peakBitrate = peakBitrate
+        }
+    }
+
     public struct Variant: Sendable {
         public let uri: String
         public let codecs: String
@@ -190,19 +206,25 @@ public enum DASHToHLS {
 
     /// VOD media playlist for one DASH file. A long video has thousands of fragments, each
     /// repeating the (long, signed) URL, so the text is built in one buffer.
-    public static func mediaPlaylist(url: URL, index: DASHSegmentIndex) -> String {
+    /// When `iFramesOnly` is `true`, marks the playlist with `#EXT-X-I-FRAMES-ONLY` and points
+    /// segment lines at `segmentURL ?? url` while keeping `EXT-X-MAP` pointing at `url`.
+    public static func mediaPlaylist(
+        url: URL, index: DASHSegmentIndex, segmentURL: URL? = nil, iFramesOnly: Bool = false
+    ) -> String {
         let target = targetDuration(index.segments.map(\.duration))
-        let uri = url.absoluteString
+        let mapURI = url.absoluteString
+        let segURI = (segmentURL ?? url).absoluteString
+        let iFrameTag = iFramesOnly ? "#EXT-X-I-FRAMES-ONLY\n" : ""
         var text = """
             #EXTM3U
             #EXT-X-VERSION:7
             #EXT-X-TARGETDURATION:\(target)
             #EXT-X-PLAYLIST-TYPE:VOD
             #EXT-X-INDEPENDENT-SEGMENTS
-            #EXT-X-MAP:URI="\(uri)",BYTERANGE="\(index.initLength)@0"
+            \(iFrameTag)#EXT-X-MAP:URI="\(mapURI)",BYTERANGE="\(index.initLength)@0"
 
             """
-        text.reserveCapacity(text.utf8.count + index.segments.count * (uri.utf8.count + 64) + 16)
+        text.reserveCapacity(text.utf8.count + index.segments.count * (segURI.utf8.count + 64) + 16)
         for segment in index.segments {
             text += "#EXTINF:"
             text += fixedPoint5(segment.duration)
@@ -211,7 +233,7 @@ public enum DASHToHLS {
             text += "@"
             text += String(segment.offset)
             text += "\n"
-            text += uri
+            text += segURI
             text += "\n"
         }
         text += "#EXT-X-ENDLIST\n"
@@ -219,23 +241,38 @@ public enum DASHToHLS {
     }
 
     /// `value` with five decimals, as `String(format: "%.5f")` writes it for a non-negative
-    /// duration, without the cost of a format string per segment.
+    /// duration, without the cost of a format string per segment. A negative, NaN or infinite
+    /// value (a corrupt `sidx`) gives `0.00000`, and a huge one is clamped, instead of trapping.
     static func fixedPoint5(_ value: Double) -> String {
-        let scaled = Int64((value * 100_000).rounded())
+        guard value.isFinite, value > 0 else { return "0.00000" }
+        let maxUnscaled = Double(Int64.max / 100_000)
+        let clamped = min(value, maxUnscaled)
+        let scaled = Int64((clamped * 100_000).rounded())
         let fraction = String(scaled % 100_000)
-        return String(scaled / 100_000) + "." + String(repeating: "0", count: 5 - fraction.count) + fraction
+        let padding = max(0, 5 - fraction.count)
+        return String(scaled / 100_000) + "." + String(repeating: "0", count: padding) + fraction
     }
 
-    /// Multivariant (master) playlist: video variants sharing one audio rendition.
+    /// Multivariant (master) playlist: video variants sharing one audio rendition, plus an
+    /// optional I-frame scrub-preview track.
     public static func multivariantPlaylist(
-        variants: [Variant], audioURI: String, audioCodec: String, audioPeakBitrate: Int, audioAverageBitrate: Int
+        variants: [Variant], audioURI: String, audioCodec: String, audioPeakBitrate: Int, audioAverageBitrate: Int,
+        keyframeTrack: KeyframeTrack? = nil
     ) -> String {
         var lines = [
             "#EXTM3U",
             "#EXT-X-VERSION:7",
             "#EXT-X-INDEPENDENT-SEGMENTS",
-            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"Original\",DEFAULT=YES,AUTOSELECT=YES,URI=\"\(audioURI)\"",
         ]
+        if let keyframeTrack {
+            lines.append(
+                "#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=\(keyframeTrack.peakBitrate),"
+                    + "CODECS=\"\(keyframeTrack.codecs)\",RESOLUTION=\(keyframeTrack.width)x\(keyframeTrack.height),"
+                    + "URI=\"\(keyframeTrack.uri)\"")
+        }
+        lines.append(
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"Original\",DEFAULT=YES,AUTOSELECT=YES,URI=\"\(audioURI)\""
+        )
         for variant in variants.sorted(by: { $0.height > $1.height }) {
             lines.append(
                 "#EXT-X-STREAM-INF:BANDWIDTH=\(variant.peakBitrate + audioPeakBitrate),"

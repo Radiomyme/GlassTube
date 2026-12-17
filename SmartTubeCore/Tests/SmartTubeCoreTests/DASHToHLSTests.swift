@@ -195,4 +195,44 @@ struct DASHToHLSTests {
         #expect(DASHToHLS.codecs(fromMimeType: #"audio/mp4; codecs="mp4a.40.2""#) == "mp4a.40.2")
         #expect(DASHToHLS.codecs(fromMimeType: "video/mp4") == nil)
     }
+
+    @Test("keyframe media playlist marks I-frames only, keeps map on HTTPS, and routes segments via segmentURL")
+    func keyframeMediaPlaylist() throws {
+        let sample = file()
+        let index = try #require(DASHSegmentIndex.parse(sample.data))
+        let cdnURL = try #require(URL(string: "https://rr1.googlevideo.com/videoplayback?itag=133"))
+        let pacedURL = try #require(
+            URL(string: "ytlocalhls://rr1.googlevideo.com/videoplayback?itag=133&scrub-preview-segment"))
+        let text = DASHToHLS.mediaPlaylist(url: cdnURL, index: index, segmentURL: pacedURL, iFramesOnly: true)
+        #expect(
+            text.contains(
+                "#EXT-X-I-FRAMES-ONLY\n#EXT-X-MAP:URI=\"\(cdnURL.absoluteString)\",BYTERANGE=\"\(sample.initLength)@0\""
+            ))
+        #expect(text.contains("#EXT-X-BYTERANGE:1000@\(sample.sidxEnd)\n\(pacedURL.absoluteString)\n"))
+        #expect(!text.contains("\n\(cdnURL.absoluteString)\n"))
+    }
+
+    @Test("multivariant playlist includes I-frame scrub track when supplied")
+    func multivariantWithKeyframeTrack() {
+        let variant = DASHToHLS.Variant(
+            uri: "video2160.m3u8", codecs: "av01.0.12M.08", width: 3840, height: 2160, frameRate: 30,
+            peakBitrate: 20_000_000, averageBitrate: 15_000_000)
+        let previews = DASHToHLS.KeyframeTrack(
+            uri: "previews.m3u8", codecs: "avc1.4D4015", width: 426, height: 240, peakBitrate: 300_000)
+        let text = DASHToHLS.multivariantPlaylist(
+            variants: [variant], audioURI: "audio.m3u8", audioCodec: "mp4a.40.2",
+            audioPeakBitrate: 128_000, audioAverageBitrate: 128_000, keyframeTrack: previews)
+        #expect(
+            text.contains(
+                "#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=300000,CODECS=\"avc1.4D4015\",RESOLUTION=426x240,URI=\"previews.m3u8\""
+            ))
+    }
+
+    @Test("fixedPoint5 clamps negative and huge values instead of trapping")
+    func fixedPoint5Clamping() {
+        #expect(DASHToHLS.fixedPoint5(-5.0) == "0.00000")
+        #expect(DASHToHLS.fixedPoint5(.nan) == "0.00000")
+        #expect(DASHToHLS.fixedPoint5(.infinity) == "0.00000")
+        #expect(!DASHToHLS.fixedPoint5(1e20).isEmpty)
+    }
 }

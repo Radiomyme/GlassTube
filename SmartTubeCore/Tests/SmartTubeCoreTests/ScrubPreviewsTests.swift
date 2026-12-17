@@ -67,4 +67,17 @@ struct ScrubPreviewsTests {
         let playlist = try #require(URL(string: "https://manifest.googlevideo.com/a/index.m3u8?scrub-previews"))
         #expect(ScrubPreviews.segment(of: playlist) == nil)
     }
+
+    @Test("DASH URLs with existing query parameters and %2B signatures round-trip losslessly")
+    func queryURLRoundTrip() throws {
+        let raw = "https://rr1.googlevideo.com/videoplayback?expire=99&itag=133&sig=a%2Bb%2Fc"
+        let original = try #require(URL(string: raw))
+        let paced = try #require(ScrubPreviews.previewSegmentURL(for: original, scheme: "ytlocalhls"))
+        #expect(
+            paced.absoluteString
+                == "ytlocalhls://rr1.googlevideo.com/videoplayback?expire=99&itag=133&sig=a%2Bb%2Fc&scrub-preview-segment"
+        )
+        let httpsURL = try #require(URL(string: "https" + paced.absoluteString.dropFirst("ytlocalhls".count)))
+        #expect(ScrubPreviews.segment(of: httpsURL)?.absoluteString == raw)
+    }
 }

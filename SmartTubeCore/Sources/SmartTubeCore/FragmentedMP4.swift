@@ -231,12 +231,8 @@ extension PlayerInfo {
     /// first: SDR (`vp9`) or, with `hdr`, HDR (`vp9.2`).
     public func vp9VideoLadder(hdr: Bool, minimumHeight: Int = 480, maximumHeight: Int?) -> [VideoFormat] {
         let codec = hdr ? "\"vp9.2\"" : "\"vp9\""
-        let candidates = formats.filter {
-            $0.mimeType.hasPrefix("video/webm") && $0.mimeType.contains(codec) && $0.url != nil
-                && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max)
+        return bestVideoPerHeight(minimumHeight: minimumHeight, maximumHeight: maximumHeight) {
+            $0.mimeType.hasPrefix("video/webm") && $0.mimeType.contains(codec)
         }
-        return Dictionary(grouping: candidates, by: \.height).values
-            .compactMap { group in group.max { ($0.fps, $0.bitrate ?? 0) < ($1.fps, $1.bitrate ?? 0) } }
-            .sorted { $0.height > $1.height }
     }
 }

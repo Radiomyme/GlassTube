@@ -122,6 +122,10 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
 
     public var qualityLabel: String { "\(nominalHeight)p\(fps > 30 ? "\(fps)" : "")" }
 
+    /// `width`, or the 16:9 width of `height` when YouTube gives none (an HLS `RESOLUTION`
+    /// needs both).
+    public var widthOrSixteenByNine: Int { width > 0 ? width : height * 16 / 9 }
+
     /// Short human-readable codec identifier derived from `mimeType`, e.g. "H.264", "VP9", "AV1".
     public var codecShortLabel: String {
         if mimeType.contains("avc1") { return "H.264" }

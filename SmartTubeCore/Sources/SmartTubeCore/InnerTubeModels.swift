@@ -189,11 +189,30 @@ public struct PlayerInfo: Sendable {
     /// `allowsHDR` the HDR (PQ/HLG) formats are left out before choosing one per height, so an
     /// SDR display keeps the SDR format of a height that also has an HDR one.
     public func av1VideoLadder(minimumHeight: Int = 480, maximumHeight: Int?, allowsHDR: Bool = true) -> [VideoFormat] {
-        let candidates = formats.filter {
-            $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("av01") && $0.url != nil
-                && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max)
+        bestVideoPerHeight(minimumHeight: minimumHeight, maximumHeight: maximumHeight) {
+            $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("av01")
                 && (allowsHDR
                     || DASHToHLS.codecs(fromMimeType: $0.mimeType).map(DASHToHLS.videoRange(fromCodecs:)) == "SDR")
+        }
+    }
+
+    /// Best small H.264 adaptive MP4 format (`<= maximumHeight`) for building an AV1 HLS scrub
+    /// preview keyframe track. Every Apple TV decodes H.264, and small files keep scrubbing fast.
+    public func scrubPreviewVideoFormat(maximumHeight: Int = ScrubPreviews.maximumHeight) -> VideoFormat? {
+        formats.filter {
+            $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ")
+                && DASHToHLS.codecs(fromMimeType: $0.mimeType)?.hasPrefix("avc1") == true
+                && $0.url != nil && $0.height > 0 && $0.height <= maximumHeight
+        }
+        .max { ($0.height, $0.fps, $0.bitrate ?? 0) < ($1.height, $1.fps, $1.bitrate ?? 0) }
+    }
+
+    /// Selects one candidate per height (highest fps, then bitrate), tallest first.
+    func bestVideoPerHeight(
+        minimumHeight: Int, maximumHeight: Int?, matching predicate: (VideoFormat) -> Bool
+    ) -> [VideoFormat] {
+        let candidates = formats.filter {
+            $0.url != nil && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max) && predicate($0)
         }
         return Dictionary(grouping: candidates, by: \.height).values
             .compactMap { group in group.max { ($0.fps, $0.bitrate ?? 0) < ($1.fps, $1.bitrate ?? 0) } }

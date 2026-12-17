@@ -55,4 +55,22 @@ struct AV1UHDSelectionTests {
         #expect(ladder.first?.mimeType == av1)
         #expect(playerInfo.av1VideoLadder(maximumHeight: nil).first?.mimeType == hdr)
     }
+
+    @Test("scrubPreviewVideoFormat picks tallest <=240p adaptive H.264 format and ignores muxed or >240p")
+    func scrubPreviewSelection() {
+        let muxed240 = #"video/mp4; codecs="avc1.4D4015, mp4a.40.2""#
+        let h264Adaptive = #"video/mp4; codecs="avc1.4D4015""#
+        let playerInfo = info([
+            format(144, h264Adaptive, bitrate: 100_000),
+            format(240, muxed240, bitrate: 500_000),
+            format(240, av1, bitrate: 200_000),
+            format(240, h264Adaptive, fps: 30, bitrate: 300_000),
+            format(360, h264Adaptive, bitrate: 600_000),
+            format(240, vp9, bitrate: 250_000),
+        ])
+        let picked = playerInfo.scrubPreviewVideoFormat()
+        #expect(picked?.height == 240)
+        #expect(picked?.mimeType == h264Adaptive)
+        #expect(picked?.bitrate == 300_000)
+    }
 }
