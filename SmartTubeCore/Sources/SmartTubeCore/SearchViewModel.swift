@@ -13,6 +13,10 @@ public final class SearchViewModel {
     public var query: String = ""
     public var filter: SearchFilter = .default
     public private(set) var results: [Video] = []
+    /// What Settings leave out of search results (`FeedFilter`): `displayedResults` doesn't
+    /// show it.
+    public var feedFilter = FeedFilter()
+    public var displayedResults: [Video] { feedFilter.apply(results) }
     public private(set) var suggestions: [String] = []
     public private(set) var history: [SearchHistoryEntry] = []
     public private(set) var isLoading: Bool = false
@@ -89,8 +93,12 @@ public final class SearchViewModel {
         let startedAt: Date
     }
 
+    /// Whether `query` is the search shown or loading. A failed search, or one that showed
+    /// nothing, is never a repeat: its Try Again must run it again.
     private func repeatsLastSearch(_ query: String) -> Bool {
-        guard error == nil, let searched, searched.query == query, searched.filter == filter else { return false }
+        guard error == nil, isLoading || !displayedResults.isEmpty, let searched, searched.query == query,
+            searched.filter == filter
+        else { return false }
         return Date().timeIntervalSince(searched.startedAt) < Self.repeatWindow
     }
 
@@ -123,7 +131,11 @@ public final class SearchViewModel {
         searchTask = Task { await performSearch(query: query, continuationToken: token, filter: filter) }
     }
 
-    private func performSearch(query: String, continuationToken: String? = nil, filter: SearchFilter = .default) async {
+    /// Fetches a page of results, and the next one while a page adds no shown result, up to
+    /// `VideoPaging.maxHiddenPagesInARow` pages in a row (`hiddenPages` counts them).
+    private func performSearch(
+        query: String, continuationToken: String? = nil, filter: SearchFilter = .default, hiddenPages: Int = 0
+    ) async {
         let generation = searchGeneration
         isLoading = true
         defer { if generation == searchGeneration { isLoading = false } }
@@ -134,8 +146,15 @@ public final class SearchViewModel {
             }
             guard generation == searchGeneration else { return }
             if continuationToken == nil { results = [] }
+            let shownBefore = displayedResults.count
             results.appendNew(group.videos)
             nextPageToken = group.nextPageToken
+            // A page whose results are all hidden adds no card, so no card asks for the next.
+            if displayedResults.count == shownBefore, hiddenPages + 1 < VideoPaging.maxHiddenPagesInARow,
+                let next = nextPageToken, !Task.isCancelled
+            {
+                await performSearch(query: query, continuationToken: next, filter: filter, hiddenPages: hiddenPages + 1)
+            }
         } catch {
             if !Task.isCancelled, generation == searchGeneration { self.error = error }
         }

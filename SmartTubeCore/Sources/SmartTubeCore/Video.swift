@@ -27,6 +27,9 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
     public var watchProgress: Double?  // 0.0 – 1.0
     public var playlistId: String?
     public var playlistIndex: Int?
+    /// A playlist shown as a card (Library's playlists, Home's playlist shelves): a placeholder
+    /// whose ID is the playlist's, not a video's. Selecting it opens the playlist.
+    public var isPlaylistCard: Bool { playlistId == id }
     /// The playlist-entry token for this video within the playlist it was fetched from
     /// (InnerTube's `playlistVideoRenderer.setVideoId`). Distinct from `id` (the video ID) —
     /// a playlist can hold the same video more than once, so removing an item from a playlist

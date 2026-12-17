@@ -70,4 +70,38 @@ struct SearchGenerationTests {
         #expect(mock.calls.filter { $0.method == "search" }.count == 1)
         #expect(vm.results.map(\.id) == ["catvid_AAAA"])
     }
+
+    @Test("Try Again after a search that found nothing searches again")
+    func emptySearchIsRepeated() async {
+        let mock = MockInnerTubeAPI()
+        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
+
+        vm.query = "xyz"
+        vm.search(recordHistory: false)
+        await vm.searchTask?.value
+        vm.search(recordHistory: false)
+        await vm.searchTask?.value
+
+        #expect(mock.calls.filter { $0.method == "search" }.count == 2)
+    }
+
+    @Test("a page of results that Settings hide entirely fetches on to the next one")
+    func hiddenPageFetchesOn() async {
+        let mock = MockInnerTubeAPI()
+        mock.searchResult = VideoGroup(
+            title: "Results", videos: [Video(id: "s1", title: "s", channelTitle: "C", isShort: true)],
+            nextPageToken: "p2")
+        mock.searchPagesByToken = [
+            "p2": VideoGroup(title: "Results", videos: [Video(id: "v2", title: "v", channelTitle: "C")])
+        ]
+        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
+        vm.feedFilter = FeedFilter(hidesShorts: true)
+
+        vm.query = "cats"
+        vm.search(recordHistory: false)
+        await vm.searchTask?.value
+
+        #expect(vm.displayedResults.map(\.id) == ["v2"])
+        #expect(!vm.isLoading)
+    }
 }

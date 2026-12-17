@@ -133,7 +133,7 @@ public struct LibraryView: View {
                         VideoGrid(
                             videos: videos,
                             onSelect: { video in
-                                if video.playlistId == video.id {
+                                if video.isPlaylistCard {
                                     navigate?(.playlist(id: video.id, title: video.title))
                                 } else {
                                     player?.play(video)

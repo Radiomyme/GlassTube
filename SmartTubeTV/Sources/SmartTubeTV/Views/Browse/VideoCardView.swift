@@ -64,25 +64,33 @@ public struct VideoCardView: View {
 
     /// The saved progress and the context menu.
     private func cardBehaviour(_ content: some View) -> some View {
-        Group {
-            content
-        }
-        .task {
-            localProgress = await VideoStateStore.shared.state(for: video.id)?.watchedFraction
-        }
-        .contextMenu {
-            VideoActionsMenu(video: video, context: .card(playlistId: effectivePlaylistId))
-        } preview: {
-            Group {
-                if compact {
-                    compactLayout
-                } else {
-                    gridLayout
-                }
+        withActionsMenu(content)
+            .task {
+                localProgress = await VideoStateStore.shared.state(for: video.id)?.watchedFraction
             }
-            .padding(12)
-            .frame(width: 300)
-            .background(.background)
+    }
+
+    /// The video actions on a long press. A playlist card gets none: they would act on the
+    /// playlist's ID as a video's (Remove from Watch Later on the Watch Later card, Add to
+    /// Queue of a video that doesn't exist).
+    @ViewBuilder private func withActionsMenu(_ content: some View) -> some View {
+        if video.isPlaylistCard {
+            content
+        } else {
+            content.contextMenu {
+                VideoActionsMenu(video: video, context: .card(playlistId: effectivePlaylistId))
+            } preview: {
+                Group {
+                    if compact {
+                        compactLayout
+                    } else {
+                        gridLayout
+                    }
+                }
+                .padding(12)
+                .frame(width: 300)
+                .background(.background)
+            }
         }
     }
 

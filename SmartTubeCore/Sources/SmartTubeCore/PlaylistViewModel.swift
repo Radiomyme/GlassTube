@@ -205,6 +205,14 @@ public final class PlaylistViewModel {
                 owner.videos.removeAll { $0.id == videoId }
             })
         hideObserverTasks.append(
+            // A video moved to another playlist leaves this one.
+            observeNotifications(named: .playlistEntryRemoved, for: self) { owner, note in
+                guard note.userInfo?["playlistId"] as? String == owner.playlistId,
+                    let setVideoId = note.userInfo?["setVideoId"] as? String
+                else { return }
+                owner.videos.removeAll { $0.setVideoId == setVideoId }
+            })
+        hideObserverTasks.append(
             observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
                 guard let channelId = note.userInfo?["channelId"] as? String else { return }
                 owner.videos.removeAll { $0.channelId == channelId }

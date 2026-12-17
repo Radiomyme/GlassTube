@@ -111,8 +111,15 @@ public struct PlaylistView: View {
 
     private var displayVideos: [Video] { vm.displayedVideos }
 
-    /// Plays from `video` on, the page's videos becoming the queue.
+    /// Plays from `video` on, the page's videos becoming the queue. On the queue's own page
+    /// the queue stays as it is: the shown videos leave out what Settings hide, and replacing
+    /// the queue with them would delete those entries.
     private func play(_ video: Video) {
+        if playlistId == CurrentQueueStore.playlistID {
+            // Tagged with its queue position by the queue loader: the player plays on from there.
+            player?.play(video)
+            return
+        }
         let videos = displayVideos
         player?.play(video, queue: videos, at: videos.firstIndex { $0.gridID == video.gridID } ?? 0)
     }

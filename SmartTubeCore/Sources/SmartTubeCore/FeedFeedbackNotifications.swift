@@ -18,6 +18,10 @@ public extension Notification.Name {
     /// so an open Watch Later list updates without a refresh (#157).
     /// userInfo keys: "videoId" (String), "added" (Bool)
     static let watchLaterDidChange = Notification.Name("com.smarttube.watchLaterDidChange")
+    /// Posted after this app removed an entry from a playlist (Move to Playlist), so the open
+    /// playlist drops it without a refresh.
+    /// userInfo keys: "playlistId" (String), "setVideoId" (String, the entry's token)
+    static let playlistEntryRemoved = Notification.Name("com.smarttube.playlistEntryRemoved")
     /// Posted by AuthService when the user switches to another channel (Brand Account), so the
     /// app goes back to Home. Feeds reload on `accountDidChange`, which follows it.
     static let activeChannelDidChange = Notification.Name("com.smarttube.activeChannelDidChange")

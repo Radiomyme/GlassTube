@@ -123,6 +123,9 @@ struct PlaylistPickerSheet: View {
                     if sourcePlaylistId == "WL" {
                         WatchLaterMembershipStore.shared.markRemoved(video.id, entryToken: setVideoId)
                     }
+                    NotificationCenter.default.post(
+                        name: .playlistEntryRemoved, object: nil,
+                        userInfo: ["playlistId": sourcePlaylistId, "setVideoId": setVideoId])
                 }
                 onFinished(.success(playlist))
             } catch {

@@ -50,7 +50,7 @@ struct VideoActionsMenu: View {
                 } label: {
                     Label("Copy to Playlist", systemImage: AppSymbol.addToPlaylist)
                 }
-                if playlistId != nil {
+                if canMove {
                     Button {
                         showPlaylistPicker(.move)
                     } label: {
@@ -88,6 +88,14 @@ struct VideoActionsMenu: View {
         if context != .featured {
             DontRecommendChannelButton(video: video)
         }
+    }
+
+    /// Whether Move to Playlist can take the video out of the playlist it is listed in: only
+    /// with that entry's token, and never out of the Current Queue, which isn't a YouTube
+    /// playlist.
+    private var canMove: Bool {
+        guard let playlistId, playlistId != CurrentQueueStore.playlistID else { return false }
+        return video.setVideoId != nil
     }
 
     private var playlistId: String? {

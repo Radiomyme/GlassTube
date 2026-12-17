@@ -229,6 +229,24 @@ struct PlaylistViewModelFeedHideTests {
         #expect(vm.videos.first?.id == id1)
     }
 
+    @Test("a video moved to another playlist leaves this one")
+    func movedEntryLeavesPlaylist() async throws {
+        var moved = makeVideo(id: "pl-moved-\(UUID().uuidString)")
+        moved.setVideoId = "entry-moved"
+        var kept = makeVideo(id: "pl-kept-\(UUID().uuidString)")
+        kept.setVideoId = "entry-kept"
+        let vm = await loadedVM(videos: [moved, kept])
+
+        NotificationCenter.default.post(
+            name: .playlistEntryRemoved, object: nil, userInfo: ["playlistId": "other", "setVideoId": "entry-kept"])
+        NotificationCenter.default.post(
+            name: .playlistEntryRemoved, object: nil,
+            userInfo: ["playlistId": "pl_test_123", "setVideoId": "entry-moved"])
+        await waitForTasks(until: { vm.videos.count == 1 })
+
+        #expect(vm.videos.map(\.id) == [kept.id])
+    }
+
     @Test("hideChannelFromFeed removes all videos from that channel in playlist")
     func hideChannelRemovesFromPlaylist() async throws {
         let ch1 = "plch-remove-\(UUID().uuidString)"
