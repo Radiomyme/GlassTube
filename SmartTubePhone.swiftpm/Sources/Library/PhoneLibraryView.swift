@@ -114,11 +114,17 @@ struct PhoneLibraryView: View {
             }
         } else {
             // The Current Queue is kept on the device: it shows signed out too.
-            if section == .playlists, queueCount > 0 { currentQueueRow }
+            if showsQueueRow { currentQueueRow }
             if !needsSignIn {
                 VideoFeed(videos: vm.displayedVideos, onNearEnd: { vm.loadMore() })
                 if vm.isLoading, !vm.displayedVideos.isEmpty {
                     ProgressView().frame(maxWidth: .infinity).padding()
+                }
+                // The queue row keeps the overlay's status away: loading and errors show under it.
+                if showsQueueRow, vm.displayedVideos.isEmpty, vm.isAwaitingContent || vm.error != nil {
+                    FeedStatus(isLoading: vm.isAwaitingContent, isEmpty: true, error: vm.error) { vm.reload() }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 24)
                 }
             }
         }
@@ -140,6 +146,10 @@ struct PhoneLibraryView: View {
         .buttonStyle(.plain)
     }
 
+    /// The Current Queue row, on Playlists while the queue has videos. `queueCount` keeps its
+    /// value in the other sections: they don't count it.
+    private var showsQueueRow: Bool { section == .playlists && queueCount > 0 }
+
     /// History, Playlists and Channels are the account's; Subscriptions also works signed out.
     private var needsSignIn: Bool { !auth.isSignedIn && section != .subscriptions && section != .channels }
 
@@ -159,7 +169,7 @@ struct PhoneLibraryView: View {
                 Button("Sign In") { showsSignIn = true }.buttonStyle(.borderedProminent)
             }
         } else {
-            let isEmpty = section == .channels ? vm.channels.isEmpty : vm.displayedVideos.isEmpty && queueCount == 0
+            let isEmpty = section == .channels ? vm.channels.isEmpty : vm.displayedVideos.isEmpty && !showsQueueRow
             FeedStatus(isLoading: vm.isAwaitingContent, isEmpty: isEmpty, error: vm.error) { vm.reload() }
         }
     }
