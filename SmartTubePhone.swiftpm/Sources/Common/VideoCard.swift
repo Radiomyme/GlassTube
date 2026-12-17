@@ -1,15 +1,17 @@
 import SmartTubeKit
 import SwiftUI
 
-/// A video in a Home row: thumbnail, then title, channel and views.
+/// A video in a Home row, or full width in a feed: thumbnail, then title, channel and views.
 struct VideoCard: View {
     let video: Video
+    /// Full width: a sharper thumbnail and a larger title.
+    var large = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            VideoThumbnail(video: video, maxPixelSize: 560)
+            VideoThumbnail(video: video, maxPixelSize: large ? 1000 : 560)
             VStack(alignment: .leading, spacing: 2) {
-                Text(video.shownTitle).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(video.shownTitle).font(large ? .headline : .subheadline.weight(.semibold)).lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text(video.channelTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if !video.metadataLine.isEmpty {

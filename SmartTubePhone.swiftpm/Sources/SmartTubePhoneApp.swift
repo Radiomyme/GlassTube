@@ -16,10 +16,10 @@ struct SmartTubePhoneApp: App {
 
     var body: some Scene {
         WindowGroup {
+            // The theme reads the settings: inside `appServices`, which provides them.
             PhoneRootView()
+                .modifier(ThemeFromSettings())
                 .appServices(services)
-                .preferredColorScheme(.dark)
-                .tint(PhoneTheme.accent)
         }
         // The token can have expired while the app was in the background.
         .onChange(of: scenePhase) { _, phase in
@@ -29,5 +29,16 @@ struct SmartTubePhoneApp: App {
                 services.auth.handleForeground()
             }
         }
+    }
+}
+
+/// Settings › Interface: the theme and the accent color.
+private struct ThemeFromSettings: ViewModifier {
+    @Environment(SettingsStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            .preferredColorScheme(store.settings.themeName.colorScheme)
+            .tint(store.settings.accentColor.color ?? PhoneTheme.accent)
     }
 }

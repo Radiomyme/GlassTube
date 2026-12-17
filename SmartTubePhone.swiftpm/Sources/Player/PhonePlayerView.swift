@@ -1,7 +1,7 @@
 import SmartTubeKit
 import SwiftUI
 
-/// The player: the video on top, its title and channel under it, then Up Next. The same
+/// The player: the video on top, then its actions, details, chapters and Up Next. The same
 /// `PlaybackViewModel` as on Apple TV picks the stream, skips sponsors and records history.
 struct PhonePlayerView: View {
     let video: Video
@@ -10,14 +10,18 @@ struct PhonePlayerView: View {
     @Environment(\.innerTubeAPI) private var api
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
-    @State private var holder = PlaybackViewModelHolder()
+    @Environment(PlayerPresenter.self) private var presenter
+    @State private var model = LazyModel<PlaybackViewModel>()
+    @State private var notices = NoticeCenter()
+    @State private var showsComments = false
+
+    private var vm: PlaybackViewModel { model { PlaybackViewModel(api: api) } }
 
     var body: some View {
-        let vm = holder.viewModel(api: api)
         let current = vm.currentVideo ?? video
         VStack(spacing: 0) {
             HStack {
-                Button("Close", systemImage: "chevron.down") { dismiss() }
+                Button("Close", systemImage: AppSymbol.closePlayer) { dismiss() }
                     .labelStyle(.iconOnly)
                     .font(.title3.weight(.semibold))
                     .padding()
@@ -27,14 +31,22 @@ struct PhonePlayerView: View {
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .background(.black)
                 .overlay { if vm.isLoading { ProgressView().tint(.white) } }
+                .overlay(alignment: .bottom) { CaptionOverlay(cue: vm.currentCaptionCue) }
+                .overlay(alignment: .bottomTrailing) { SkipSegmentButton(vm: vm) }
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    VideoDetails(video: current, title: vm.displayTitle, error: vm.error)
+                VStack(alignment: .leading, spacing: 18) {
+                    if let upNext = vm.upNext { UpNextCard(countdown: upNext, vm: vm) }
+                    VideoDetails(video: current, vm: vm)
+                    PlayerActions(vm: vm, video: current) { showsComments = true }
+                    VideoDescription(vm: vm, video: current)
                     if !vm.relatedVideos.isEmpty {
-                        Text("Up Next").font(.headline).padding(.top, 6)
-                        ForEach(vm.relatedVideos) { related in
-                            Button { vm.load(video: related) } label: { VideoListRow(video: related) }
-                                .buttonStyle(.plain)
+                        Text("Up Next").font(.headline)
+                        LazyVStack(alignment: .leading, spacing: 14) {
+                            ForEach(vm.relatedVideos, id: \.gridID) { related in
+                                Button { vm.load(video: related) } label: { VideoListRow(video: related) }
+                                    .buttonStyle(.plain)
+                                    .videoMenu(related)
+                            }
                         }
                     }
                 }
@@ -42,6 +54,10 @@ struct PhonePlayerView: View {
             }
         }
         .background(.background)
+        .notices(notices)
+        // A channel from the player's menus opens in the tab under it.
+        .environment(\.navigate, NavigateAction { presenter.leave(for: $0) })
+        .sheet(isPresented: $showsComments) { CommentsSheet(comments: vm.comments, videoId: current.id) }
         .onAppear {
             // Before loading: history, SponsorBlock and the requests need them.
             vm.updateSettings(store.settings)
@@ -50,6 +66,7 @@ struct PhonePlayerView: View {
             vm.setPlaybackSpeed(vm.effectivePlaybackSpeed)
         }
         .onChange(of: store.settings) { _, settings in vm.updateSettings(settings) }
+        .onChange(of: auth.accessToken) { _, token in vm.updateAuthToken(token) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { vm.handleBackground() }
             if phase == .active { vm.handleForeground() }
@@ -58,38 +75,41 @@ struct PhonePlayerView: View {
     }
 }
 
-/// The title, channel, views and age of the playing video, and why it doesn't play.
+/// The title, channel (with Subscribe), views and age of the playing video, and why it
+/// doesn't play.
 private struct VideoDetails: View {
     let video: Video
-    let title: String
-    let error: Error?
+    let vm: PlaybackViewModel
+    @Environment(\.navigate) private var navigate
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title.isEmpty ? video.shownTitle : title).font(.title3.bold())
-            Text(video.channelTitle).font(.subheadline.weight(.medium))
+        VStack(alignment: .leading, spacing: 10) {
+            Text(vm.displayTitle.isEmpty ? video.shownTitle : vm.displayTitle).font(.title3.bold())
             if !video.metadataLine.isEmpty {
                 Text(video.metadataLine).font(.caption).foregroundStyle(.secondary)
             }
-            if let error {
-                Label(error.localizedDescription, systemImage: "exclamationmark.triangle.fill")
+            HStack {
+                Button {
+                    if let channelId = vm.currentChannelId { navigate(.channel(id: channelId)) }
+                } label: {
+                    Text(video.channelTitle).font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.plain)
+                .disabled(vm.currentChannelId == nil)
+                Spacer()
+                if let subscribed = vm.subscribedToCurrentChannel {
+                    Button(subscribed ? "Subscribed" : "Subscribe") { vm.toggleSubscription() }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .tint(subscribed ? Color(.systemGray4) : PhoneTheme.accent)
+                        .controlSize(.small)
+                }
+            }
+            if let error = vm.error {
+                Label(error.localizedDescription, systemImage: AppSymbol.warning)
                     .font(.footnote)
                     .foregroundStyle(PhoneTheme.accent)
             }
         }
-    }
-}
-
-/// Builds the player's view model on first use and keeps it: the view's init runs again on
-/// every re-evaluation, and a view model built there each time would take over the player.
-@MainActor
-final class PlaybackViewModelHolder {
-    private var viewModel: PlaybackViewModel?
-
-    func viewModel(api: InnerTubeAPI) -> PlaybackViewModel {
-        if let viewModel { return viewModel }
-        let created = PlaybackViewModel(api: api)
-        viewModel = created
-        return created
     }
 }

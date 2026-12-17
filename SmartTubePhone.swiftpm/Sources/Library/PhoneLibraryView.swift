@@ -1,0 +1,194 @@
+import SmartTubeKit
+import SwiftUI
+
+/// Library: Subscriptions, History, Playlists (with the Current Queue) and Channels, one at a
+/// time, as on Apple TV. Signed out, Subscriptions shows the channels followed on the device.
+struct PhoneLibraryView: View {
+    enum Section: String, CaseIterable, Identifiable {
+        case subscriptions, history, playlists, channels
+
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .subscriptions: String(localized: "Subscriptions")
+            case .history: String(localized: "History")
+            case .playlists: String(localized: "Playlists")
+            case .channels: String(localized: "Channels")
+            }
+        }
+
+        var model: LibraryViewModel.Section {
+            switch self {
+            case .subscriptions: .subscriptions
+            case .history: .history
+            case .playlists: .playlists
+            case .channels: .channels
+            }
+        }
+
+        var feed: FeedFilter.Feed {
+            switch self {
+            case .subscriptions: .subscriptions
+            case .history: .history
+            case .playlists, .channels: .playlists
+            }
+        }
+    }
+
+    @Environment(AuthService.self) private var auth
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.innerTubeAPI) private var api
+    @Environment(\.navigate) private var navigate
+    @State private var section: Section = .subscriptions
+    @State private var model = LazyModel<LibraryViewModel>()
+    @State private var queueCount = 0
+    @State private var showsSignIn = false
+
+    private var vm: LibraryViewModel { model { LibraryViewModel(api: api, section: section.model) } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                sectionChips
+                content
+            }
+            .padding(.vertical, 8)
+        }
+        .overlay { status }
+        .navigationTitle("Library")
+        .refreshable { vm.reload() }
+        .sheet(isPresented: $showsSignIn) { PhoneSignInView() }
+        .onChange(of: section) { _, section in vm.select(section.model) }
+        .onChange(of: FeedFilter(store.settings, for: section.feed), initial: true) { _, filter in
+            vm.filter = filter
+        }
+        .onChange(of: store.settings.historyState, initial: true) { _, state in
+            vm.updateHistoryEnabled(state == .enabled)
+        }
+        .task(id: auth.accessToken) {
+            await vm.updateAuthToken(auth.accessToken)
+            vm.loadIfNeeded()
+        }
+        .task(id: section) {
+            guard section == .playlists else { return }
+            queueCount = await CurrentQueueStore.shared.videos.count
+        }
+    }
+
+    /// The sections as chips, as on Apple TV; the selected one again reloads it.
+    private var sectionChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Section.allCases) { chip in
+                    Button(chip.title) {
+                        if section == chip { vm.reload() } else { section = chip }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(section == chip ? PhoneTheme.accent : Color(.systemGray5))
+                    .foregroundStyle(section == chip ? .white : .primary)
+                    .accessibilityAddTraits(section == chip ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    @ViewBuilder private var content: some View {
+        if section == .channels {
+            LazyVStack(spacing: 0) {
+                ForEach(vm.channels) { channel in
+                    Button { navigate(.channel(id: channel.id)) } label: { ChannelRow(channel: channel) }
+                        .buttonStyle(.plain)
+                    Divider().padding(.leading, 76)
+                }
+            }
+        } else {
+            // The Current Queue is kept on the device: it shows signed out too.
+            if section == .playlists, queueCount > 0 { currentQueueRow }
+            if !needsSignIn {
+                VideoFeed(videos: vm.displayedVideos, onNearEnd: { vm.loadMore() })
+                if vm.isLoading, !vm.displayedVideos.isEmpty {
+                    ProgressView().frame(maxWidth: .infinity).padding()
+                }
+            }
+        }
+    }
+
+    private var currentQueueRow: some View {
+        Button {
+            navigate(.playlist(id: CurrentQueueStore.playlistID, title: String(localized: "Current Queue")))
+        } label: {
+            Label {
+                LabeledContent("Current Queue") { Text("\(queueCount)") }
+            } icon: {
+                Image(systemName: AppSymbol.queue).foregroundStyle(PhoneTheme.accent)
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// History, Playlists and Channels are the account's; Subscriptions also works signed out.
+    private var needsSignIn: Bool { !auth.isSignedIn && section != .subscriptions && section != .channels }
+
+    @ViewBuilder private var status: some View {
+        if needsSignIn {
+            ContentUnavailableView {
+                Label("Sign in to see your \(section.title.lowercased())", systemImage: AppSymbol.personCircleQuestion)
+            } actions: {
+                Button("Sign In") { showsSignIn = true }.buttonStyle(.borderedProminent)
+            }
+        } else if !auth.isSignedIn, section == .subscriptions, !vm.isAwaitingContent, vm.displayedVideos.isEmpty {
+            ContentUnavailableView {
+                Label("Follow channels to see their latest videos here", systemImage: AppSymbol.followChannels)
+            } description: {
+                Text("Open a channel and tap Follow, or sign in.")
+            } actions: {
+                Button("Sign In") { showsSignIn = true }.buttonStyle(.borderedProminent)
+            }
+        } else {
+            let isEmpty = section == .channels ? vm.channels.isEmpty : vm.displayedVideos.isEmpty && queueCount == 0
+            FeedStatus(isLoading: vm.isAwaitingContent, isEmpty: isEmpty, error: vm.error) { vm.reload() }
+        }
+    }
+}
+
+/// A channel in a list: its avatar, name and subscribers.
+struct ChannelRow: View {
+    let channel: Channel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ChannelAvatar(url: channel.thumbnailURL, size: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(channel.title.isEmpty ? String(localized: "Unknown channel") : channel.title)
+                    .font(.subheadline.weight(.semibold)).lineLimit(1)
+                if let count = channel.subscriberCount {
+                    Text(count).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Image(systemName: AppSymbol.chevronRight).font(.caption).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .contentShape(.rect)
+    }
+}
+
+/// A round avatar, a gray circle until it loads.
+struct ChannelAvatar: View {
+    let url: URL?
+    var size: CGFloat = 40
+
+    var body: some View {
+        ThumbnailView(urls: [url].compactMap { $0 }, maxPixelSize: Int(size * 3))
+            .frame(width: size, height: size)
+            .clipShape(.circle)
+    }
+}

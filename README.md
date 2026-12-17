@@ -118,17 +118,26 @@ player GlassTube keeps unchanged.</sub>
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/iphone-home.jpg" alt="GlassTube on iPhone: Home with the featured video, a row of Shorts and the recommended videos"/><br/><sub><b>Home</b>: the featured video, then the rows, Shorts in portrait</sub></td>
-    <td width="50%"><img src="docs/screenshots/iphone-player.jpg" alt="GlassTube on iPhone: a video playing, its title and channel, and Up Next under it"/><br/><sub><b>Player</b>: Apple's controls, the video's details and Up Next</sub></td>
+    <td width="50%"><img src="docs/screenshots/iphone-player.jpg" alt="GlassTube on iPhone: a video playing, its title, channel, actions and description, and Up Next under it"/><br/><sub><b>Player</b>: Apple's controls, then the actions, the description and Up Next</sub></td>
   </tr>
 </table>
 
-A first iPhone app runs on the same playback engine as the Apple TV one (SmartTubeKit): the
-same stream choice and fallbacks, SponsorBlock, and the history kept on the device. It has
-**Home** (the featured video, the rows and Shorts), **Search** and the **player**, with Apple's
-controls, AirPlay and Picture in Picture.
+The iPhone app has the Apple TV app's screens, laid out for a phone, on the same playback engine
+(SmartTubeKit): the same stream choice and fallbacks, SponsorBlock, DeArrow and history.
 
-Not there yet: signing in to your YouTube account, settings, channels, the library and playback
-in the background. To run it, open `SmartTubePhone.swiftpm` in Xcode, pick your team and a bundle
+- **Home**: the featured video, the rows (each opens in full), Shorts in a swipeable player.
+- **Search**: suggestions, recent searches and the filters (sort, date, type, length).
+- **Library**: subscriptions (or the channels you follow, signed out), history, playlists, the
+  Current Queue and channels.
+- **Channels** and **playlists**, and a long press on any video for its menu: channel, Watch
+  Later, playlists, queue, share, Not Interested, Don't Recommend Channel.
+- **Player**: Apple's controls (AirPlay, Picture in Picture, speed), likes, subscribe, save,
+  comments, chapters, quality, captions, audio language, sleep timer, SponsorBlock's skip
+  button and Up Next.
+- **Settings**: the account (Google sign-in with a code, as on the TV), Home & Feeds, Player,
+  SponsorBlock & DeArrow, Interface, Playback Check.
+
+Not there yet: playback in the background, and the app's text in other languages than English. To run it, open `SmartTubePhone.swiftpm` in Xcode, pick your team and a bundle
 identifier of your own under **Signing & Capabilities**, then run it on your iPhone. From the
 command line, `just build-phone` builds it for the simulator.
 

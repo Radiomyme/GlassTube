@@ -1,33 +1,51 @@
 import SmartTubeKit
 import SwiftUI
 
-/// The tabs, and the player over them: any screen plays a video through `playVideo`.
+/// The tabs, as on Apple TV (Home, Library, Settings, and Search), each with its own pages,
+/// and the players over them: any screen plays through `PlayerPresenter`.
 struct PhoneRootView: View {
-    @State private var playing: Video?
+    enum Section: Hashable {
+        case home, library, settings, search
+    }
+
+    @State private var selection: Section = .home
+    @State private var paths: [Section: [PhoneRoute]] = [:]
+    @State private var player = PlayerPresenter()
+    @State private var notices = NoticeCenter()
 
     var body: some View {
-        TabView {
-            Tab("Home", systemImage: "house.fill") {
-                PhoneHomeView()
+        @Bindable var player = player
+        TabView(selection: $selection) {
+            Tab("Home", systemImage: AppSymbol.home, value: .home) {
+                stack(.home) { PhoneHomeView() }
             }
-            Tab("Search", systemImage: "magnifyingglass", role: .search) {
-                PhoneSearchView()
+            Tab("Library", systemImage: AppSymbol.library, value: .library) {
+                stack(.library) { PhoneLibraryView() }
+            }
+            Tab("Settings", systemImage: AppSymbol.settings, value: .settings) {
+                stack(.settings) { PhoneSettingsView() }
+            }
+            Tab("Search", systemImage: AppSymbol.search, value: .search, role: .search) {
+                stack(.search) { PhoneSearchView() }
             }
         }
-        .environment(\.playVideo, PlayVideoAction { playing = $0 })
-        .fullScreenCover(item: $playing) { video in
-            PhonePlayerView(video: video)
+        .notices(notices)
+        .environment(player)
+        .fullScreenCover(item: $player.video) { video in
+            PhonePlayerView(video: video).environment(player)
+        }
+        .fullScreenCover(item: $player.shorts) { shorts in
+            PhoneShortsPlayerView(videos: shorts.videos, startIndex: shorts.startIndex).environment(player)
+        }
+        .onAppear {
+            player.leaveForRoute = { route in paths[selection, default: []].append(route) }
         }
     }
-}
 
-/// Opens the player on a video, from any screen.
-struct PlayVideoAction {
-    let play: @MainActor (Video) -> Void
-
-    @MainActor func callAsFunction(_ video: Video) { play(video) }
-}
-
-extension EnvironmentValues {
-    @Entry var playVideo = PlayVideoAction { _ in }
+    private func stack(_ section: Section, @ViewBuilder root: () -> some View) -> some View {
+        let path = Binding(get: { paths[section] ?? [] }, set: { paths[section] = $0 })
+        return NavigationStack(path: path) {
+            root().phoneRoutes(path)
+        }
+    }
 }
