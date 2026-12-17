@@ -67,7 +67,7 @@ struct PhoneShortsPlayerView: View {
 
     /// The playing Short shows the player; the others their thumbnail until they're scrolled to.
     private func page(_ index: Int) -> some View {
-        let video = videos[index]
+        let video = shownVideo(at: index)
         return ZStack {
             if index == currentIndex {
                 PlayerLayerView(player: vm.player)
@@ -115,6 +115,18 @@ struct PhoneShortsPlayerView: View {
         vm.load(video: video)
         vm.setPlaybackSpeed(store.settings.playbackSpeed)
         if index >= videos.count - 2 { fetchMore() }
+    }
+
+    /// The page's Short; the playing one with the channel its player info names, as a Short from
+    /// the "#shorts" search can come without one (its name, Open Channel).
+    private func shownVideo(at index: Int) -> Video {
+        var video = videos[index]
+        guard index == currentIndex, vm.currentVideoId == video.id else { return video }
+        if video.channelId?.isEmpty ?? true, let channelId = vm.currentChannelId { video.channelId = channelId }
+        if video.channelTitle.isEmpty, let info = vm.playerInfo?.video, info.id == video.id {
+            video.channelTitle = info.channelTitle
+        }
+        return video
     }
 
     private func advanceAfterEnd() {
