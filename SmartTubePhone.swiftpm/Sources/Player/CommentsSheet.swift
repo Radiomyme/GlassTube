@@ -39,7 +39,8 @@ struct CommentsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .task { comments.load(videoId: videoId) }
+        // Again when the video changes under the open sheet (Up Next, Next, Play Now).
+        .task(id: videoId) { comments.load(videoId: videoId) }
     }
 }
 
@@ -53,12 +54,12 @@ private struct CommentThread: View {
         VStack(alignment: .leading, spacing: 10) {
             CommentRow(comment: comment)
             if let replies {
-                Button(showsReplies ? "Hide Replies" : "\(comment.replyCount) Replies") {
+                Button(showsReplies ? "Hide Replies" : repliesTitle) {
                     showsReplies.toggle()
                     if showsReplies { replies.load() }
                 }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(PhoneTheme.accent)
+                .foregroundStyle(.tint)
                 .buttonStyle(.plain)
                 .padding(.leading, 44)
                 if showsReplies {
@@ -70,6 +71,11 @@ private struct CommentThread: View {
                 }
             }
         }
+    }
+
+    /// YouTube's reply count is text ("1", "15", "1.2K").
+    private var repliesTitle: LocalizedStringKey {
+        comment.replyCount == "1" ? "1 Reply" : "\(comment.replyCount) Replies"
     }
 }
 
