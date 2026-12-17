@@ -19,6 +19,11 @@ public final class TVHomeFeedViewModel {
     public private(set) var isLoading = false
     /// The last time a load finished its first paint.
     public private(set) var loadedAt: Date?
+    /// The rows whose request failed at the last load: Home shows a Try Again card in their
+    /// place instead of leaving them out without a word.
+    public private(set) var failedRows: Set<HomeRowKind> = []
+    /// The rows being loaded again (`retry`).
+    public private(set) var retryingRows: Set<HomeRowKind> = []
     /// Setting these recomposes the feed only when the value changes: a recompose redraws Home.
     public var enabledRows: Set<HomeRowKind> { didSet { if enabledRows != oldValue { recompose() } } }
     public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
@@ -129,15 +134,22 @@ public final class TVHomeFeedViewModel {
             // First paint: subscriptions, recommendations, watch history (what was watched
             // isn't recommended).
             async let subscriptions = signedIn ? Self.subscriptions(api) : []
-            async let accountHistory = signedIn ? Self.history(api) : []
+            async let accountHistory = signedIn ? Self.history(api) : [Video]?.some([])
             async let recommendations = Self.recommendations(api, token: nil, trendingTopic: Self.trendingTopics[0])
             async let shorts = Self.shorts(api)
             // Signed out too: what was watched on this device isn't recommended either.
             let localVideos = await localHistory()
-            let (subsResult, watched, recs) = await (subscriptions, accountHistory, recommendations)
+            let (subsResult, watchedResult, recs) = await (subscriptions, accountHistory, recommendations)
             guard !Task.isCancelled else { return }
             let subs = subsResult ?? []
+            let watched = watchedResult ?? []
             lastLoadFailed = signedIn && subsResult == nil
+            var failed: Set<HomeRowKind> = []
+            if signedIn, subsResult == nil { failed.insert(.subscriptions) }
+            if signedIn, watchedResult == nil { failed.insert(.continueWatching) }
+            if recs.failed { failed.insert(.recommended) }
+            failedRows = failed
+            retryingRows = []
             var next = Sources()
             next.subscriptions = subs
             next.history = Self.merging(local: localVideos, account: watched)
@@ -154,8 +166,10 @@ public final class TVHomeFeedViewModel {
                 "first paint: subs=\(subs.count) (newest: \(newestSubs, privacy: .public)) recs=\(recs.videos.count) history=\(self.sources.history.count) failed=\(self.lastLoadFailed)"
             )
 
-            sources.shorts = await shorts
+            let shortsResult = await shorts
             guard !Task.isCancelled else { return }
+            sources.shorts = shortsResult ?? []
+            if shortsResult == nil { failedRows.insert(.shorts) }
             recompose()
 
             if signedIn {
@@ -168,10 +182,56 @@ public final class TVHomeFeedViewModel {
                 sources.recommendations = []
                 sources.historyPicks = picks[...]
                 appendRecommendations(shown)
-                sources.playlists = userPlaylists
+                sources.playlists = userPlaylists ?? []
+                if userPlaylists == nil { failedRows.insert(.playlists) }
                 recompose()
             }
             await fillRecommendations()
+        }
+    }
+
+    /// Loads one failed row again, leaving the others as they are. Recommended reloads the whole
+    /// feed: the featured videos come from it too.
+    public func retry(_ kind: HomeRowKind) {
+        guard failedRows.contains(kind), !retryingRows.contains(kind) else { return }
+        if kind == .recommended {
+            load()
+            return
+        }
+        retryingRows.insert(kind)
+        let api = self.api
+        let generation = loadGeneration
+        Task {
+            var succeeded = false
+            switch kind {
+            case .subscriptions:
+                if let videos = await Self.subscriptions(api), generation == loadGeneration {
+                    sources.subscriptions = videos
+                    lastLoadFailed = false
+                    succeeded = true
+                }
+            case .continueWatching:
+                if let videos = await Self.history(api), generation == loadGeneration {
+                    sources.history = Self.merging(local: await localHistory(), account: videos)
+                    succeeded = true
+                }
+            case .shorts:
+                if let videos = await Self.shorts(api), generation == loadGeneration {
+                    sources.shorts = videos
+                    succeeded = true
+                }
+            case .playlists:
+                if let lists = await Self.playlists(api), generation == loadGeneration {
+                    sources.playlists = lists
+                    succeeded = true
+                }
+            case .recommended:
+                break
+            }
+            guard generation == loadGeneration else { return }
+            retryingRows.remove(kind)
+            if succeeded { failedRows.remove(kind) }
+            recompose()
         }
     }
 
@@ -193,7 +253,7 @@ public final class TVHomeFeedViewModel {
             guard generation == loadGeneration else { return }
             sources.history = Self.merging(local: local, account: sources.history)
             recompose()
-            let account = await Self.history(api)
+            let account = await Self.history(api) ?? []
             // Read again: the player saves the final position as it closes, which can land
             // after the first read.
             let latest = await localHistory()
@@ -444,6 +504,8 @@ public final class TVHomeFeedViewModel {
         var token: String?
         /// The page is a trending topic's (YouTube's feed was empty).
         var usedTrending = false
+        /// The request failed (the page is empty for that reason, not because there is nothing).
+        var failed = false
     }
 
     /// YouTube's home feed. When it's empty (signed out, or no watch history yet), the
@@ -462,7 +524,7 @@ public final class TVHomeFeedViewModel {
             return RecommendationsPage(videos: videos, token: next)
         } catch {
             tvHomeLog.error("recommendations failed: \(error.localizedDescription)")
-            return RecommendationsPage(videos: [])
+            return RecommendationsPage(videos: [], failed: true)
         }
     }
 
@@ -480,16 +542,28 @@ public final class TVHomeFeedViewModel {
         }
     }
 
-    nonisolated private static func shorts(_ api: any InnerTubeAPIProtocol) async -> [Video] {
-        (try? await api.fetchShorts().videos) ?? []
+    /// `nil` when the request failed (logged).
+    nonisolated private static func shorts(_ api: any InnerTubeAPIProtocol) async -> [Video]? {
+        do { return try await api.fetchShorts().videos } catch {
+            tvHomeLog.error("shorts failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 
-    nonisolated private static func history(_ api: any InnerTubeAPIProtocol) async -> [Video] {
-        (try? await api.fetchHistory().videos) ?? []
+    /// `nil` when the request failed (logged).
+    nonisolated private static func history(_ api: any InnerTubeAPIProtocol) async -> [Video]? {
+        do { return try await api.fetchHistory().videos } catch {
+            tvHomeLog.error("history failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 
-    nonisolated private static func playlists(_ api: any InnerTubeAPIProtocol) async -> [PlaylistInfo] {
-        (try? await api.fetchUserPlaylists()) ?? []
+    /// `nil` when the request failed (logged).
+    nonisolated private static func playlists(_ api: any InnerTubeAPIProtocol) async -> [PlaylistInfo]? {
+        do { return try await api.fetchUserPlaylists() } catch {
+            tvHomeLog.error("playlists failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     /// Related videos of the most recently watched videos (one per channel), taking turns.

@@ -26,6 +26,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var subscriptionsResult = VideoGroup(title: "Subs", videos: [])
     var historyResult = VideoGroup(title: "History", videos: [])
     var shortsResult = VideoGroup(title: "Shorts", videos: [])
+    /// Thrown by `fetchShorts` alone.
+    var shortsError: Error?
     var playlistsResult: [PlaylistInfo] = []
     var channelsResult: [Channel] = []
     var channelThumbnailResult: URL?
@@ -91,7 +93,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func fetchShorts() async throws -> VideoGroup {
         calls.append(Call(method: "fetchShorts", args: []))
-        if let e = errorToThrow { throw e }
+        if let e = shortsError ?? errorToThrow { throw e }
         return shortsResult
     }
 
