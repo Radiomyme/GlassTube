@@ -1,4 +1,5 @@
 import Foundation
+import SmartTubeCore
 
 /// One try at playing a client's answer: which client answered, why it was asked, and the
 /// stream method used. `description` is the label the device log shows for it.
@@ -71,5 +72,28 @@ struct StreamAttempt: Equatable, Sendable, CustomStringConvertible {
         case .muxed: return "\(answer)/muxed"
         case .av1: return "\(answer)/AV1"
         }
+    }
+}
+
+/// Whether `tryAllStreams` composes a client's separate video and audio files into one item.
+/// Two kinds of URL make `AVURLAsset.loadTracks` stall, so composing them only wastes time
+/// before the next stream or client is tried.
+enum AdaptiveComposition: Equatable {
+    /// Compose them; if that fails, an HLS playlist the preload cache got meanwhile is tried.
+    case attempt
+    /// Compose them although they are `rqh=1`: the client is exempt from that CDN check
+    /// (`FallbackSource.Profile.exemptFromRqh`, AndroidVR).
+    case attemptDespiteRqh
+    /// Every adaptive video URL is SABR (`c=TVHTML5`): loadTracks stalls 60 s, then fails
+    /// with -11828 "Cannot Open".
+    case skipSABR
+    /// Every adaptive video URL is `rqh=1`: loadTracks stalls ~8 s on a byte-range probe that
+    /// needs CDN auth URLSession cannot give.
+    case skipRqh
+
+    static func check(_ info: PlayerInfo, exemptFromRqh: Bool) -> AdaptiveComposition {
+        if info.containsSabrFormats { return .skipSABR }
+        if info.containsRqhAdaptiveFormats { return exemptFromRqh ? .attemptDespiteRqh : .skipRqh }
+        return .attempt
     }
 }

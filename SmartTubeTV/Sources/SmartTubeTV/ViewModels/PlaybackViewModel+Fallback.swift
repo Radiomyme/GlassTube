@@ -174,25 +174,15 @@ extension PlaybackViewModel {
 
     // MARK: - Stream Exhaustion
 
-    /// Returns true if a stream plays. `skipMuxed` lets the caller try better clients before the 360p last resort.
+    /// Tries the streams of `info` in turn: HLS, then the adaptive files composed into one item,
+    /// then (unless `skipMuxed`, which lets the caller try better clients before the 360p last
+    /// resort) the progressive file. Returns true if one plays.
     func tryAllStreams(
         video: Video, info: PlayerInfo, attempt: StreamAttempt,
         skipMuxed: Bool = false
     ) async -> Bool {
         let label = attempt.description
-        let hasHLS = info.hlsURL != nil
-        let hasDASH = info.dashURL != nil
-        let hasAdaptiveVideo = qualityCapVideoURL(from: info.formats) != nil
-        let hasAdaptiveAudio = info.bestAdaptiveAudioURL != nil
-        let hasMuxed = info.bestMuxedDownloadURL != nil
-        // Diagnostic: show first adaptive video URL prefix to detect SABR (c=TVHTML5) vs standard
-        let firstAdaptiveURL =
-            info.formats.first(where: {
-                $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ") && $0.url != nil
-            })?.url?.logDescription ?? "none"
-        playerLog.notice(
-            "[\(label)] streams: HLS=\(hasHLS) DASH=\(hasDASH) adaptiveVideo=\(hasAdaptiveVideo) adaptiveAudio=\(hasAdaptiveAudio) muxed=\(hasMuxed) skipMuxed=\(skipMuxed) firstAdaptiveURL=\(firstAdaptiveURL)"
-        )
+        logAvailableStreams(of: info, label: label, skipMuxed: skipMuxed)
 
         if let hlsURL = info.hlsURL {
             playerLog.notice("[\(label)] Trying HLS")
@@ -201,85 +191,81 @@ extension PlaybackViewModel {
         }
 
         // Composition avoids muxed CDN pot restrictions.
-        if let videoURL = qualityCapVideoURL(from: info.formats),
-            let audioURL = info.bestAdaptiveAudioURL
-        {
-            // Guard: if every adaptive video URL is SABR (c=TVHTML5), AVURLAsset.loadTracks
-            // will stall for 60 s then return -11828 "Cannot Open". Skip composition entirely
-            // and let exhaustiveRetry try the next fallback client instead.
-            if info.containsSabrFormats {
+        if let videoURL = qualityCapVideoURL(from: info.formats), let audioURL = info.bestAdaptiveAudioURL {
+            let composition = attempt.using(.composition)
+            switch AdaptiveComposition.check(info, exemptFromRqh: attempt.profile.exemptFromRqh) {
+            case .skipSABR:
                 playerLog.notice(
                     "[\(label)] All adaptive video URLs are SABR (c=TVHTML5) — skipping loadTracks stall, falling through"
                 )
-                // Guard: if every adaptive video URL has rqh=1, AVURLAsset.loadTracks stalls
-                // for ~8 s on the CDN's byte-range probe because rqh=1 requires CDN auth that
-                // URLSession cannot provide (same class of stall as SABR but shorter timeout).
-                // Skip composition and fall through.
-            } else if info.containsRqhAdaptiveFormats {
-                // Some clients are exempt from CDN rqh=1 enforcement (ANDROID_VR: no
-                // GVS_PO_TOKEN_POLICY defined for it per yt-dlp source).
-                if attempt.profile.exemptFromRqh {
-                    playerLog.notice(
-                        "[\(label)] rqh=1 but ANDROID_VR exempt — attempting adaptive composition"
-                    )
-                    if await attemptComposition(
-                        videoURL: videoURL, audioURL: audioURL,
-                        for: video, info: info, attempt: attempt.using(.composition))
-                    {
-                        return true
-                    }
-                    playerLog.notice("[\(label)] rqh=1 adaptive composition failed — falling through")
-                } else {
-                    playerLog.notice(
-                        "[\(label)] All adaptive video URLs are rqh=1 — skipping 8 s loadTracks stall, falling through")
-                }
-            } else {
-                playerLog.notice("[\(label)] Trying adaptive composition")
+            case .skipRqh:
+                playerLog.notice(
+                    "[\(label)] All adaptive video URLs are rqh=1 — skipping 8 s loadTracks stall, falling through")
+            case .attemptDespiteRqh:
+                playerLog.notice("[\(label)] rqh=1 but ANDROID_VR exempt — attempting adaptive composition")
                 if await attemptComposition(
-                    videoURL: videoURL, audioURL: audioURL,
-                    for: video, info: info, attempt: attempt.using(.composition))
+                    videoURL: videoURL, audioURL: audioURL, for: video, info: info, attempt: composition)
                 {
                     return true
                 }
-                // A background prefetch may have stored an HLS URL in the cache while adaptive
-                // was running (confirmed in logs: hls=true stored mid-retry for LSMQ3U1Thzw).
-                // Check before falling through to muxed — HLS gives us multi-audio track support.
-                let freshCachedInfo = await preloadCache.consume(videoId: video.id).playerInfo
-                if let freshCachedInfo, let freshHLSURL = freshCachedInfo.hlsURL, freshHLSURL != info.hlsURL {
-                    playerLog.notice("[\(label)] HLS URL appeared in cache after adaptive failed — trying HLS")
-                    if await attemptURL(
-                        freshHLSURL, for: video, info: freshCachedInfo,
-                        attempt: attempt.lateHLS)
-                    {
-                        return true
-                    }
+                playerLog.notice("[\(label)] rqh=1 adaptive composition failed — falling through")
+            case .attempt:
+                playerLog.notice("[\(label)] Trying adaptive composition")
+                if await attemptComposition(
+                    videoURL: videoURL, audioURL: audioURL, for: video, info: info, attempt: composition)
+                {
+                    return true
                 }
+                if await tryLateCachedHLS(video: video, info: info, attempt: attempt) { return true }
                 playerLog.notice("[\(label)] Adaptive composition failed — trying muxed")
             }
         }
 
-        if !skipMuxed, let muxedURL = info.bestMuxedDownloadURL {
-            // Guard: TVHTML5 SABR-protocol URLs serve binary data, not a standard MP4 container.
-            // AVPlayer returns -11828 (AVFoundationErrorDomain "Cannot Open") for these.
-            if muxedURL.absoluteString.contains("c=TVHTML5") {
-                playerLog.notice("[\(label)] Skipping SABR muxed URL (c=TVHTML5) — not a playable MP4")
-            } else {
-                playerLog.notice("[\(label)] Trying muxed")
-                let muxedItag =
-                    muxedURL.absoluteString
-                    .components(separatedBy: "&")
-                    .first(where: { $0.contains("itag=") })
-                    .flatMap { $0.components(separatedBy: "=").last } ?? "?"
-                let muxedBitrate =
-                    info.formats.first(where: { $0.url == muxedURL })?.bitrate.map { "\($0/1000)kbps" } ?? "?"
-                playerLog.notice(
-                    "[\(label)] muxed candidate: itag=\(muxedItag) bitrate=\(muxedBitrate) url=\(muxedURL.logDescription)"
-                )
-                if await attemptURL(muxedURL, for: video, info: info, attempt: attempt.using(.muxed)) { return true }
-                playerLog.notice("[\(label)] Muxed failed — no more alternatives for this client")
-            }
-        }
+        guard !skipMuxed, let muxedURL = info.bestMuxedDownloadURL else { return false }
+        return await tryMuxed(muxedURL, video: video, info: info, attempt: attempt)
+    }
 
+    /// One log line with the streams `info` offers. The first adaptive URL tells SABR
+    /// (c=TVHTML5) files from standard ones.
+    private func logAvailableStreams(of info: PlayerInfo, label: String, skipMuxed: Bool) {
+        let firstAdaptiveURL =
+            info.formats.first(where: {
+                $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ") && $0.url != nil
+            })?.url?.logDescription ?? "none"
+        playerLog.notice(
+            "[\(label)] streams: HLS=\(info.hlsURL != nil) DASH=\(info.dashURL != nil) adaptiveVideo=\(qualityCapVideoURL(from: info.formats) != nil) adaptiveAudio=\(info.bestAdaptiveAudioURL != nil) muxed=\(info.bestMuxedDownloadURL != nil) skipMuxed=\(skipMuxed) firstAdaptiveURL=\(firstAdaptiveURL)"
+        )
+    }
+
+    /// A background prefetch may have stored an HLS URL in the cache while the composition ran
+    /// (seen in logs: hls=true stored mid-retry for LSMQ3U1Thzw). Tried before the progressive
+    /// file because HLS brings the alternate audio tracks.
+    private func tryLateCachedHLS(video: Video, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
+        guard let freshInfo = await preloadCache.consume(videoId: video.id).playerInfo,
+            let freshHLSURL = freshInfo.hlsURL, freshHLSURL != info.hlsURL
+        else { return false }
+        playerLog.notice("[\(attempt.description)] HLS URL appeared in cache after adaptive failed — trying HLS")
+        return await attemptURL(freshHLSURL, for: video, info: freshInfo, attempt: attempt.lateHLS)
+    }
+
+    /// Tries the progressive (muxed) file, the last resort of an answer.
+    private func tryMuxed(_ muxedURL: URL, video: Video, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
+        let label = attempt.description
+        // TVHTML5 SABR-protocol URLs serve binary data, not a standard MP4 container:
+        // AVPlayer returns -11828 (AVFoundationErrorDomain "Cannot Open") for these.
+        guard !muxedURL.absoluteString.contains("c=TVHTML5") else {
+            playerLog.notice("[\(label)] Skipping SABR muxed URL (c=TVHTML5) — not a playable MP4")
+            return false
+        }
+        playerLog.notice("[\(label)] Trying muxed")
+        let muxedItag =
+            URLComponents(url: muxedURL, resolvingAgainstBaseURL: false)?.queryItems?
+            .first(where: { $0.name == "itag" })?.value ?? "?"
+        let muxedBitrate = info.formats.first(where: { $0.url == muxedURL })?.bitrate.map { "\($0/1000)kbps" } ?? "?"
+        playerLog.notice(
+            "[\(label)] muxed candidate: itag=\(muxedItag) bitrate=\(muxedBitrate) url=\(muxedURL.logDescription)")
+        if await attemptURL(muxedURL, for: video, info: info, attempt: attempt.using(.muxed)) { return true }
+        playerLog.notice("[\(label)] Muxed failed — no more alternatives for this client")
         return false
     }
 
