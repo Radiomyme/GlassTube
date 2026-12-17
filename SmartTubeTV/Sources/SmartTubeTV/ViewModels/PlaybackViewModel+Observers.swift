@@ -38,12 +38,13 @@ extension PlaybackViewModel {
     }
 
     /// Drops every cached stream URL for `videoId` (player responses, HLS variants) so the next
-    /// attempt fetches fresh ones.
+    /// attempt fetches fresh ones. The session's answers are dropped only if they are still
+    /// `videoId`'s: another video may have loaded during the await, its own fetch under way.
     func invalidateStreamCaches(for videoId: String) async {
         await preloadCache.invalidatePlayerInfo(for: videoId)
         HLSManifestCache.shared.invalidate(for: videoId)
-        forgetVisionOSAnswer()
-        session.tvSignInAdaptive = nil
+        if session.tvCodecInfoFetch?.videoId == videoId { forgetVisionOSAnswer() }
+        if session.tvSignInAdaptive?.videoId == videoId { session.tvSignInAdaptive = nil }
         playerLog.notice("[recovery] invalidated cached stream URLs for \(videoId)")
     }
 
@@ -59,6 +60,7 @@ extension PlaybackViewModel {
         // The failed or stalling stream URLs are likely throttled or expired, so the retry
         // must not reuse them from a cache.
         await invalidateStreamCaches(for: video.id)
+        guard isCurrentLoad(video) else { return }
         await exhaustiveRetry(video: video, originalError: originalError)
     }
 

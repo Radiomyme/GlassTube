@@ -32,6 +32,7 @@ extension PlaybackViewModel {
 
             // Evict the stale cache entry so each pass gets fresh signed URLs.
             await preloadCache.invalidatePlayerInfo(for: video.id)
+            guard isCurrentLoad(video) else { return }
             if pass > 1 { forgetVisionOSAnswer() }
 
             var sawNetworkError = false
