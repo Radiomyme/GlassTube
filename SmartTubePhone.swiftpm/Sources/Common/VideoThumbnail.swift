@@ -1,17 +1,21 @@
 import SmartTubeKit
 import SwiftUI
 
-/// A video's 16:9 thumbnail with its length (or LIVE) and how much of it was watched.
+/// A video's 16:9 thumbnail with its length (or LIVE) and how much of it was watched. The
+/// DeArrow thumbnail comes first when `DeArrowBranded` filled in its time.
 struct VideoThumbnail: View {
     let video: Video
     var maxPixelSize = 720
 
     var body: some View {
-        ThumbnailView(urls: video.thumbnailCandidates, maxPixelSize: maxPixelSize)
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .overlay(alignment: .bottomTrailing) { badge.padding(6) }
-            .overlay(alignment: .bottom) { progress }
-            .clipShape(.rect(cornerRadius: PhoneTheme.cornerRadius))
+        ThumbnailView(
+            urls: ([video.deArrowThumbnailURL].compactMap { $0 } + video.thumbnailCandidates).uniqued(),
+            maxPixelSize: maxPixelSize
+        )
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .overlay(alignment: .bottomTrailing) { badge.padding(6) }
+        .overlay(alignment: .bottom) { progress }
+        .clipShape(.rect(cornerRadius: PhoneTheme.cornerRadius))
     }
 
     @ViewBuilder

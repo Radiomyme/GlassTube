@@ -119,22 +119,26 @@ private struct FeaturedVideoCard: View {
     let video: Video
 
     var body: some View {
-        ThumbnailView(
-            urls: [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs,
-            maxPixelSize: 1280
-        )
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .overlay(alignment: .bottomLeading) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(video.shownTitle).font(.title3.bold()).lineLimit(2)
-                Text(video.channelTitle).font(.subheadline).foregroundStyle(.secondary)
+        DeArrowBranded(video: video) { video in
+            ThumbnailView(
+                urls: ([video.deArrowThumbnailURL, video.maxResThumbnailURL].compactMap { $0 }
+                    + video.highResThumbnailFallbackURLs).uniqued(),
+                maxPixelSize: 1280
+            )
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(video.shownTitle).font(.title3.bold()).lineLimit(2)
+                    Text(video.channelTitle).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    .linearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.linearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
+            .clipShape(.rect(cornerRadius: 16))
+            .contentShape(.rect)
         }
-        .clipShape(.rect(cornerRadius: 16))
-        .contentShape(.rect)
     }
 }
 
