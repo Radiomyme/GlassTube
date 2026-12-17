@@ -68,4 +68,30 @@ struct PlayerLifecycleTests {
 
         #expect(!vm.isPlaying)
     }
+
+    @Test("Apple's player keeps the video paused on return from the background")
+    func systemOwnedTransportStaysPaused() {
+        let vm = PlaybackViewModel()
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+        vm.transportIsSystemOwned = true
+        vm.isPlaying = true
+
+        vm.handleBackground()
+        vm.handleForeground()
+
+        #expect(!vm.isPlaying)
+    }
+
+    @Test("A flag left from an earlier background doesn't restart a video paused since")
+    func staleFlagIsCleared() {
+        let vm = PlaybackViewModel()
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+        vm.resumesInForeground = true
+
+        vm.handleBackground()
+
+        #expect(!vm.resumesInForeground)
+        vm.handleForeground()
+        #expect(!vm.isPlaying)
+    }
 }

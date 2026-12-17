@@ -64,10 +64,12 @@ extension PlaybackViewModel {
     public func handleBackground() {
         // Nothing may start playing in the background.
         cancelUpNext()
+        // Written before the guard, so a flag left from an earlier background can't restart a
+        // video paused since. Apple's player (tvOS) owns its transport: it stays paused on return.
+        resumesInForeground = isPlaying && !transportIsSystemOwned
         guard isPlaying else { return }
         // Set before the pause: the rate observer would take a drop while isPlaying is true for
         // a stall, and its self-heal would start the video again in the background.
-        resumesInForeground = true
         isPlaying = false
         player.pause()
         updateNowPlayingPlayback()
