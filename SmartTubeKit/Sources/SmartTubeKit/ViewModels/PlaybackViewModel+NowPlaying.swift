@@ -116,14 +116,26 @@ extension PlaybackViewModel {
             Task { @MainActor [weak self] in self?.seek(to: position) }
             return .success
         }
-        addRemoteCommandTarget(center.nextTrackCommand) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.playNext() }
-            return .success
+        if offersTrackCommands {
+            addRemoteCommandTarget(center.nextTrackCommand) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.playNext() }
+                return .success
+            }
+            addRemoteCommandTarget(center.previousTrackCommand) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.playPrevious() }
+                return .success
+            }
+        } else {
+            updateTrackCommandAvailability()
         }
-        addRemoteCommandTarget(center.previousTrackCommand) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.playPrevious() }
-            return .success
-        }
+    }
+
+    /// Now Playing's next and previous follow `hasNext` and `hasPrevious`, and stay off where
+    /// the player doesn't offer them (`offersTrackCommands`).
+    func updateTrackCommandAvailability() {
+        let center = MPRemoteCommandCenter.shared()
+        center.nextTrackCommand.isEnabled = offersTrackCommands && hasNext
+        center.previousTrackCommand.isEnabled = offersTrackCommands && hasPrevious
     }
 
     func updateNowPlayingInfo() {
@@ -178,9 +190,7 @@ extension PlaybackViewModel {
             }
         }
 
-        let center = MPRemoteCommandCenter.shared()
-        center.nextTrackCommand.isEnabled = hasNext
-        center.previousTrackCommand.isEnabled = hasPrevious
+        updateTrackCommandAvailability()
 
         setNowPlayingInfo(nowPlayingInfoCache)
     }

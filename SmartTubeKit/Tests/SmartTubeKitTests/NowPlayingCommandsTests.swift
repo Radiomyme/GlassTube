@@ -44,6 +44,24 @@ struct NowPlayingCommandsTests {
         #expect(MPRemoteCommandCenter.shared().previousTrackCommand.isEnabled == true)
     }
 
+    @Test func trackCommandsOffWhereThePlayerDoesNotOfferThem() {
+        let vm = PlaybackViewModel()
+        vm.offersTrackCommands = false
+        vm.setupRemoteCommandCenter()
+
+        vm.currentVideo = Video(id: "shortVideo", title: "Short", channelTitle: "Chan")
+        vm.hasNext = true
+        vm.hasPrevious = true
+        vm.updateNowPlayingInfo()
+
+        let center = MPRemoteCommandCenter.shared()
+        #expect(center.nextTrackCommand.isEnabled == false)
+        #expect(center.previousTrackCommand.isEnabled == false)
+        #expect(!vm.remoteCommandTargets.contains { $0.command === center.nextTrackCommand })
+        #expect(!vm.remoteCommandTargets.contains { $0.command === center.previousTrackCommand })
+        vm.removeOwnRemoteCommandTargets()
+    }
+
     // MARK: - Artwork fetch starts on new video
 
     @Test func artworkFetchStartedForNewVideo() {

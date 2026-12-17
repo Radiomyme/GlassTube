@@ -260,6 +260,12 @@ public final class PlaybackViewModel {
     var upNextCountdownSeconds = PlaybackTuning.upNextCountdownSeconds
     /// Shorts sets false: at a short's end its list plays on, not a "Play Next" pick.
     @ObservationIgnored public var playsPlayNextPickAtEnd = true
+    /// Shorts sets false: Now Playing's next and previous would load another video under the
+    /// Short on screen, which the pager doesn't follow.
+    @ObservationIgnored public var offersTrackCommands = true {
+        // Only while this player holds the commands: a suspended one must not take them back.
+        didSet { if offersTrackCommands != oldValue, !remoteCommandTargets.isEmpty { setupRemoteCommandCenter() } }
+    }
     /// `handleBackground()` paused a playing video: `handleForeground()` plays it again.
     @ObservationIgnored var resumesInForeground = false
     /// Tests set `.zero`: the cascade then stops after its first source.
