@@ -75,6 +75,26 @@ extension PlaybackViewModel {
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
+    /// Marks the start of an item swap the app makes (`swapItem`, or a caller's own
+    /// `replaceCurrentItem` between this and `endItemSwap`).
+    func beginItemSwap() {
+        pendingItemSwaps += 1
+    }
+
+    /// Marks the end of an item swap. The rate observer handles each rate change in a task of
+    /// its own, queued while the swap ran: the swap ends after those, not at once, or they
+    /// would never see it.
+    func endItemSwap() {
+        Task { @MainActor [weak self] in self?.pendingItemSwaps -= 1 }
+    }
+
+    /// Puts `item` in the player as the app's own swap.
+    func swapItem(_ item: AVPlayerItem) {
+        beginItemSwap()
+        player.replaceCurrentItem(with: item)
+        endItemSwap()
+    }
+
     /// While Apple's player owns play/pause, a rate change is the user's play/pause: sync
     /// `isPlaying` and skip stall handling (which would resume a paused video). Returns true
     /// when handled.

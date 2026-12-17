@@ -39,12 +39,23 @@ struct AudioInterruptionFlagTests {
         #expect(!vm.rateDropIsUnexpected(newRate: 0))
 
         vm.currentTime = 10
-        vm.isSwappingItem = true
+        vm.beginItemSwap()
         #expect(!vm.rateDropIsUnexpected(newRate: 0))
 
-        vm.isSwappingItem = false
+        vm.pendingItemSwaps = 0
         vm.isPlaying = false
         #expect(!vm.rateDropIsUnexpected(newRate: 0))
+    }
+
+    @Test("an item swap still counts when the rate observer's tasks for it run")
+    func swapOutlastsItsOwnRateChanges() async {
+        let vm = PlaybackViewModel()
+        vm.beginItemSwap()
+        // The rate observer reads the flag in a task its KVO callback queues during the swap.
+        let seenByRateObserver = Task { @MainActor in vm.isSwappingItem }
+        vm.endItemSwap()
+        #expect(await seenByRateObserver.value)
+        await waitUntil { !vm.isSwappingItem }
     }
 }
 

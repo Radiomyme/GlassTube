@@ -22,7 +22,8 @@ private final class MockQualityDelegate: QualityContext, QualityEventHandler {
     var settings = AppSettings()
     var currentVideo: Video?
     var currentTime: TimeInterval = 0
-    var isSwappingItem = false
+    func beginItemSwap() {}
+    func endItemSwap() {}
     var isQualityChangePending = false
     func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo: TimeInterval) {}
     func qualityItemDidFail(error: Error?, quality: AppSettings.VideoQuality, hasAppliedH264Cap: Bool) async {}

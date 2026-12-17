@@ -45,9 +45,10 @@ protocol QualityEventHandler: AnyObject {
     /// The coordinator must rebuild the `AVMutableComposition` from `videoURL` + `audioURL`
     /// and seek to `seekTo` once `.readyToPlay` fires.
     func qualitySelectDASHFormat(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async
-    /// Written by `reloadHLSItem` around `player.replaceCurrentItem` to suppress
-    /// rate-observer false positives during the item swap.
-    var isSwappingItem: Bool { get set }
+    /// Called around `player.replaceCurrentItem`, so the rate observer takes the swap's rate
+    /// changes for neither the user's play/pause nor a stall.
+    func beginItemSwap()
+    func endItemSwap()
     /// Holds currentTime during the switch so a user seek isn't overwritten.
     var isQualityChangePending: Bool { get set }
 }
@@ -255,9 +256,9 @@ final class PlaybackQualityManager {
             await self?.failSwitchIfNotReady(item, quality: quality)
         }
         delegate?.isQualityChangePending = true
-        delegate?.isSwappingItem = true
+        delegate?.beginItemSwap()
         player.replaceCurrentItem(with: item)
-        delegate?.isSwappingItem = false
+        delegate?.endItemSwap()
     }
 
     func configureHLSPlayback(
@@ -503,9 +504,9 @@ final class PlaybackQualityManager {
             }
             await self?.failSwitchIfNotReady(item, quality: .auto)
         }
-        delegate?.isSwappingItem = true
+        delegate?.beginItemSwap()
         player.replaceCurrentItem(with: item)
-        delegate?.isSwappingItem = false
+        delegate?.endItemSwap()
     }
 
     /// A switch whose item stayed neither ready nor failed past `itemReadyDeadline` fails like a

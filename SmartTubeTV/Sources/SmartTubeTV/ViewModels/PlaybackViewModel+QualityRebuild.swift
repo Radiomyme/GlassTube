@@ -43,9 +43,7 @@ extension PlaybackViewModel {
         session.lastAttemptedStreamURL = videoURL
         let item = AVPlayerItem(asset: composition)
         isQualityChangePending = true
-        isSwappingItem = true
-        player.replaceCurrentItem(with: item)
-        isSwappingItem = false
+        swapItem(item)
         itemObserverTask?.cancel()
 
         for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {

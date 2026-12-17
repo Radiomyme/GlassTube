@@ -19,7 +19,8 @@ private final class FailureRecordingDelegate: QualityContext, QualityEventHandle
     var playerInfo: PlayerInfo?
     var settings = AppSettings()
     var currentTime: TimeInterval = 0
-    var isSwappingItem = false
+    func beginItemSwap() {}
+    func endItemSwap() {}
     var isQualityChangePending = false
     var failures: [NSError] = []
     func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo: TimeInterval) {}

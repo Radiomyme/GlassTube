@@ -152,9 +152,7 @@ extension PlaybackViewModel {
         guard let progressive, player.currentItem !== progressive, session.generation == generation else { return }
         let position = progressive.currentTime().seconds
         playerLog.notice("[upgrade] back to the progressive file at \(Int(position))s")
-        isSwappingItem = true
-        player.replaceCurrentItem(with: progressive)
-        isSwappingItem = false
+        swapItem(progressive)
         if position.isFinite, position > 0.5 { seek(to: position) }
         // Stopped or suspended meanwhile: the player resumes it, if at all.
         if !Task.isCancelled, playsAfterQualityChange { player.rate = Float(effectivePlaybackSpeed) }

@@ -116,7 +116,7 @@ extension PlaybackViewModel {
         // Replace the current item BEFORE setting up the observer.
         if route?.audioOnly != true { session.videoItemBeforeAudioOnly = player.currentItem }
         route?.audioOnly = true
-        player.replaceCurrentItem(with: item)
+        swapItem(item)
         itemObserverTask?.cancel()
         itemObserverTask = loadBoundTask { [weak self] in
             for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
@@ -176,9 +176,7 @@ extension PlaybackViewModel {
             return
         }
         session.videoItemBeforeAudioOnly = nil
-        isSwappingItem = true
-        player.replaceCurrentItem(with: videoItem)
-        isSwappingItem = false
+        swapItem(videoItem)
         if time > 0.5 { seek(to: time) }
         if isPlaying { player.rate = Float(effectivePlaybackSpeed) }
         loadAudioTracks(from: videoItem)
