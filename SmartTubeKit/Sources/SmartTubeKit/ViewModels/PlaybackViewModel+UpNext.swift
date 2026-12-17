@@ -10,9 +10,11 @@ public struct UpNextCountdown: Equatable {
 
 extension PlaybackViewModel {
     /// Shows the Up Next card for `next` and counts it down: true when it ran out, false when
-    /// it was cancelled (the player stopped, or Select already played the video).
+    /// it was cancelled (the player stopped, or Select already played the video). In the
+    /// background nobody sees the card, and the app may be suspended before it runs out: the
+    /// video plays at once.
     func countDownToUpNext(_ next: Video) async -> Bool {
-        guard upNextCountdownSeconds > 0 else { return true }
+        guard upNextCountdownSeconds > 0, !isPlayingInBackground else { return true }
         playerLog.notice("Up Next: counting down to id=\(next.id)")
         upNext = UpNextCountdown(video: next, secondsLeft: upNextCountdownSeconds)
         while let countdown = upNext, countdown.video.id == next.id, countdown.secondsLeft > 0 {

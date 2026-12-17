@@ -239,6 +239,9 @@ public final class PlaybackViewModel {
     var session = PlaybackSession()
     /// `close()` ran and no `load()` since: tasks not bound to a load may no longer write state.
     @ObservationIgnored var isClosed = false
+    /// True while the app is in the background with the video going on (iPhone): see
+    /// `continueInBackground()`.
+    @ObservationIgnored var isPlayingInBackground = false
     /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
     var route: PlaybackRoute? {
         get { session.route }

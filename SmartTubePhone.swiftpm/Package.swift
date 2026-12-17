@@ -21,7 +21,9 @@ let package = Package(
             accentColor: .presetColor(.red),
             supportedDeviceFamilies: [.phone],
             supportedInterfaceOrientations: [.portrait, .landscapeLeft, .landscapeRight],
-            appCategory: .entertainment
+            appCategory: .entertainment,
+            // The background audio mode: a video goes on playing, sound only, in the background.
+            additionalInfoPlistContentFilePath: "AdditionalInfo.plist"
         )
     ],
     dependencies: [

@@ -11,7 +11,7 @@ struct HomeAndFeedsSettings: View {
         Form {
             Section("Home Rows") {
                 ForEach(HomeRowKind.allCases, id: \.self) { kind in
-                    Toggle(kind.settingsTitle, isOn: homeRow(kind))
+                    Toggle(LocalizedStringKey(kind.settingsTitle), isOn: homeRow(kind))
                 }
                 Picker("Recommended From", selection: $store.settings.tvRecommendedAge) {
                     ForEach(RecommendedAge.allCases, id: \.self) { Text(LocalizedStringKey($0.title)).tag($0) }
@@ -121,6 +121,11 @@ struct PlayerSettings: View {
                 Toggle("Loop Video", isOn: $store.settings.loopEnabled)
                 Toggle("Keep Up with Live", isOn: $store.settings.keepUpWithLive)
             }
+            Section {
+                Toggle("Play in Background", isOn: $store.settings.playsInBackground)
+            } footer: {
+                Text("A video goes on playing, sound only, when you leave the app or lock the iPhone.")
+            }
         }
         .navigationTitle("Player")
         .navigationBarTitleDisplayMode(.inline)
@@ -132,9 +137,11 @@ struct PlayerSettings: View {
 
     private static func audioLanguageName(_ code: String?) -> Text {
         switch code {
-        case nil: Text("System Default")
-        case "original"?: Text("Original Track Only")
-        case let code?: Text(verbatim: Locale.current.localizedString(forIdentifier: code) ?? code)
+        case nil: return Text("System Default")
+        case "original"?: return Text("Original Track Only")
+        case let code?:
+            let name = Locale.current.localizedString(forIdentifier: code) ?? code
+            return Text(verbatim: name)  // verbatim: Locale's name for the language
         }
     }
 }
@@ -171,15 +178,19 @@ struct SponsorBlockSettings: View {
                     NavigationLink("Excluded Channels (\(store.settings.sponsorBlockExcludedChannels.count))") {
                         ChannelListSettings(
                             title: "Excluded Channels", emptyTitle: "No Excluded Channels",
-                            emptyDescription: "Open a channel and select \u{201C}Skip Sponsors: On\u{201D} to add it here.",
-                            emptySymbol: AppSymbol.unsubscribe, footer: "Swipe a channel away to skip sponsors on it again.",
+                            emptyDescription:
+                                "Open a channel and select \u{201C}Skip Sponsors: On\u{201D} to add it here.",
+                            emptySymbol: AppSymbol.unsubscribe,
+                            footer: "Swipe a channel away to skip sponsors on it again.",
                             channels: $store.settings.sponsorBlockExcludedChannels)
                     }
                 }
             } header: {
                 Text("SponsorBlock")
             } footer: {
-                Text("Skip \u{2014} skips automatically. Show Skip Button \u{2014} tap it to skip. Nothing \u{2014} plays through.")
+                Text(
+                    "Skip \u{2014} skips automatically. Show Skip Button \u{2014} tap it to skip. Nothing \u{2014} plays through."
+                )
             }
             Section {
                 Toggle("Enable DeArrow", isOn: $store.settings.deArrowEnabled)

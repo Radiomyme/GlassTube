@@ -33,6 +33,7 @@ extension PlaybackViewModel {
     /// Call when the app returns to the foreground and this PlayerView is the visible one.
     /// Resumes only if it was playing before the background transition.
     public func handleForeground() {
+        isPlayingInBackground = false
         guard player.currentItem != nil else { return }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
@@ -46,8 +47,16 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Call when the app enters the background. Pauses playback: the app has no background
-    /// audio mode.
+    /// Call when the app enters the background and the video goes on playing there (iPhone,
+    /// with its background audio mode): the next video then starts without the Up Next
+    /// countdown. `handleForeground()` ends it.
+    public func continueInBackground() {
+        isPlayingInBackground = true
+        playerLog.notice("[continueInBackground] playing on in the background")
+    }
+
+    /// Call when the app enters the background. Pauses playback: the Apple TV app has no
+    /// background audio mode, and on iPhone the setting can turn it off.
     public func handleBackground() {
         // Nothing may start playing in the background.
         cancelUpNext()

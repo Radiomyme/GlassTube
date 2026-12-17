@@ -36,6 +36,26 @@ extension CurrentQueueStoreSharedSuites {
             vm.cancelUpNext()
         }
 
+        @Test("In the background, the end of the video plays the recommendation without a countdown")
+        func backgroundSkipsCountdown() async throws {
+            await CurrentQueueStore.shared.clear()
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            vm.settings.loopEnabled = false
+            vm.settings.shuffleEnabled = false
+            vm.settings.autoplayEnabled = true
+            vm.upNextCountdownSeconds = 8
+            vm.currentVideo = current
+            vm.relatedVideos = [recommended]
+            vm.continueInBackground()
+
+            vm.handlePlaybackEnd()
+            await vm.playbackEndTask?.value
+            await vm.session.loadTask?.value
+
+            #expect(vm.upNext == nil)
+            #expect(vm.currentVideo?.id == recommended.id)
+        }
+
         @Test("Select on Up Next plays the video at once")
         func selectPlaysNow() async throws {
             let vm = try await endOfVideo()

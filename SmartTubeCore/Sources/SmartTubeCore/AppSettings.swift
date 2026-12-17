@@ -29,6 +29,9 @@ public struct AppSettings: Codable, Equatable {
     /// When `true` (default), a video's end cards (the creator's end screen) are offered in a
     /// bubble in a corner. Off skips loading them.
     public var endCardsEnabled: Bool
+    /// When `true` (default), a video goes on playing, sound only, once the app is in the
+    /// background (iPhone). Off pauses it.
+    public var playsInBackground: Bool
     /// When `true`, autoplay picks a random video from the related-videos list.
     public var shuffleEnabled: Bool
     /// When `true`, playing from the Current Queue picks a random remaining video instead of the next sequential one.
@@ -276,6 +279,7 @@ public struct AppSettings: Codable, Equatable {
         keepUpWithLive = false
         upSkipsToNextChapter = false
         endCardsEnabled = true
+        playsInBackground = true
         shuffleEnabled = false
         queueShuffleEnabled = false
         compactThumbnails = false
@@ -347,6 +351,7 @@ extension AppSettings {
         case keepUpWithLive
         case upSkipsToNextChapter
         case endCardsEnabled
+        case playsInBackground
         case shuffleEnabled
         case queueShuffleEnabled
         case compactThumbnails
@@ -397,6 +402,7 @@ extension AppSettings {
         upSkipsToNextChapter = c.safeDecode(
             Bool.self, forKey: .upSkipsToNextChapter, default: defaults.upSkipsToNextChapter)
         endCardsEnabled = c.safeDecode(Bool.self, forKey: .endCardsEnabled, default: defaults.endCardsEnabled)
+        playsInBackground = c.safeDecode(Bool.self, forKey: .playsInBackground, default: defaults.playsInBackground)
         shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: defaults.shuffleEnabled)
         queueShuffleEnabled = c.safeDecode(
             Bool.self, forKey: .queueShuffleEnabled, default: defaults.queueShuffleEnabled)

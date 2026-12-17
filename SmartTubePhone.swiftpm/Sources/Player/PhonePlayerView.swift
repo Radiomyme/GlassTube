@@ -43,9 +43,13 @@ struct PhonePlayerView: View {
                         Text("Up Next").font(.headline)
                         LazyVStack(alignment: .leading, spacing: 14) {
                             ForEach(vm.relatedVideos, id: \.gridID) { related in
-                                Button { vm.load(video: related) } label: { VideoListRow(video: related) }
-                                    .buttonStyle(.plain)
-                                    .videoMenu(related)
+                                Button {
+                                    vm.load(video: related)
+                                } label: {
+                                    VideoListRow(video: related)
+                                }
+                                .buttonStyle(.plain)
+                                .videoMenu(related)
                             }
                         }
                     }
@@ -61,17 +65,31 @@ struct PhonePlayerView: View {
         .onAppear {
             // Before loading: history, SponsorBlock and the requests need them.
             vm.updateSettings(store.settings)
+            applyBackgroundPolicy(store.settings)
             vm.updateAuthToken(auth.accessToken)
             vm.load(video: vm.currentVideo ?? video)
             vm.setPlaybackSpeed(vm.effectivePlaybackSpeed)
         }
-        .onChange(of: store.settings) { _, settings in vm.updateSettings(settings) }
+        .onChange(of: store.settings) { _, settings in
+            vm.updateSettings(settings)
+            applyBackgroundPolicy(settings)
+        }
         .onChange(of: auth.accessToken) { _, token in vm.updateAuthToken(token) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { vm.handleBackground() }
-            if phase == .active { vm.handleForeground() }
+            switch phase {
+            case .background where store.settings.playsInBackground: vm.continueInBackground()
+            case .background: vm.handleBackground()
+            case .active: vm.handleForeground()
+            default: break
+            }
         }
         .onDisappear { vm.close() }
+    }
+
+    /// Settings › Player › Play in Background: AVPlayer otherwise pauses a video whose app
+    /// leaves the screen.
+    private func applyBackgroundPolicy(_ settings: AppSettings) {
+        vm.player.audiovisualBackgroundPlaybackPolicy = settings.playsInBackground ? .continuesIfPossible : .pauses
     }
 }
 
