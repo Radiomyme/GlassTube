@@ -3,12 +3,18 @@ import SmartTubeKit
 import SwiftUI
 import UIKit
 
-/// Shorts, full screen, one per page: swipe up for the next one. More are fetched as the end
-/// comes near, and with Autoplay on the next one starts when one ends, as on Apple TV.
+/// Shorts, full screen, one per page: swipe up for the next one. From the Shorts feed, more are
+/// fetched as the end comes near, and with Autoplay on the next one starts when one ends, as on
+/// Apple TV.
 struct PhoneShortsPlayerView: View {
     @State private var videos: [Video]
     @State private var position: Int?
+    /// Whether the list goes on with the Shorts feed (Home's Shorts), not a channel's own Shorts.
+    private let fetchesMore: Bool
     @State private var isFetchingMore = false
+    /// The Shorts feed's next page; nil before the first fetch, and once the feed has no more.
+    @State private var nextPageToken: String?
+    @State private var feedEnded = false
     @State private var model = LazyModel<PlaybackViewModel>()
     @State private var notices = NoticeCenter()
     @Environment(\.dismiss) private var dismiss
@@ -21,9 +27,10 @@ struct PhoneShortsPlayerView: View {
     private var vm: PlaybackViewModel { model { PlaybackViewModel(api: api) } }
     private var currentIndex: Int { position ?? 0 }
 
-    init(videos: [Video], startIndex: Int) {
+    init(videos: [Video], startIndex: Int, fetchesMore: Bool = false) {
         _videos = State(initialValue: videos)
         _position = State(initialValue: startIndex)
+        self.fetchesMore = fetchesMore
     }
 
     var body: some View {
@@ -114,7 +121,7 @@ struct PhoneShortsPlayerView: View {
         vm.updateAuthToken(auth.accessToken)
         vm.load(video: video)
         vm.setPlaybackSpeed(store.settings.playbackSpeed)
-        if index >= videos.count - 2 { fetchMore() }
+        if fetchesMore, index >= videos.count - 2 { fetchMore() }
     }
 
     /// The page's Short; the playing one with the channel its player info names, as a Short from
@@ -135,16 +142,40 @@ struct PhoneShortsPlayerView: View {
         withAnimation { position = next }
     }
 
+    /// The Shorts feed's next page, without the Shorts already here and the blocked channels.
+    /// The first page is the one Home showed, so only its token is used; a page with nothing new
+    /// is followed by the next one, up to `pagesPerFetch`.
     private func fetchMore() {
-        guard !isFetchingMore else { return }
+        guard !isFetchingMore, !feedEnded else { return }
         isFetchingMore = true
-        let known = Set(videos.map(\.id))
+        let blocked = FeedFilter(store.settings, for: .home).blockedChannelIDs
         Task {
             defer { isFetchingMore = false }
-            guard let group = try? await api.fetchShorts() else { return }
-            videos.append(contentsOf: group.videos.filter { !known.contains($0.id) })
+            for _ in 0..<Self.pagesPerFetch {
+                let isFirstPage = nextPageToken == nil
+                let group: VideoGroup
+                do {
+                    if let token = nextPageToken {
+                        group = try await api.fetchMoreShorts(continuationToken: token)
+                    } else {
+                        group = try await api.fetchShorts()
+                    }
+                } catch {
+                    return
+                }
+                nextPageToken = group.nextPageToken
+                if group.nextPageToken == nil { feedEnded = true }
+                var known = Set(videos.map(\.id))
+                let fresh =
+                    isFirstPage ? [] : group.videos.excludingChannels(blocked).filter { known.insert($0.id).inserted }
+                videos.append(contentsOf: fresh)
+                if !fresh.isEmpty || feedEnded { return }
+            }
         }
     }
+
+    /// Pages one fetch may go through to find Shorts not already here.
+    private static let pagesPerFetch = 3
 }
 
 /// The player's video, filling its frame (cropped), without controls.

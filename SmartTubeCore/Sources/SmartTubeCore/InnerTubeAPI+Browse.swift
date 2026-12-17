@@ -174,14 +174,18 @@ extension InnerTubeAPI {
         // even though they are genuine Shorts. Since the duration:short filter guarantees
         // every result is ≤ 4 min and we searched for "#shorts", we treat any video that fits
         // `ShortsLength` as a Short and override isShort in-place (`shortsFromSearch`).
-        let shortsFilter = SearchFilter(duration: .short)
-        let searchGroup = try await search(query: "#shorts", filter: shortsFilter)
+        let searchGroup = try await search(
+            query: Self.shortsQuery, continuationToken: nil, filter: Self.shortsSearchFilter)
         let (shorts, dropped) = Self.shortsFromSearch(searchGroup.videos, label: "fetchShorts")
         tubeLog.notice(
             "fetchShorts search → \(searchGroup.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept as shorts (\(dropped.count, privacy: .public) dropped), token=\(searchGroup.nextPageToken.map { String($0.prefix(16)) + "\u{2026}" } ?? "nil", privacy: .public)"
         )
         return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: searchGroup.nextPageToken)
     }
+
+    /// The search the Shorts feed comes from, and its filter (YouTube's Shorts duration filter).
+    static let shortsQuery = "#shorts"
+    static let shortsSearchFilter = SearchFilter(duration: .short)
 
     /// Splits "#shorts" search results into Shorts and the rest. Videos the parser flagged
     /// (shortsLockupViewModel sets isShort directly, with no duration) are kept, and so is any
@@ -200,5 +204,17 @@ extension InnerTubeAPI {
             }
         }
         return (shorts, dropped)
+    }
+}
+
+public extension InnerTubeAPIProtocol {
+    /// The Shorts feed's page after `fetchShorts()`, or after another such page: the same
+    /// "#shorts" search, continued with the last page's `nextPageToken`.
+    func fetchMoreShorts(continuationToken: String) async throws -> VideoGroup {
+        let page = try await search(
+            query: InnerTubeAPI.shortsQuery, continuationToken: continuationToken,
+            filter: InnerTubeAPI.shortsSearchFilter)
+        let (shorts, _) = InnerTubeAPI.shortsFromSearch(page.videos, label: "fetchMoreShorts")
+        return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: page.nextPageToken)
     }
 }

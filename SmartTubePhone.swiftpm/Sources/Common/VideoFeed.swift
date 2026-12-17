@@ -42,6 +42,8 @@ struct VideoFeed: View {
 /// Shorts in a grid of portrait cards; a tap opens the Shorts player on them.
 struct ShortsGrid: View {
     let videos: [Video]
+    /// The Shorts player goes on with the Shorts feed after these (Home's Shorts).
+    var fetchesMore = false
     var onNearEnd: (() -> Void)?
     @Environment(PlayerPresenter.self) private var player
 
@@ -49,7 +51,7 @@ struct ShortsGrid: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 10)], spacing: 10) {
             ForEach(videos, id: \.gridID) { video in
                 Button {
-                    player.playShorts(videos, startingAt: video)
+                    player.playShorts(videos, startingAt: video, fetchesMore: fetchesMore)
                 } label: {
                     ShortCard(video: video)
                 }

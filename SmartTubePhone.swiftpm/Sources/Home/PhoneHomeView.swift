@@ -108,7 +108,7 @@ private struct HomeRowSection: View {
                     ForEach(row.videos, id: \.gridID) { video in
                         if row.kind == .shorts {
                             Button {
-                                player.playShorts(row.videos, startingAt: video)
+                                player.playShorts(row.videos, startingAt: video, fetchesMore: true)
                             } label: {
                                 ShortCard(video: video).frame(width: 140)
                             }
@@ -144,7 +144,7 @@ struct HomeRowPage: View {
         let videos = row?.videos ?? []
         ScrollView {
             if row?.kind == .shorts {
-                ShortsGrid(videos: videos)
+                ShortsGrid(videos: videos, fetchesMore: true)
             } else {
                 VideoFeed(videos: videos, onNearEnd: row?.kind == .recommended ? { home.loadMoreRecommended() } : nil)
             }

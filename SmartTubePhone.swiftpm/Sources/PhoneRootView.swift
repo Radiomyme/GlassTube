@@ -35,7 +35,8 @@ struct PhoneRootView: View {
             PhonePlayerView(video: video).environment(player)
         }
         .fullScreenCover(item: $player.shorts) { shorts in
-            PhoneShortsPlayerView(videos: shorts.videos, startIndex: shorts.startIndex).environment(player)
+            PhoneShortsPlayerView(videos: shorts.videos, startIndex: shorts.startIndex, fetchesMore: shorts.fetchesMore)
+                .environment(player)
         }
         .onAppear {
             player.leaveForRoute = { route in paths[selection, default: []].append(route) }

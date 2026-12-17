@@ -33,10 +33,11 @@ final class PlayerPresenter {
         }
     }
 
-    /// The Shorts player on `videos`, starting at `video`.
-    func playShorts(_ videos: [Video], startingAt video: Video) {
+    /// The Shorts player on `videos`, starting at `video`. `fetchesMore`: the list goes on with
+    /// the Shorts feed (Home's Shorts), not for a channel's own Shorts.
+    func playShorts(_ videos: [Video], startingAt video: Video, fetchesMore: Bool = false) {
         let index = videos.firstIndex { $0.id == video.id } ?? 0
-        shorts = ShortsPresentation(videos: videos, startIndex: index)
+        shorts = ShortsPresentation(videos: videos, startIndex: index, fetchesMore: fetchesMore)
     }
 
     /// Closes the players, then opens `route` in the tab under them.
@@ -52,4 +53,5 @@ struct ShortsPresentation: Identifiable {
     let id = UUID()
     let videos: [Video]
     let startIndex: Int
+    var fetchesMore = false
 }

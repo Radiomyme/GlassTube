@@ -29,4 +29,24 @@ struct ShortsLengthTests {
         #expect(shorts.map(\.isShort) == [true, true])
         #expect(dropped.map(\.id) == ["long", "unknown"])
     }
+
+    @Test("the next Shorts page continues the #shorts search with the last page's token")
+    @MainActor
+    func fetchMoreShortsContinuesTheSearch() async throws {
+        let api = MockInnerTubeAPI()
+        api.searchPagesByToken["page2"] = VideoGroup(
+            title: "Search",
+            videos: [
+                Video(id: "next", title: "", channelTitle: "", duration: 30),
+                Video(id: "long", title: "", channelTitle: "", duration: 600),
+            ],
+            nextPageToken: "page3")
+
+        let page = try await api.fetchMoreShorts(continuationToken: "page2")
+
+        #expect(api.calls == [.init(method: "search", args: ["#shorts", "page2"])])
+        #expect(page.videos.map(\.id) == ["next"])
+        #expect(page.videos.map(\.isShort) == [true])
+        #expect(page.nextPageToken == "page3")
+    }
 }
