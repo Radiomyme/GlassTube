@@ -1,10 +1,14 @@
 import SmartTubeCore
 
 extension PlaybackViewModel {
-    /// The playing video's title as the cards show it: as uploaded, else in English. The player
-    /// response's title, last, is in whatever language YouTube picked for it.
+    /// The playing video's title as the cards show it: DeArrow's when it is on, else as uploaded,
+    /// else in English. The player response's title, last, is in whatever language YouTube
+    /// picked for it.
     public var displayTitle: String {
         guard let current = currentVideo else { return "" }
+        if settings.deArrowEnabled, let deArrowTitle = current.deArrowTitle, !deArrowTitle.isEmpty {
+            return deArrowTitle
+        }
         if let originalTitle, originalTitle.videoId == current.id { return originalTitle.title }
         if let cached = OriginalTitles.shared.cached(current.id) { return cached }
         if !current.title.isEmpty { return current.title }
