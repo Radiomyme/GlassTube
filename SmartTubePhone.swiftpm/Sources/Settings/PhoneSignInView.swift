@@ -36,7 +36,12 @@ struct PhoneSignInView: View {
         }
         .alert("Sign-In Failed", isPresented: $showsError, presenting: auth.error) { _ in
             Button("Try Again") { Task { await auth.beginSignIn() } }
-            Button("Cancel", role: .cancel) { auth.error = nil }
+            // Nothing runs after a failure: staying would leave "Connecting to Google…" spinning.
+            Button("Cancel", role: .cancel) {
+                auth.error = nil
+                auth.cancelSignIn()
+                dismiss()
+            }
         } message: { error in
             Text(error.localizedDescription)
         }
