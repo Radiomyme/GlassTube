@@ -14,6 +14,10 @@ struct PhonePlayerView: View {
     @State private var model = LazyModel<PlaybackViewModel>()
     @State private var notices = NoticeCenter()
     @State private var showsComments = false
+    /// The video is full screen: the full-screen player covers this view, which SwiftUI then
+    /// takes for gone (onDisappear) and back (onAppear) though the player never closed.
+    @State private var isFullScreen = false
+    @State private var hasStarted = false
 
     private var vm: PlaybackViewModel { model { PlaybackViewModel(api: api) } }
 
@@ -27,7 +31,7 @@ struct PhonePlayerView: View {
                     .padding()
                 Spacer()
             }
-            SystemVideoPlayer(player: vm.player)
+            SystemVideoPlayer(player: vm.player) { isFullScreen = $0 }
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .background(.black)
                 .overlay { if vm.isLoading { ProgressView().tint(.white) } }
@@ -63,6 +67,9 @@ struct PhonePlayerView: View {
         .environment(\.navigate, NavigateAction { presenter.leave(for: $0) })
         .sheet(isPresented: $showsComments) { CommentsSheet(comments: vm.comments, videoId: current.id) }
         .onAppear {
+            // Back from full screen: the video is still playing.
+            guard !hasStarted else { return }
+            hasStarted = true
             // Before loading: history, SponsorBlock and the requests need them.
             vm.updateSettings(store.settings)
             applyBackgroundPolicy(store.settings)
@@ -83,7 +90,10 @@ struct PhonePlayerView: View {
             default: break
             }
         }
-        .onDisappear { vm.close() }
+        .onDisappear {
+            guard !isFullScreen else { return }
+            vm.close()
+        }
     }
 
     /// Settings › Player › Play in Background: AVPlayer otherwise pauses a video whose app
