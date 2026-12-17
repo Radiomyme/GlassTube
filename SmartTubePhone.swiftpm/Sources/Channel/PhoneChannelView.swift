@@ -13,24 +13,31 @@ struct PhoneChannelView: View {
     @Environment(\.innerTubeAPI) private var api
     @Environment(SettingsStore.self) private var store
     @Environment(AuthService.self) private var auth
+    @Environment(NoticeCenter.self) private var notices
     @State private var model = LazyModel<ChannelViewModel>()
     @State private var tab: Tab = .videos
     @State private var isFollowedLocally = false
 
     private var vm: ChannelViewModel { model { ChannelViewModel(api: api) } }
+    /// Settings › Interface › Accent Color, as the root's tint: a tint set here replaces it.
+    private var accent: Color { store.settings.accentColor.color ?? PhoneTheme.accent }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let channel = vm.channel {
                     header(channel)
-                    Picker("Tab", selection: $tab) {
-                        Text("Videos").tag(Tab.videos)
-                        Text("Shorts").tag(Tab.shorts)
+                    // Shorts come only from the Home shelf and the Videos tab: without any, no
+                    // picker, rather than a Shorts tab that stays blank.
+                    if !vm.shorts.isEmpty {
+                        Picker("Tab", selection: $tab) {
+                            Text("Videos").tag(Tab.videos)
+                            Text("Shorts").tag(Tab.shorts)
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal)
-                    if tab == .shorts {
+                    if tab == .shorts, !vm.shorts.isEmpty {
                         ShortsGrid(videos: vm.shorts)
                     } else {
                         VideoFeed(videos: vm.displayedVideos, onNearEnd: { vm.loadMore() })
@@ -48,6 +55,7 @@ struct PhoneChannelView: View {
                 }
             }
         }
+        .onChange(of: vm.shorts.isEmpty) { _, isEmpty in if isEmpty { tab = .videos } }
         .navigationTitle(vm.channel?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if vm.channel == nil, !vm.isLoading { vm.load(channelId: channelId) } }
@@ -93,16 +101,16 @@ struct PhoneChannelView: View {
         if auth.isSignedIn {
             if let subscribed = SubscriptionStateStore.shared.isSubscribed(to: channel.id) {
                 Button {
-                    Task {
-                        await SubscriptionStateStore.shared.toggle(channelId: channel.id, channel: channel, api: api)
-                    }
+                    setSubscribed(!subscribed, channel: channel)
                 } label: {
                     Label(
                         subscribed ? "Subscribed" : "Subscribe",
                         systemImage: subscribed ? AppSymbol.subscribed : AppSymbol.subscribe)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(subscribed ? Color(.systemGray4) : PhoneTheme.accent)
+                .tint(subscribed ? Color(.systemGray4) : accent)
+                // A tap while the request is on its way would be ignored.
+                .disabled(SubscriptionStateStore.shared.pending.contains(channel.id))
             }
         } else {
             Button {
@@ -113,7 +121,7 @@ struct PhoneChannelView: View {
                     systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow)
             }
             .buttonStyle(.borderedProminent)
-            .tint(isFollowedLocally ? Color(.systemGray4) : PhoneTheme.accent)
+            .tint(isFollowedLocally ? Color(.systemGray4) : accent)
         }
     }
 
@@ -130,6 +138,19 @@ struct PhoneChannelView: View {
             Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
         }
         .buttonStyle(.bordered)
+    }
+
+    /// The store shows the new state at once and puts it back when the request fails: say so,
+    /// as a card's menu does.
+    private func setSubscribed(_ subscribe: Bool, channel: Channel) {
+        Task {
+            let succeeded = await SubscriptionStateStore.shared.setSubscribed(
+                subscribe, channelId: channel.id, channel: channel, api: api)
+            guard !succeeded else { return }
+            let title =
+                subscribe ? String(localized: "Could Not Subscribe") : String(localized: "Could Not Unsubscribe")
+            notices.notify(title, detail: channel.title, isError: true)
+        }
     }
 
     private func toggleFollow(_ channel: Channel) async {
