@@ -79,11 +79,11 @@ struct PhoneSearchView: View {
     }
 
     private func filterPicker<Value: Hashable>(
-        _ title: String, _ keyPath: WritableKeyPath<SearchFilter, Value>, _ values: [Value],
+        _ title: LocalizedStringKey, _ keyPath: WritableKeyPath<SearchFilter, Value>, _ values: [Value],
         label: KeyPath<Value, String>
     ) -> some View {
         Picker(
-            LocalizedStringKey(title),
+            title,
             selection: Binding(
                 get: { search.filter[keyPath: keyPath] },
                 set: { value in

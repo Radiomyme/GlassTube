@@ -17,10 +17,14 @@ struct PhoneHomeView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
                 if let featured = home.feed.featured.first?.video {
-                    Button { player.open(featured, navigate: navigate) } label: { FeaturedVideoCard(video: featured) }
-                        .buttonStyle(.plain)
-                        .videoMenu(featured)
-                        .padding(.horizontal)
+                    Button {
+                        player.open(featured, navigate: navigate)
+                    } label: {
+                        FeaturedVideoCard(video: featured)
+                    }
+                    .buttonStyle(.plain)
+                    .videoMenu(featured)
+                    .padding(.horizontal)
                 }
                 ForEach(rows) { row in
                     HomeRowSection(row: row)
@@ -93,7 +97,7 @@ private struct HomeRowSection: View {
                 navigate(.homeRow(id: row.id))
             } label: {
                 HStack(spacing: 4) {
-                    Text(row.title).font(.title3.bold())
+                    Text(LocalizedStringKey(row.title)).font(.title3.bold())
                     Image(systemName: AppSymbol.chevronRight).font(.subheadline.bold()).foregroundStyle(.secondary)
                 }
             }
@@ -103,13 +107,17 @@ private struct HomeRowSection: View {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(row.videos, id: \.gridID) { video in
                         if row.kind == .shorts {
-                            Button { player.playShorts(row.videos, startingAt: video) } label: {
+                            Button {
+                                player.playShorts(row.videos, startingAt: video)
+                            } label: {
                                 ShortCard(video: video).frame(width: 140)
                             }
                             .buttonStyle(.plain)
                             .videoMenu(video, context: .short)
                         } else {
-                            Button { player.open(video, navigate: navigate) } label: {
+                            Button {
+                                player.open(video, navigate: navigate)
+                            } label: {
                                 VideoCard(video: video).frame(width: 250)
                             }
                             .buttonStyle(.plain)
@@ -141,7 +149,7 @@ struct HomeRowPage: View {
                 VideoFeed(videos: videos, onNearEnd: row?.kind == .recommended ? { home.loadMoreRecommended() } : nil)
             }
         }
-        .navigationTitle(row?.title ?? "")
+        .navigationTitle(LocalizedStringKey(row?.title ?? ""))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -137,7 +137,10 @@ The iPhone app has the Apple TV app's screens, laid out for a phone, on the same
 - **Settings**: the account (Google sign-in with a code, as on the TV), Home & Feeds, Player,
   SponsorBlock & DeArrow, Interface, Playback Check.
 
-Not there yet: playback in the background, and the app's text in other languages than English. To run it, open `SmartTubePhone.swiftpm` in Xcode, pick your team and a bundle
+A video goes on playing, sound only, in the background and on the lock screen (Settings ›
+Player › Play in Background). The app is in English and French.
+
+To run it, open `SmartTubePhone.swiftpm` in Xcode, pick your team and a bundle
 identifier of your own under **Signing & Capabilities**, then run it on your iPhone. From the
 command line, `just build-phone` builds it for the simulator.
 
