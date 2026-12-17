@@ -2,6 +2,7 @@ included:
   - SmartTubeCore/Sources
   - SmartTubeKit/Sources
   - SmartTubeTV/Sources
+  - SmartTubePhone.swiftpm/Sources
   - SmartTubeCore/Tests
   - SmartTubeKit/Tests
   - SmartTubeTV/Tests
@@ -11,6 +12,7 @@ excluded:
   - SmartTubeCore/.build
   - SmartTubeKit/.build
   - SmartTubeTV/.build
+  - SmartTubePhone.swiftpm/.build
   - "**/Resources"
 strict: true
 disabled_rules:            # owned by swift-format

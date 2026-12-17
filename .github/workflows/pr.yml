@@ -24,7 +24,7 @@ jobs:
           RUNTIME=$(xcrun simctl list runtimes | awk '/^tvOS/ {id=$NF} END {print id}')
           xcrun simctl create "SmartTube CI" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$RUNTIME"
           echo "SMARTTUBE_SIM=SmartTube CI" >> "$GITHUB_ENV"
-      - name: Gate (secrets, doc links, format, size caps, lint, unit tests, iOS build of SmartTubeKit)
+      - name: Gate (secrets, doc links, format, size caps, lint, unit tests, iPhone app build)
         run: just ci
       - name: Build tvOS app (Debug, warnings are errors)
         run: just build-tvos

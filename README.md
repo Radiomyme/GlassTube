@@ -5,13 +5,14 @@
 # GlassTube
 
 **A YouTube client for Apple TV with a cinema-style Home, built for the Siri Remote.**<br/>
-No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
+No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player. Now also on iPhone (preview).
 
 [![tvOS 26.6+](https://img.shields.io/badge/tvOS-26.6%2B-black?logo=apple)](#install)
+[![iOS 26+ preview](https://img.shields.io/badge/iOS-26%2B%20preview-black?logo=apple)](#on-iphone-preview)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![Fork of SmartTube](https://img.shields.io/badge/fork%20of-Lacrowx%2Fsmarttube--tvos-7b3f98)](https://github.com/Lacrowx/smarttube-tvos)
 
-[Features](#features) · [Screenshots](#screenshots) · [Install](#install) · [Changelog](CHANGELOG.md) · [Credits](#credits)
+[Features](#features) · [Screenshots](#screenshots) · [iPhone](#on-iphone-preview) · [Install](#install) · [Changelog](CHANGELOG.md) · [Credits](#credits)
 
 <img src="docs/screenshots/glasstube-home.jpg" alt="GlassTube's Home: a featured video fills the screen, with its title, facts, Play and Channel buttons and page dots"/>
 
@@ -112,6 +113,25 @@ Everything SmartTube for Apple TV does:
 <sub>The player, related, end-card and channel screenshots come from SmartTube for Apple TV, whose
 player GlassTube keeps unchanged.</sub>
 
+## On iPhone (preview)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/iphone-home.jpg" alt="GlassTube on iPhone: Home with the featured video, a row of Shorts and the recommended videos"/><br/><sub><b>Home</b>: the featured video, then the rows, Shorts in portrait</sub></td>
+    <td width="50%"><img src="docs/screenshots/iphone-player.jpg" alt="GlassTube on iPhone: a video playing, its title and channel, and Up Next under it"/><br/><sub><b>Player</b>: Apple's controls, the video's details and Up Next</sub></td>
+  </tr>
+</table>
+
+A first iPhone app runs on the same playback engine as the Apple TV one (SmartTubeKit): the
+same stream choice and fallbacks, SponsorBlock, and the history kept on the device. It has
+**Home** (the featured video, the rows and Shorts), **Search** and the **player**, with Apple's
+controls, AirPlay and Picture in Picture.
+
+Not there yet: signing in to your YouTube account, settings, channels, the library and playback
+in the background. To run it, open `SmartTubePhone.swiftpm` in Xcode, pick your team and a bundle
+identifier of your own under **Signing & Capabilities**, then run it on your iPhone. From the
+command line, `just build-phone` builds it for the simulator.
+
 ## Install
 
 You need an Apple TV with **tvOS 26.6 or later**, a Mac with **Xcode 26.6 or later**, and an Apple
@@ -136,15 +156,16 @@ With a free account, you have to install the app again every 7 days.
 ## Build and project layout
 
 Run the **SmartTube tvOS** scheme on an Apple TV simulator. From the command line,
-`just build-tvos` builds it for the simulator without signing, and `just ci` runs the checks and
-unit tests. Run `just` to list all commands; [AGENTS.md](AGENTS.md) has the project's rules.
+`just build-tvos` builds it for the simulator without signing (`just build-phone` the iPhone app),
+and `just ci` runs the checks and unit tests. Run `just` to list all commands; [AGENTS.md](AGENTS.md) has the project's rules.
 
 ```
-SmartTubeCore/         Swift package: models, InnerTube API, SponsorBlock, DeArrow, stores
-SmartTubeKit/          Swift package: playback, view models and services, for tvOS and iOS
-SmartTubeTV/           Swift package: the tvOS views, on top of SmartTubeKit
-SmartTubeApp/          Xcode project: the tvOS app ("SmartTube tvOS") and its UI tests
-SmartTube.xcworkspace/ Xcode workspace that references all four
+SmartTubeCore/          Swift package: models, InnerTube API, SponsorBlock, DeArrow, stores
+SmartTubeKit/           Swift package: playback, view models and services, for tvOS and iOS
+SmartTubeTV/            Swift package: the tvOS views, on top of SmartTubeKit
+SmartTubeApp/           Xcode project: the tvOS app ("SmartTube tvOS") and its UI tests
+SmartTube.xcworkspace/  Xcode workspace that references all four
+SmartTubePhone.swiftpm/ App package: the iPhone app (preview), on top of SmartTubeKit
 ```
 
 The folders keep their SmartTube names, so changes from the original project still merge:

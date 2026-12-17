@@ -1,8 +1,9 @@
 # SmartTube for Apple TV — agent guide
 
-Native Swift/SwiftUI YouTube client for tvOS (26.6+). The only app is the tvOS one (scheme
-`SmartTube tvOS`); the layers under its views also build for iOS, for an iPhone app to come. (The
-earlier iPhone/iPad/Mac app was removed at tag `ios-app-final`; its code doesn't come back as it was.)
+Native Swift/SwiftUI YouTube client for tvOS (26.6+), the main app (scheme `SmartTube tvOS`), with an
+iPhone preview (iOS 26+) on the same layers: `SmartTubePhone.swiftpm/`, an app package (no project
+file; opens in Xcode, builds with `just build-phone`) with Home, Search and the player. (The earlier
+iPhone/iPad/Mac app was removed at tag `ios-app-final`; its code doesn't come back as it was.)
 Three local packages: `SmartTubeCore/` (Foundation-only models/API/stores and the feed view models; builds
 for tvOS, iOS and, as the unit-test host, macOS), `SmartTubeKit/` (the app layer without views: the
 player's view models, playback, sign-in, settings, services; tvOS and iOS; re-exports SmartTubeCore) and
@@ -13,9 +14,9 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 (gitignored): never commit them or link to them from tracked files.
 
 ## Commands (always via `just`; run `just` to list)
-- `just ci` — secrets check + doc links + format check + size caps + lint + unit tests + iOS build of SmartTubeKit. Run before every commit.
+- `just ci` — secrets check + doc links + format check + size caps + lint + unit tests + iPhone app build. Run before every commit.
 - `just build-tvos` — simulator build, no signing needed; Swift compiler warnings fail it. `just build-tvos-release` — same, Release.
-  `just build-kit-ios` — SmartTubeKit for the iOS Simulator (part of `just ci`).
+  `just build-phone` — the iPhone app for the iOS Simulator, same rules (part of `just ci`; builds SmartTubeKit for iOS, alone: `just build-kit-ios`).
 - `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac),
   `just test-kit` (SmartTubeKit) and `just test-tv` (SmartTubeTV), both on the tvOS Simulator.
   Filters: `just test-unit-filter <Name>` (Core), `just test-kit-filter <Name>` (Kit), `just test-tv-filter <Name>` (TV).
@@ -27,7 +28,7 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 
 ## Rules that differ from defaults
 - Swift 6 strict concurrency everywhere. View models are `@MainActor @Observable`. No `ObservableObject`, `@Published`, Combine, `DispatchQueue`, completion handlers in new code: the codebase has fully moved off them, and `@Observable` works with SwiftUI's diffing without a Combine bridge.
-- `SmartTubeCore` must stay Foundation-only (no SwiftUI/UIKit/AVFoundation/WebKit) so its tests keep running with `swift test` on the Mac, without a simulator. Put platform code in `SmartTubeKit`, views in `SmartTubeTV`. SmartTubeKit has no views and must keep building for iOS: no tvOS-only API there unless behind `#if os(tvOS)`, and no type of SmartTubeTV (pass a closure instead).
+- `SmartTubeCore` must stay Foundation-only (no SwiftUI/UIKit/AVFoundation/WebKit) so its tests keep running with `swift test` on the Mac, without a simulator. Put platform code in `SmartTubeKit`, views in `SmartTubeTV` (tvOS) or `SmartTubePhone.swiftpm` (iPhone). SmartTubeKit has no views and must keep building for iOS: no tvOS-only API there unless behind `#if os(tvOS)`, and no type of SmartTubeTV (pass a closure instead).
 - One definition per constant/identifier/threshold. Accessibility identifiers come from `AccessibilityID`; SF Symbols from `AppSymbol`; playback timeouts from `PlaybackTuning`.
 - Never nest `NavigationStack`s: SwiftUI doesn't support it, and push/pop and the remote's Back button go wrong.
 - Never hand-edit `project.pbxproj` (a hook blocks it): there is no project generator to recreate a broken file. New Swift files under synchronized folders are picked up automatically; UI-test files must be added in Xcode.

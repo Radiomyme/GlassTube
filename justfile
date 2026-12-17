@@ -5,6 +5,7 @@ root      := justfile_directory()
 workspace := root + "/SmartTube.xcworkspace"
 core      := root + "/SmartTubeCore"
 kit       := root + "/SmartTubeKit"
+phone     := root + "/SmartTubePhone.swiftpm"
 tv        := root + "/SmartTubeTV"
 derived   := env_var_or_default("SMARTTUBE_DERIVED_DATA", env_var("HOME") + "/DevTemp/smarttube/derived-data/xcode")
 # Single source of truth for the target simulator. Override: `just sim="Apple TV 4K (3rd generation)" test-ui`.
@@ -19,10 +20,10 @@ import? 'local.just'
 
 # --- quality gates ---------------------------------------------------------
 format:
-    xcrun swift-format format --in-place --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{kit}}/Sources {{kit}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
+    xcrun swift-format format --in-place --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{kit}}/Sources {{kit}}/Tests {{tv}}/Sources {{tv}}/Tests {{phone}}/Sources {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
 
 format-check:
-    xcrun swift-format lint --strict --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{kit}}/Sources {{kit}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
+    xcrun swift-format lint --strict --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{kit}}/Sources {{kit}}/Tests {{tv}}/Sources {{tv}}/Tests {{phone}}/Sources {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
 
 lint:
     cd {{root}} && swiftlint lint --strict --baseline lint/swiftlint-baseline.json --config .swiftlint.yml
@@ -52,6 +53,10 @@ build-tvos-release:
 # SmartTubeKit (and SmartTubeCore under it) for the iOS Simulator: the shared app layer must keep building for the iPhone app
 build-kit-ios:
     cd {{kit}} && xcodebuild build -scheme SmartTubeKit -destination "generic/platform=iOS Simulator" -derivedDataPath {{derived}}-kit-ios SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -quiet
+
+# the iPhone app (preview) for the iOS Simulator, no signing; builds SmartTubeKit for iOS on the way
+build-phone:
+    cd {{phone}} && xcodebuild build -scheme SmartTubePhone -destination "generic/platform=iOS Simulator" -derivedDataPath {{derived}}-phone CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -quiet
 
 # all unit tests: SmartTubeCore on the Mac, then SmartTubeKit and SmartTubeTV on the tvOS Simulator
 test-unit: test-core test-kit test-tv
@@ -89,5 +94,5 @@ test-ui:
 test-ui-one id:
     xcodebuild test -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}} -only-testing:{{id}} 2>&1 | grep -E "Test Case|TEST SUCCEEDED|TEST FAILED|error:" | tail -20
 
-ci: secrets-check doc-links format-check size-caps lint test-unit build-kit-ios
+ci: secrets-check doc-links format-check size-caps lint test-unit build-phone
     @echo "CI gate passed"
