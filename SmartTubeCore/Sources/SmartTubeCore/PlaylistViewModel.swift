@@ -37,6 +37,9 @@ public struct CurrentQueuePlaylistLoader: QueuedPlaylistLoader {
 public final class PlaylistViewModel {
     public private(set) var videos: [Video] = []
     public private(set) var isLoading = false
+    /// Whether a load has finished. Until then an empty list is still loading, not an empty
+    /// playlist (`load` starts fetching only after a hop).
+    public private(set) var hasLoaded = false
     public var error: Error?
     /// What Settings leave out (`FeedFilter`): `displayedVideos` doesn't show it.
     public var filter = FeedFilter()
@@ -61,6 +64,10 @@ public final class PlaylistViewModel {
     }
 
     public func load(playlistId: String, refresh: Bool = false) {
+        // The same playlist already loaded (coming back to the page): nothing to do, and a
+        // next page on its way must not be cancelled, as nothing would ask for it again.
+        if !refresh && self.playlistId == playlistId && !videos.isEmpty { return }
+        hasLoaded = false
         // ── Queue short-circuit ────────────────────────────────────────────────
         // Delegates to `queueLoader` so this ViewModel is not coupled to
         // CurrentQueueStore's concrete type or magic playlist ID.
@@ -68,6 +75,7 @@ public final class PlaylistViewModel {
         fetchTask = Task {
             if let queuedVideos = await self.queueLoader.loadQueuedVideos(for: playlistId) {
                 self.videos = queuedVideos
+                if !Task.isCancelled { self.hasLoaded = true }
                 return
             }
             // ── Existing API path ──────────────────────────────────────────────────
@@ -135,7 +143,10 @@ public final class PlaylistViewModel {
     /// would appear to ask for more).
     private func fetch() async {
         isLoading = true
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            if !Task.isCancelled { hasLoaded = true }
+        }
         do {
             var hiddenPages = 0
             repeat {

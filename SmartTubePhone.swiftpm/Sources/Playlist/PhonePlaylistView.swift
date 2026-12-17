@@ -26,8 +26,11 @@ struct PhonePlaylistView: View {
             if vm.isLoading, !videos.isEmpty { ProgressView().padding() }
         }
         .overlay {
+            // Until the first answer, a spinner: `load` starts fetching only after a hop, so a
+            // page just pushed would flash its empty state.
             FeedStatus(
-                isLoading: vm.isLoading, isEmpty: vm.videos.isEmpty, error: vm.error,
+                isLoading: vm.isLoading || (!vm.hasLoaded && vm.error == nil), isEmpty: vm.videos.isEmpty,
+                error: vm.error,
                 emptyTitle: "No videos in this playlist"
             ) { vm.load(playlistId: playlistId, refresh: true) }
         }

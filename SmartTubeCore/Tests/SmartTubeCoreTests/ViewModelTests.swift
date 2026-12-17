@@ -45,6 +45,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var playlistVideosResult = VideoGroup(title: "Playlist", videos: [])
     /// Later pages of a playlist, by the continuation token that fetches each.
     var playlistPagesByToken: [String: VideoGroup] = [:]
+    /// Awaited by `fetchPlaylistVideos` with the page's token (a test can hold a page).
+    var playlistVideosGate: (@MainActor (String?) async -> Void)?
     var errorToThrow: Error?
     var feedbackPanelResult = FeedbackPanelTokens()
     /// Awaited by `fetchFeedbackPanelTokens` before it answers (a test can hold the request).
@@ -173,6 +175,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func fetchPlaylistVideos(playlistId: String, continuationToken: String?) async throws -> VideoGroup {
         calls.append(Call(method: "fetchPlaylistVideos", args: [playlistId, continuationToken ?? "nil"]))
+        await playlistVideosGate?(continuationToken)
         if let e = errorToThrow { throw e }
         if let token = continuationToken, let page = playlistPagesByToken[token] { return page }
         return playlistVideosResult
