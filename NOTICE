@@ -1,3 +1,19 @@
+GlassTube
+https://github.com/Radiomyme/GlassTube
+
+GlassTube is a modified version of SmartTube for Apple TV
+(https://github.com/Lacrowx/smarttube-tvos) by Lacrowx and contributors.
+
+Modifications since December 2026 by Radiomyme: a new Home billboard and
+dark theme, visible error notices and retryable Home rows, a shared JSON
+search helper in the InnerTube parsers, the player view split into files, the
+GlassTube name and icon, and the removal of the in-app updater. A summary of
+the changes is at the top of CHANGELOG.md.
+
+The notice of the original project follows.
+
+------------------------------------------------------------------------------
+
 SmartTube for Apple TV
 https://github.com/Lacrowx/smarttube-tvos
 

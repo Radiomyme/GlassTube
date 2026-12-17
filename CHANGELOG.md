@@ -1,8 +1,38 @@
 # Changelog
 
-All notable changes to SmartTube for Apple TV are documented here.
+GlassTube's changes come first; the original SmartTube for Apple TV history follows.
 
 ---
+
+## GlassTube – 2026-12-17
+
+Forked from SmartTube for Apple TV 6.1.
+
+### New
+- Home opens on a full-screen billboard: the artwork follows the focus, with the title, facts and
+  summary, Play / Channel / Watch Later, and page dots that fill until the next page. Left and
+  Right turn the pages; the next and previous images are loaded ahead
+- A dark theme with a red accent, neutral glass controls, rounded cards and New badges
+- Actions YouTube didn't take (Not Interested, Don't Recommend Channel, Watch Later, playlists)
+  show a notice in the corner instead of failing silently
+- A Home row that fails to load shows Try Again instead of disappearing, and retries that row only
+- Dates, view counts, the Library sections and the age filter follow the device language
+- The GlassTube name, icon and Top Shelf images
+
+### Changed
+- The InnerTube parsers share one JSON search helper (16 hand-written walkers removed) and log
+  when a response lacks the data they expect
+- The player view is split into remote, menus and info panel files
+- The default theme is dark and the default accent red
+
+### Removed
+- The in-app updater (GitHub release check and atvloadly install), which would install the
+  original app over this one, with its release workflows and scripts
+
+---
+
+# SmartTube for Apple TV
+
 
 ## [6.1] – 2026-12-15
 

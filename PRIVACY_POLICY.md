@@ -1,9 +1,10 @@
 # Privacy Policy
 
-Last updated: December 13, 2026
+Last updated: December 17, 2026
 
-This policy covers **SmartTube for Apple TV** ("the app"), an open-source project published at
-[github.com/Lacrowx/smarttube-tvos](https://github.com/Lacrowx/smarttube-tvos).
+This policy covers **GlassTube** ("the app"), an open-source fork of
+[SmartTube for Apple TV](https://github.com/Lacrowx/smarttube-tvos), published at
+[github.com/Radiomyme/GlassTube](https://github.com/Radiomyme/GlassTube).
 
 ## Summary
 
@@ -32,11 +33,6 @@ privacy policies apply to those connections:
   to fetch community titles. Only if you also turn on DeArrow Thumbnails (off by default) does it
   send the video ID itself, to fetch community thumbnails. SponsorBlock and DeArrow share the
   [SponsorBlock privacy policy](https://gist.github.com/ajayyy/aa9f8ded2b573d4f73a3ffa0ef74f796).
-- **GitHub** (api.github.com): once a day, to look for a new release of the app. See
-  [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-
-When you press Install Update, the app also looks for atvloadly on your own network and asks it to
-install the update.
 
 If you sign in, the app stores the access token it receives from Google on the device so you stay
 signed in. You can sign out in Settings at any time.
@@ -52,4 +48,4 @@ date.
 
 ## Contact
 
-Open an issue at [github.com/Lacrowx/smarttube-tvos/issues](https://github.com/Lacrowx/smarttube-tvos/issues).
+Open an issue at [github.com/Radiomyme/GlassTube/issues](https://github.com/Radiomyme/GlassTube/issues).

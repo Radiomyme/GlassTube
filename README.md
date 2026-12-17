@@ -1,54 +1,48 @@
 <div align="center">
 
-<img src="docs/glasstube-logo.jpg" width="200" alt="GlassTube logo"/>
+<img src="docs/glasstube-logo.jpg" width="220" alt="GlassTube logo"/>
 
 # GlassTube
 
-**A fork of [SmartTube for Apple TV](https://github.com/Lacrowx/smarttube-tvos) by Lacrowx, with a different look.**
+**A YouTube client for Apple TV with a cinema-style Home, built for the Siri Remote.**<br/>
+No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
+
+[![tvOS 26.6+](https://img.shields.io/badge/tvOS-26.6%2B-black?logo=apple)](#install)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![Fork of SmartTube](https://img.shields.io/badge/fork%20of-Lacrowx%2Fsmarttube--tvos-7b3f98)](https://github.com/Lacrowx/smarttube-tvos)
+
+[Features](#features) · [Screenshots](#screenshots) · [Install](#install) · [Changelog](CHANGELOG.md) · [Credits](#credits)
+
+<img src="docs/screenshots/home.jpg" alt="GlassTube's Home: a featured video fills the screen, with its title, facts, Play and Channel buttons and page dots"/>
 
 </div>
 
 > [!NOTE]
-> GlassTube is a fork of [Lacrowx/smarttube-tvos](https://github.com/Lacrowx/smarttube-tvos), free software
-> under the [GPL-3.0](LICENSE), and keeps that licence. All the playback, account and SponsorBlock work is the
-> original project's; please report anything about them there. This fork changes:
->
-> - **Home**: a full-screen billboard in the style of Popcorn Time (backdrop that follows the focus, title,
->   facts and summary, Play / Channel / Watch Later, page dots that fill as the pages turn).
-> - **Look**: a dark theme with a red accent, neutral glass controls, rounded cards, a "New" badge.
-> - **Errors you can see**: a corner notice when YouTube didn't take an action; a Home row that fails to load
->   shows "Try Again" instead of disappearing.
-> - **Code**: one JSON search helper in place of 16 hand-written walkers; the player view split into files.
-> - **Name and icon**: GlassTube, with its own icon and Top Shelf image; French strings for the new screens,
->   dates and view counts. In-app updates are turned off (they would install the original app).
->
-> The rest of this page is the original README.
+> GlassTube is a fork of [SmartTube for Apple TV](https://github.com/Lacrowx/smarttube-tvos) by
+> Lacrowx, under the [GPL-3.0](LICENSE). Playback, the YouTube account, SponsorBlock and DeArrow are
+> the original project's work; GlassTube changes the look of the app and a few things around it
+> (see [What GlassTube changes](#what-glasstube-changes)).
 
----
+## What GlassTube changes
 
-<div align="center">
-
-<img src="docs/screenshots/icon.png" width="160" alt="SmartTube app icon"/>
-
-# SmartTube for Apple TV
-
-**A native YouTube client for Apple TV, built for the Siri Remote and the big screen.**<br/>
-No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
-
-[![Release](https://img.shields.io/github/v/release/Lacrowx/smarttube-tvos?label=release&color=7b3f98)](https://github.com/Lacrowx/smarttube-tvos/releases/latest)
-[![CI](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml/badge.svg?branch=dev)](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml)
-[![tvOS 26.6+](https://img.shields.io/badge/tvOS-26.6%2B-black?logo=apple)](#install)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
-
-[Install](#install) · [Features](#features) · [Screenshots](#screenshots) · [Updates](#updates) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/Lacrowx/smarttube-tvos/discussions)
-
-<img src="docs/screenshots/player.jpg" alt="The player with the More menu open and SponsorBlock segments marked in the progress bar"/>
-
-<sub>SponsorBlock segments in Apple's progress bar: green for sponsors, yellow for self-promotion.</sub>
-
-</div>
+- **A Home like a cinema app.** The featured video fills the screen, with its title, facts and
+  summary, and Play, Channel and Watch Later under them. Left and Right turn the pages, the dots
+  fill until the next one, and the artwork follows the focus down into the rows.
+- **A dark look.** A near-black background, a red accent kept for small details (New and Live
+  badges, progress), neutral glass buttons that turn white when focused, rounded cards.
+- **Errors you can see.** When YouTube doesn't take an action (Not Interested, Don't Recommend
+  Channel, Watch Later), a notice says so in the corner. A Home row that fails to load shows
+  **Try Again** instead of disappearing.
+- **In your language.** Dates ("il y a 2 jours"), view counts, the Library and the new screens
+  follow the Apple TV's language.
+- **No in-app updater.** It would install the original app over GlassTube, so it is gone, and the
+  app no longer contacts GitHub.
+- **Tidier code.** One JSON search helper for the InnerTube parsers instead of 16 hand-written
+  ones, and the player view split into smaller files.
 
 ## Features
+
+Everything SmartTube for Apple TV does:
 
 - **Apple's native player.** The tvOS transport bar, chapters, captions and audio menus, and every
   Siri Remote gesture you already know.
@@ -60,10 +54,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
   and a countdown leads into the next one.
 - **Your YouTube account.** Subscriptions, history, playlists, likes and Watch Later. You sign in
   with a code on your phone, or use the app without an account.
-- **In your language.** The app follows your Apple TV, in 16 languages.
-- **No tracking.** No analytics and no crash reports. The app talks only to YouTube, SponsorBlock,
-  DeArrow (when turned on) and, for updates, GitHub and atvloadly on your own network
-  ([privacy policy](PRIVACY_POLICY.md)).
+- **No tracking.** No analytics and no crash reports. The app talks only to YouTube, SponsorBlock
+  and DeArrow (when turned on) ([privacy policy](PRIVACY_POLICY.md)).
 
 <details>
 <summary><b>Full feature list</b></summary>
@@ -76,12 +68,11 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
   video
 - Audio-only mode, sleep timer, loop, shuffle and autoplay
 - Optionally, Up on the remote jumps to the next chapter
-- When a stream fails, the player tries other sources and continues where it stopped
 - Stats for Nerds with the video ID, codec, resolution and bitrate
 
 ### Home, search and library
-- Home with featured videos and rows you can turn on or off: Continue Watching, New from
-  Subscriptions, Recommended, Shorts and Playlists
+- The billboard, then rows you can turn on or off: Continue Watching, New from Subscriptions,
+  Recommended, Shorts and Playlists
 - Library with subscriptions, history, playlists and channels
 - Native tvOS search with suggestions and filters
 - Long-press a video to open its channel, subscribe, play it next, add it to the queue or save it
@@ -105,106 +96,48 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/home.jpg" alt="Home with a featured video"/><br/><sub><b>Home</b>: featured videos, then rows you choose</sub></td>
-    <td width="50%"><img src="docs/screenshots/related.jpg" alt="Related videos in the player"/><br/><sub><b>Related</b>: more videos, one swipe down in the player</sub></td>
+    <td width="50%"><img src="docs/screenshots/rows.jpg" alt="Home rows under the billboard, the focused video's artwork behind them"/><br/><sub><b>Home rows</b>: the focused video's artwork behind the cards</sub></td>
+    <td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings"/><br/><sub><b>Settings</b>: account, Home, player, SponsorBlock and DeArrow</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/player.jpg" alt="The player with SponsorBlock segments in the progress bar"/><br/><sub><b>Player</b>: Apple's transport bar with SponsorBlock segments</sub></td>
+    <td><img src="docs/screenshots/related.jpg" alt="Related videos in the player"/><br/><sub><b>Related</b>: more videos, one swipe down in the player</sub></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/end-cards.jpg" alt="A creator's end card in the corner of the player"/><br/><sub><b>End cards</b>: the creator's suggestions at the end of a video</sub></td>
     <td><img src="docs/screenshots/channel.jpg" alt="Channel page"/><br/><sub><b>Channels</b>: videos and Shorts, with a SponsorBlock switch per channel</sub></td>
   </tr>
-  <tr>
-    <td><img src="docs/screenshots/search.jpg" alt="Search"/><br/><sub><b>Search</b>: the native tvOS keyboard with suggestions and filters</sub></td>
-    <td><img src="docs/screenshots/settings.jpg" alt="SponsorBlock settings"/><br/><sub><b>Settings</b>: an action for each SponsorBlock category</sub></td>
-  </tr>
 </table>
+
+<sub>The player, related, end-card and channel screenshots come from SmartTube for Apple TV, whose
+player GlassTube keeps unchanged.</sub>
 
 ## Install
 
-You need an Apple TV with **tvOS 26.6 or later** and an Apple ID; a free one is enough. 4K needs an
-Apple TV 4K. SmartTube is not in the App Store, so you install it yourself, in one of two ways.
+You need an Apple TV with **tvOS 26.6 or later**, a Mac with **Xcode 26.6 or later**, and an Apple
+ID; a free one is enough. 4K needs an Apple TV 4K. GlassTube is not in the App Store and has no
+prebuilt releases, so you build and install it yourself.
 
-### With atvloadly (recommended)
-
-[atvloadly](https://github.com/bitxeno/atvloadly) runs on a Mac, PC or home server in the same
-network as your Apple TV. It signs SmartTube with your Apple ID, renews it before it expires and
-installs updates. You don't need Xcode.
-
-1. [Install atvloadly](https://github.com/bitxeno/atvloadly#installation). On a Mac with Homebrew:
+1. Clone the repository and open the workspace:
    ```bash
-   brew install --cask bitxeno/tap/atvloadly
-   ```
-2. On your Apple TV, open **Settings → Remotes and Devices → Remote App and Devices**. Then pair it
-   in atvloadly.
-3. In atvloadly, install SmartTube from this GitHub source:
-   ```
-   Lacrowx/smarttube-tvos
-   ```
-
-> [!TIP]
-> atvloadly recommends a separate Apple ID for sideloading instead of your main one.
-
-Other sideloading tools can use the unsigned `SmartTube-<version>.ipa` from the
-[latest release](https://github.com/Lacrowx/smarttube-tvos/releases/latest).
-
-### With Xcode
-
-<details>
-<summary>Build it yourself and install it with a free Apple ID</summary>
-
-1. Clone the repository and open the workspace in Xcode 26.6 or later:
-   ```bash
-   git clone https://github.com/Lacrowx/smarttube-tvos
-   cd smarttube-tvos
+   git clone https://github.com/Radiomyme/GlassTube
+   cd GlassTube
    open SmartTube.xcworkspace
    ```
 2. In Xcode, add your Apple ID under **Settings → Accounts**.
 3. Select the **SmartTube tvOS** target → **Signing & Capabilities**, keep "Automatically manage
-   signing" on, and pick your **Personal Team**.
-4. Change the **Bundle Identifier** if Xcode says `com.lacrowx.smarttube` is taken (any unique
-   ID, e.g. `com.yourname.smarttube`).
-5. Pair your Apple TV with Xcode (**Window → Devices and Simulators**), pick it as the run
+   signing" on, pick your team, and set a **Bundle Identifier** of your own (e.g.
+   `com.yourname.glasstube`).
+4. Pair your Apple TV with Xcode (**Window → Devices and Simulators**), pick it as the run
    destination and press Run.
 
 With a free account, you have to install the app again every 7 days.
 
-</details>
+## Build and project layout
 
-## Updates
-
-<img src="docs/screenshots/update.jpg" alt="The update screen with what changed and an Install Update button"/>
-
-SmartTube looks for a new release once a day and shows what changed. **Install Update** then has
-atvloadly install it. To set that up once:
-
-1. [Install SmartTube with atvloadly](#with-atvloadly-recommended), from the GitHub source.
-2. On a Mac or PC, click atvloadly's menu bar or tray icon, turn on **Allow LAN Access** under
-   **Settings**, then quit and reopen it.
-
-SmartTube finds atvloadly by itself. It closes during an update, so open it again afterwards. You can
-also check for updates in **Settings → About**.
-
-> [!WARNING]
-> atvloadly has no password. Turn on LAN access only on a network you trust.
-
-**Settings → About → Update Channel** chooses which updates you get:
-
-- **Stable**, the default, gets releases: fewer, larger updates.
-- **Beta** also gets betas: new features sooner, while they are still being tested.
-
-atvloadly's own automatic updates follow the channel too. Going back to Stable keeps the beta you
-have until a newer release comes out.
-
-## Contributing
-
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first, and use
-[Discussions](https://github.com/Lacrowx/smarttube-tvos/discussions) for questions and ideas.
-
-<details>
-<summary><b>Build and project layout</b></summary>
-
-Open `SmartTube.xcworkspace` and run the **SmartTube tvOS** scheme on an Apple TV simulator. From
-the command line, `just build-tvos` builds it for the simulator without signing, and `just ci` runs
-the checks and unit tests. Run `just` to list all commands.
+Run the **SmartTube tvOS** scheme on an Apple TV simulator. From the command line,
+`just build-tvos` builds it for the simulator without signing, and `just ci` runs the checks and
+unit tests. Run `just` to list all commands; [AGENTS.md](AGENTS.md) has the project's rules.
 
 ```
 SmartTubeCore/         Swift package: models, InnerTube API, SponsorBlock, DeArrow, stores
@@ -213,29 +146,28 @@ SmartTubeApp/          Xcode project: the tvOS app ("SmartTube tvOS") and its UI
 SmartTube.xcworkspace/ Xcode workspace that references all three
 ```
 
-Don't commit the team or bundle ID change Xcode makes in `project.pbxproj`.
+The folders keep their SmartTube names, so changes from the original project still merge:
 
-The project this one was forked from also had an iPhone, iPad and Mac app. The last commit with it
-is tagged `ios-app-final`. New work targets tvOS only.
-
-</details>
+```bash
+git remote add upstream https://github.com/Lacrowx/smarttube-tvos.git
+git pull upstream main
+```
 
 ## Credits
 
-SmartTube for Apple TV is an independent project.
-
+- [**SmartTube for Apple TV**](https://github.com/Lacrowx/smarttube-tvos) by Lacrowx and
+  contributors: the app GlassTube is forked from, and almost all of its code.
+- [**SmartTubeIOS**](https://github.com/milika/SmartTubeIOS) by Milika Delic and contributors, which
+  SmartTube for Apple TV was forked from.
 - [**SmartTube**](https://github.com/yuliskov/SmartTube) by Yurii Liskov and contributors: the
-  original Android TV app this project is named after and inspired by.
-- [**SmartTubeIOS**](https://github.com/milika/SmartTubeIOS) by Milika Delic and contributors: the
-  Swift/SwiftUI app for iPhone, iPad, Mac and Apple TV that this project was forked from and that
-  most of the code base comes from.
+  original Android TV app.
 - [SponsorBlock](https://sponsor.ajay.app) and [DeArrow](https://dearrow.ajay.app) for their
   community APIs.
+- The Home design follows Popcorn Time's billboard.
 
-This project is not affiliated with or endorsed by YouTube, Google, or the authors above.
-The videos in the screenshots belong to their creators, among them Kurzgesagt – In a Nutshell and
-Blender Studio.
+GlassTube is not affiliated with or endorsed by YouTube, Google, or the authors above. The videos
+in the screenshots belong to their creators.
 
 ## License
 
-[GPL-3.0](LICENSE). This is a modified version of SmartTubeIOS; see [NOTICE](NOTICE).
+[GPL-3.0](LICENSE). GlassTube is a modified version of SmartTube for Apple TV; see [NOTICE](NOTICE).
