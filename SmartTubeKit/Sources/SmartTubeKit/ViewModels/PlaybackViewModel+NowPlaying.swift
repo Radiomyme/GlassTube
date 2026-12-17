@@ -78,6 +78,7 @@ extension PlaybackViewModel {
         addRemoteCommandTarget(center.playCommand) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                resumesInForeground = false
                 player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 updateNowPlayingPlayback()
@@ -86,6 +87,8 @@ extension PlaybackViewModel {
         }
         addRemoteCommandTarget(center.pauseCommand) { [weak self] _ in
             Task { @MainActor [weak self] in
+                // Paused from the lock screen: it stays paused on return to the app.
+                self?.resumesInForeground = false
                 self?.player.pause()
                 self?.isPlaying = false
                 self?.updateNowPlayingPlayback()

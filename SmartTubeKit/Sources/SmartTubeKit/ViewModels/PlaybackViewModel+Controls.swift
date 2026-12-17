@@ -7,6 +7,8 @@ import os
 extension PlaybackViewModel {
 
     public func togglePlayPause() {
+        // The user's own play or pause, from the lock screen too: no resume on return to the app.
+        resumesInForeground = false
         if videoEnded {
             videoEnded = false
             seek(to: 0)

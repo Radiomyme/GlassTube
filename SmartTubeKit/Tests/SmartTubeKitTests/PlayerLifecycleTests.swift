@@ -39,4 +39,33 @@ struct PlayerLifecycleTests {
         #expect(vm.endObserverTask == nil)
         #expect(vm.rateObserver == nil)
     }
+
+    @Test("Going to the background pauses with no stall to recover from, and coming back resumes")
+    func backgroundPauseIsNoStall() {
+        let vm = PlaybackViewModel()
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+        vm.isPlaying = true
+
+        vm.handleBackground()
+
+        #expect(!vm.isPlaying)
+        // The rate observer's self-heal would start the video again in the background.
+        #expect(!vm.rateDropIsUnexpected(newRate: 0))
+
+        vm.handleForeground()
+
+        #expect(vm.isPlaying)
+        #expect(!vm.resumesInForeground)
+    }
+
+    @Test("A video paused before the background stays paused on return")
+    func pausedStaysPaused() {
+        let vm = PlaybackViewModel()
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+
+        vm.handleBackground()
+        vm.handleForeground()
+
+        #expect(!vm.isPlaying)
+    }
 }

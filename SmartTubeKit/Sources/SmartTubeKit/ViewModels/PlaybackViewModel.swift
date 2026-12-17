@@ -260,6 +260,8 @@ public final class PlaybackViewModel {
     var upNextCountdownSeconds = PlaybackTuning.upNextCountdownSeconds
     /// Shorts sets false: at a short's end its list plays on, not a "Play Next" pick.
     @ObservationIgnored public var playsPlayNextPickAtEnd = true
+    /// `handleBackground()` paused a playing video: `handleForeground()` plays it again.
+    @ObservationIgnored var resumesInForeground = false
     /// Tests set `.zero`: the cascade then stops after its first source.
     @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
     var stallObserverTask: Task<Void, Never>?
