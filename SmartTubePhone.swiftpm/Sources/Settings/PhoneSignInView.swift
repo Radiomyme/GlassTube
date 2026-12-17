@@ -14,7 +14,7 @@ struct PhoneSignInView: View {
             VStack(spacing: 28) {
                 Image(systemName: AppSymbol.personCircle)
                     .font(.system(size: 64))
-                    .foregroundStyle(PhoneTheme.accent)
+                    .foregroundStyle(.tint)
                 Text("Sign in to GlassTube").font(.title.bold())
                 if let info = auth.pendingActivation {
                     activation(info)

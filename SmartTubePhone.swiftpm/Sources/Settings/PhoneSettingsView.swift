@@ -130,7 +130,7 @@ private struct ChannelSwitcher: View {
                     }
                     Spacer()
                     if channel.pageId == auth.activePageId {
-                        Image(systemName: AppSymbol.checkmark).foregroundStyle(PhoneTheme.accent)
+                        Image(systemName: AppSymbol.checkmark).foregroundStyle(.tint)
                     }
                 }
                 .contentShape(.rect)

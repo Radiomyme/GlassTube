@@ -47,6 +47,9 @@ struct PhoneLibraryView: View {
 
     private var vm: LibraryViewModel { model { LibraryViewModel(api: api, section: section.model) } }
 
+    /// Settings › Interface › Accent Color, which the selected chip shows.
+    private var accent: Color { store.settings.accentColor.color ?? PhoneTheme.accent }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -86,7 +89,7 @@ struct PhoneLibraryView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
-                    .tint(section == chip ? PhoneTheme.accent : Color(.systemGray5))
+                    .tint(section == chip ? accent : Color(.systemGray5))
                     .foregroundStyle(section == chip ? .white : .primary)
                     .accessibilityAddTraits(section == chip ? .isSelected : [])
                 }
@@ -128,7 +131,7 @@ struct PhoneLibraryView: View {
             Label {
                 LabeledContent("Current Queue") { Text("\(queueCount)") }
             } icon: {
-                Image(systemName: AppSymbol.queue).foregroundStyle(PhoneTheme.accent)
+                Image(systemName: AppSymbol.queue).foregroundStyle(.tint)
             }
             .padding(.horizontal)
             .padding(.vertical, 6)

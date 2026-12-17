@@ -71,7 +71,7 @@ private struct NoticeBanner: View {
             if let notice {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: notice.isError ? AppSymbol.warning : AppSymbol.checkPassed)
-                        .foregroundStyle(notice.isError ? .yellow : PhoneTheme.accent)
+                        .foregroundStyle(notice.isError ? AnyShapeStyle(.yellow) : AnyShapeStyle(.tint))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(notice.title).font(.subheadline.weight(.semibold))
                         if let detail = notice.detail, !detail.isEmpty {
