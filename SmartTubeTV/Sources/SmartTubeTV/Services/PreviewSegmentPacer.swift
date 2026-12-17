@@ -10,7 +10,7 @@ final class PreviewSegmentPacer: @unchecked Sendable {
     private var waiting: [ObjectIdentifier: (request: AVAssetResourceLoadingRequest, url: URL)] = [:]
     private var pacingTask: Task<Void, Never>?
 
-    init(interval: TimeInterval = ScrubPreviews.segmentInterval) {
+    init(interval: Duration = ScrubPreviews.segmentInterval) {
         self.pacer = RequestPacer<ObjectIdentifier>(interval: interval)
     }
 
@@ -36,7 +36,7 @@ final class PreviewSegmentPacer: @unchecked Sendable {
     private func drain() async {
         while true {
             let (turn, entry) = lock.withLock {
-                let turn = pacer.next(now: Date())
+                let turn = pacer.next(now: .now)
                 switch turn {
                 case .start(let key): return (turn, waiting.removeValue(forKey: key))
                 case .idle: pacingTask = nil
@@ -46,7 +46,7 @@ final class PreviewSegmentPacer: @unchecked Sendable {
             }
             switch turn {
             case .idle: return
-            case .wait(let seconds): try? await Task.sleep(for: .seconds(seconds))
+            case .wait(let duration): try? await Task.sleep(for: duration)
             case .start:
                 guard let entry, !entry.request.isCancelled else { continue }
                 var redirect = URLRequest(url: entry.url)

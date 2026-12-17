@@ -11,7 +11,7 @@ public enum ScrubPreviews {
     /// The tallest variant used: larger ones load too slowly to keep up with scrubbing.
     public static let maximumHeight = 240
     /// Leaves most of YouTube's request allowance to the video and audio.
-    public static let segmentInterval: TimeInterval = 0.125
+    public static let segmentInterval: Duration = .milliseconds(125)
     /// Query flag that marks a variant's playlist URL as the one for previews.
     private static let marker = "scrub-previews"
     /// Query flag that marks a preview segment's URL.

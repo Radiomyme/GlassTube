@@ -1,18 +1,19 @@
 import Foundation
 
 /// Lets waiting requests start one at a time, at most one per `interval`, in the order they came.
+/// Timed on the monotonic clock: a wall clock set back would hold every request for as long.
 public struct RequestPacer<ID: Hashable & Sendable>: Sendable {
     public enum Turn: Equatable, Sendable {
         case start(ID)
-        case wait(TimeInterval)
+        case wait(Duration)
         case idle
     }
 
-    public let interval: TimeInterval
+    public let interval: Duration
     private var waiting: [ID] = []
-    private var lastStart: Date?
+    private var lastStart: ContinuousClock.Instant?
 
-    public init(interval: TimeInterval) {
+    public init(interval: Duration) {
         self.interval = interval
     }
 
@@ -25,10 +26,10 @@ public struct RequestPacer<ID: Hashable & Sendable>: Sendable {
         waiting.removeAll { $0 == id }
     }
 
-    public mutating func next(now: Date) -> Turn {
+    public mutating func next(now: ContinuousClock.Instant) -> Turn {
         guard let first = waiting.first else { return .idle }
-        if let lastStart, now.timeIntervalSince(lastStart) < interval {
-            return .wait(interval - now.timeIntervalSince(lastStart))
+        if let lastStart, now - lastStart < interval {
+            return .wait(interval - (now - lastStart))
         }
         waiting.removeFirst()
         lastStart = now
