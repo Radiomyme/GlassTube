@@ -55,13 +55,14 @@ struct PhoneHomeView: View {
         }
         .navigationTitle("GlassTube")
         .refreshable { await home.refresh() }
-        .task(id: auth.accessToken) {
+        .task(id: AuthState(token: auth.accessToken, isSignedIn: auth.isSignedIn)) {
             home.featuredCount = 1
             home.enabledRows = store.settings.tvHomeRows
             apply(FeedFilter(store.settings, for: .home))
             home.recommendedAge = store.settings.tvRecommendedAge
             if auth.isSignedIn, auth.accessToken == nil {
-                // The refresh under way sets a token, which runs this task again.
+                // The refresh under way sets a token, or a refused one signs out: either runs
+                // this task again.
                 try? await Task.sleep(for: Self.tokenWait)
                 guard !Task.isCancelled else { return }
             }
@@ -96,6 +97,12 @@ struct PhoneHomeView: View {
     }
 }
 
+/// What Home's load waits on: a new token, or a sign-out when the stored one is refused.
+private struct AuthState: Hashable {
+    let token: String?
+    let isSignedIn: Bool
+}
+
 /// Home's error when nothing could be loaded.
 private struct HomeLoadError: LocalizedError {
     var errorDescription: String? { String(localized: "Check your connection and try again.") }
@@ -108,9 +115,14 @@ private extension HomeRow {
         return playlists.map { playlist in
             Video(
                 id: playlist.id, title: playlist.title,
-                channelTitle: playlist.videoCount.map { String(localized: "\($0) videos") } ?? "",
+                channelTitle: playlist.videoCount.map(Self.videoCountText) ?? "",
                 thumbnailURL: playlist.thumbnailURL, playlistId: playlist.id)
         }
+    }
+
+    /// "1 video", "12 videos": the noun agrees with the count (automatic grammar agreement).
+    static func videoCountText(_ count: Int) -> String {
+        String(AttributedString(localized: "^[\(count) video](inflect: true)").characters)
     }
 }
 
@@ -146,29 +158,44 @@ private struct FeaturedVideoCard: View {
 /// sideways.
 private struct HomeRowSection: View {
     let row: HomeRow
+    @Environment(TVHomeFeedViewModel.self) private var home
     @Environment(PlayerPresenter.self) private var player
     @Environment(\.navigate) private var navigate
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button {
-                navigate(.homeRow(id: row.id))
-            } label: {
-                HStack(spacing: 4) {
-                    Text(LocalizedStringKey(row.title)).font(.title3.bold())
-                    Image(systemName: AppSymbol.chevronRight).font(.subheadline.bold()).foregroundStyle(.secondary)
-                }
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal)
             if row.cards.isEmpty {
-                // Recommended, all of it older than Settings › Recommended From allows.
-                Text("None this recent: see Recommended From in Settings › Home & Feeds.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .padding(.horizontal)
+                // Nothing to open: the page would be empty and never ask for more.
+                title.padding(.horizontal)
+                emptyRecommended.padding(.horizontal)
             } else {
+                Button {
+                    navigate(.homeRow(id: row.id))
+                } label: {
+                    HStack(spacing: 4) {
+                        title
+                        Image(systemName: AppSymbol.chevronRight).font(.subheadline.bold()).foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal)
                 cards
             }
+        }
+    }
+
+    private var title: some View {
+        Text(LocalizedStringKey(row.title)).font(.title3.bold())
+    }
+
+    /// Recommended with no card: still paging for recent enough videos, or all of it older
+    /// than Settings › Recommended From allows.
+    @ViewBuilder private var emptyRecommended: some View {
+        if home.isLoading || home.isFillingRecommended {
+            ProgressView()
+        } else {
+            Text("None this recent: see Recommended From in Settings › Home & Feeds.")
+                .font(.subheadline).foregroundStyle(.secondary)
         }
     }
 

@@ -23,7 +23,7 @@ struct ThumbnailView: View {
     }
 
     /// Shows a decoded picture of the list at once, then tries the URLs before it (a sharper or
-    /// DeArrow one) in order, except those that failed already this session.
+    /// DeArrow one) in order, except those that failed in the last `retryDelay`.
     private func load() async {
         let loader = ThumbnailLoader.shared
         var candidates = urls[...]
@@ -31,7 +31,8 @@ struct ThumbnailView: View {
             let cached = loader.cachedImage(urls[index], maxPixelSize: maxPixelSize)
         {
             shown = (urls[index], cached)
-            candidates = urls[..<index].filter { !Self.failed.contains($0) }[...]
+            let now = ContinuousClock.now
+            candidates = urls[..<index].filter { Self.failed[$0].map { now - $0 > Self.retryDelay } ?? true }[...]
         }
         for url in candidates {
             if let loaded = await loader.image(url, maxPixelSize: maxPixelSize) {
@@ -39,12 +40,14 @@ struct ThumbnailView: View {
                 return
             }
             guard !Task.isCancelled else { return }
-            Self.failed.insert(url)
+            Self.failed[url] = .now
         }
     }
 
-    /// URLs that didn't load this session, not asked again while a later one shows.
-    @MainActor private static var failed = Set<URL>()
+    /// When URLs last failed to load: not asked again for a while when a later one shows. Not
+    /// for good: DeArrow answers with no image until it has rendered the frame it was asked for.
+    @MainActor private static var failed: [URL: ContinuousClock.Instant] = [:]
+    private static let retryDelay: Duration = .seconds(60)
 }
 
 extension Video {

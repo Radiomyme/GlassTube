@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A feed's videos, one under the other, for a `ScrollView`: full-width cards, or thumbnail
 /// rows with Settings › Thumbnails › Compact. Tapping plays (a playlist card opens it); a
-/// long press opens the video's menu.
+/// long press opens the video's menu (not on a playlist card).
 struct VideoFeed: View {
     let videos: [Video]
     var menuContext: VideoMenuContext = .card()
@@ -20,14 +20,19 @@ struct VideoFeed: View {
         let compact = store.settings.compactThumbnails
         LazyVStack(alignment: .leading, spacing: compact ? 14 : 24) {
             ForEach(videos, id: \.gridID) { video in
-                Button {
+                let card = Button {
                     if let onSelect { onSelect(video) } else { player.open(video, navigate: navigate) }
                 } label: {
                     if compact { VideoListRow(video: video) } else { VideoCard(video: video, large: true) }
                 }
                 .buttonStyle(.plain)
-                .videoMenu(video, context: menuContext)
                 .onAppear { if isNearEnd(video) { onNearEnd?() } }
+                // A playlist card has no video menu: its actions would act on a placeholder.
+                if video.isPlaylistCard {
+                    card
+                } else {
+                    card.videoMenu(video, context: menuContext)
+                }
             }
         }
         .padding(.horizontal)
