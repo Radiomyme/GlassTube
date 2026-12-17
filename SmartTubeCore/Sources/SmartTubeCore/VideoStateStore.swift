@@ -52,11 +52,16 @@ public actor VideoStateStore: UserDefaultsBackedStore {
         states[videoId]
     }
 
-    /// Persists watch position. Automatically prunes entries near the start
-    /// (< 5 s) or near the end (> 95 %) — mirrors Android's RESTORE_POSITION_PERCENTS.
+    /// Persists watch position. A position near the start (5 s or less) is forgotten; one
+    /// near the end (from `Video.remoteFinishedFraction`) is kept as finished: no position to
+    /// resume, a progress of 1. Forgetting it too would let the account's older progress show
+    /// the video as in progress again (mirrors Android's RESTORE_POSITION_PERCENTS).
     public func save(videoId: String, position: TimeInterval, duration: TimeInterval) {
         let fraction = duration > 1 ? min(position / duration, 1.0) : 0.0
-        if position > 5, fraction < 0.95 {
+        if fraction >= Video.remoteFinishedFraction {
+            states[videoId] = State(position: 0, watchedFraction: 1)
+            prune()
+        } else if position > 5 {
             states[videoId] = State(position: position, watchedFraction: fraction)
             prune()
         } else {

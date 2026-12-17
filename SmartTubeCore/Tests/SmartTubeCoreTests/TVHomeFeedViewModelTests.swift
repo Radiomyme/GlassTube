@@ -346,6 +346,14 @@ struct TVHomeFeedViewModelTests {
         #expect(merged.map(\.id) == ["a", "b"])
         #expect(merged.first?.watchProgress == 0.3)
     }
+
+    @Test("a video finished on this device stays finished over the account's older progress")
+    func mergingKeepsLocallyFinished() {
+        let merged = TVHomeFeedViewModel.merging(
+            local: [video("a", progress: 1)], account: [video("a", progress: 0.4)])
+        #expect(merged.first?.watchProgress == 1)
+        #expect(!HomeFeedComposer.isInProgress(merged[0]))
+    }
 }
 
 @MainActor

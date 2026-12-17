@@ -61,12 +61,13 @@ struct VideoStateStoreTests {
 
     // MARK: - Boundary: near end (≥ 95 %)
 
-    @Test("Position at or beyond 95 % of duration is not saved")
-    func nearEndNotSaved() async {
+    @Test("Position at or beyond 95 % of duration is saved as finished, with nothing to resume")
+    func nearEndSavedAsFinished() async {
         let store = makeStore()
         await store.save(videoId: "abc12345678", position: 96, duration: 100)
         let state = await store.state(for: "abc12345678")
-        #expect(state == nil)
+        #expect(state?.position == 0)
+        #expect(state?.watchedFraction == 1)
     }
 
     @Test("Position just below 95 % is saved")

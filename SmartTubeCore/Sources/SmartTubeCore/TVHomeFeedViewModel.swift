@@ -278,7 +278,7 @@ public final class TVHomeFeedViewModel {
     }
 
     /// The default `localHistory`: `LocalWatchHistoryStore`'s videos with their saved
-    /// progress from `VideoStateStore` (nil when none is saved, e.g. finished).
+    /// progress from `VideoStateStore` (1 when finished here, nil when none is saved).
     public static func deviceHistory() async -> [Video] {
         var videos: [Video] = []
         for entry in LocalWatchHistoryStore.shared.entries.prefix(localHistoryLimit) {
