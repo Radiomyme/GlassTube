@@ -74,4 +74,24 @@ struct SearchClearedFieldTests {
         #expect(searchCalls(mock).last == ["cats", "page2"])
         #expect(vm.results.map(\.id) == ["p1_0000001", "p2_0000002"])
     }
+
+    @Test("Cancel drops the results and the search, so the recent searches show again")
+    func clearResultsDropsTheSearch() async {
+        let mock = MockInnerTubeAPI()
+        mock.searchResult = VideoGroup(
+            title: "R", videos: [Video(id: "catvid_AAAA", title: "c", channelTitle: "C")], nextPageToken: "page2")
+        let vm = makeViewModel(mock)
+        vm.query = "cats"
+        vm.search(recordHistory: false)
+        await vm.searchTask?.value
+
+        vm.query = ""
+        vm.clearResults()
+        vm.loadMore()
+
+        #expect(vm.results.isEmpty)
+        #expect(vm.searchedQuery == nil)
+        #expect(vm.isLoading == false)
+        #expect(searchCalls(mock) == [["cats", "nil"]])
+    }
 }

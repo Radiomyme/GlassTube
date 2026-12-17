@@ -11,6 +11,7 @@ struct PhoneSearchView: View {
     @Environment(SearchViewModel.self) private var search
     @Environment(SettingsStore.self) private var store
     @State private var isSearchPresented = false
+    @FocusState private var isFieldFocused: Bool
 
     var body: some View {
         @Bindable var search = search
@@ -38,10 +39,19 @@ struct PhoneSearchView: View {
         .navigationTitle("Search")
         .toolbar { filterMenu }
         .searchable(text: $search.query, isPresented: $isSearchPresented, prompt: "Search YouTube")
+        .searchFocused($isFieldFocused)
+        // Cancel empties the field: the results it leaves would match no query.
+        .onChange(of: isSearchPresented) { _, presented in
+            if !presented, search.query.isEmpty { search.clearResults() }
+        }
         // Opening the tab to type: the field takes the keyboard. Coming back to results leaves
-        // them in view.
-        .onAppear {
-            if search.query.isEmpty, search.results.isEmpty, !search.isLoading { isSearchPresented = true }
+        // them in view. Set once the tab's switch is done: during it, the tab bar's field
+        // ignores it.
+        .task {
+            guard search.query.isEmpty, search.results.isEmpty, !search.isLoading else { return }
+            await Task.yield()
+            isSearchPresented = true
+            isFieldFocused = true
         }
         .searchSuggestions {
             ForEach(suggestions, id: \.self) { suggestion in

@@ -90,6 +90,19 @@ public final class SearchViewModel {
         searchTask = Task { await performSearch(query: trimmed, filter: filter) }
     }
 
+    /// Cancel in the search field: the search on screen goes, with its results, and the
+    /// recent searches show again. A search still loading is dropped.
+    public func clearResults() {
+        searchTask?.cancel()
+        searchTask = nil
+        searchGeneration += 1
+        searched = nil
+        results = []
+        nextPageToken = nil
+        error = nil
+        isLoading = false
+    }
+
     private struct StartedSearch {
         let query: String
         let filter: SearchFilter
