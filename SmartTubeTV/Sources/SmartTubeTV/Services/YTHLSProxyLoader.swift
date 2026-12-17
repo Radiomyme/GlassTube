@@ -76,102 +76,89 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             previewPacer.enqueue(loadingRequest, segment: segment)
             return true
         }
-
-        var request = URLRequest(url: ScrubPreviews.variant(of: realURL) ?? realURL, timeoutInterval: 30)
-        request.setValue(ua, forHTTPHeaderField: "User-Agent")
-        // All googlevideo.com requests (both manifest and segment CDN) need Origin/Referer
-        // matching youtube.com so the CDN accepts the cross-origin request.
-        if let host = realURL.host, host.contains("googlevideo.com") {
-            request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
-            request.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
-        }
-        // googlevideo.com requests also carry the shared youtube.com cookies, if any.
-        if let host = realURL.host, host.contains("googlevideo.com") {
-            let cookies = HTTPCookieStorage.shared.cookies(for: URL(string: "https://www.youtube.com")!) ?? []
-            if !cookies.isEmpty {
-                let cookieHeader = cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-                request.setValue(cookieHeader, forHTTPHeaderField: "Cookie")
-                let gvCount = cookies.filter { $0.domain.contains("googlevideo") }.count
-                proxyLog.notice(
-                    "[HLSProxy] attaching \(cookies.count) cookies (\(gvCount) googlevideo) to segment request")
-            }
-        }
         proxyLog.notice("[HLSProxy] GET \(realURL.logDescription, privacy: .public)")
-
         let key = ObjectIdentifier(loadingRequest)
         // Holds the loader until the request is answered: a released loader left AVPlayer
         // waiting for an answer that never came.
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
-            defer {
-                self.lock.lock()
-                self.activeTasks.removeValue(forKey: key)
-                self.lock.unlock()
-            }
+        let task = URLSession.shared.dataTask(with: upstreamRequest(for: realURL)) { data, response, error in
+            defer { self.lock.withLock { _ = self.activeTasks.removeValue(forKey: key) } }
             guard !loadingRequest.isCancelled else { return }
-
             if let error {
                 proxyLog.error("[HLSProxy] URLSession error: \(error.localizedDescription)")
                 loadingRequest.finishLoading(with: error)
                 return
             }
-
-            guard let httpResp = response as? HTTPURLResponse, let data else {
+            guard let response = response as? HTTPURLResponse, let data else {
                 loadingRequest.finishLoading(with: NSError(domain: "YTHLSProxy", code: -1))
                 return
             }
-
-            proxyLog.notice("[HLSProxy] \(realURL.lastPathComponent) HTTP=\(httpResp.statusCode) bytes=\(data.count)")
-            // A 4xx/5xx goes to AVPlayer as a URL error (a 403 reaches the 403 recovery), never
-            // as a playlist; the body is logged to diagnose CDN rejections (n-challenge, auth, etc.)
-            if Self.finishedWithUpstreamError(loadingRequest, response: httpResp, body: data) { return }
-
-            // Segment URLs embed "/playlist/index.m3u8/", so test the MIME type first, then whether
-            // the last path component ends in m3u8.
-            let mimeTypeLower = (httpResp.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-            let isPlaylist =
-                mimeTypeLower.contains("mpegurl")
-                || realURL.pathExtension.lowercased() == "m3u8"
-                || realURL.lastPathComponent.lowercased() == "index.m3u8"
-            proxyLog.notice(
-                "[HLSProxy] Content-Type=\(httpResp.value(forHTTPHeaderField: "Content-Type") ?? "nil") isPlaylist=\(isPlaylist)"
-            )
-
-            var responseData = data
-            if isPlaylist {
-                if let text = String(data: data, encoding: .utf8) {
-                    let rewritten = self.servedPlaylist(text, from: realURL)
-                    responseData = rewritten.data(using: .utf8) ?? data
-                }
-            }
-
-            // Set after computing responseData so contentLength is accurate.
-            // contentType must be a UTI, not a MIME type (else -12881).
-            if let infoReq = loadingRequest.contentInformationRequest {
-                let uti: String
-                if isPlaylist {
-                    uti = "public.m3u-playlist"
-                } else if mimeTypeLower.contains("mp4") || mimeTypeLower.contains("mpeg-4") {
-                    // fMP4 segments (YouTube uses video/mp4 for fragmented MP4 HLS)
-                    uti = "public.mpeg-4"
-                } else {
-                    // Default: MPEG-2 TS (video/MP2T)
-                    uti = "public.mpeg-2-transport-stream"
-                }
-                infoReq.contentType = uti
-                infoReq.contentLength = Int64(responseData.count)
-                infoReq.isByteRangeAccessSupported = false
-                proxyLog.notice("[HLSProxy] contentInfo: UTI=\(uti) length=\(responseData.count)")
-            }
-
-            loadingRequest.dataRequest?.respond(with: responseData)
-            loadingRequest.finishLoading()
+            self.answer(loadingRequest, with: data, response: response, from: realURL)
         }
-
-        lock.lock()
-        activeTasks[key] = task
-        lock.unlock()
+        lock.withLock { activeTasks[key] = task }
         task.resume()
         return true
+    }
+
+    /// The request for `url` (a playlist, or the preview track's variant playlist instead of
+    /// its keyframe one) with the playback User-Agent. googlevideo.com requests, manifests and
+    /// segments alike, also carry a youtube.com Origin and Referer, which the CDN wants for a
+    /// cross-origin request, and the shared youtube.com cookies, if any.
+    private func upstreamRequest(for url: URL) -> URLRequest {
+        var request = URLRequest(url: ScrubPreviews.variant(of: url) ?? url, timeoutInterval: 30)
+        request.setValue(ua, forHTTPHeaderField: "User-Agent")
+        guard let host = url.host, host.contains("googlevideo.com") else { return request }
+        request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
+        request.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
+        let cookies = HTTPCookieStorage.shared.cookies(for: URL(string: "https://www.youtube.com")!) ?? []
+        if !cookies.isEmpty {
+            request.setValue(
+                cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; "), forHTTPHeaderField: "Cookie")
+            let googlevideoCount = cookies.filter { $0.domain.contains("googlevideo") }.count
+            proxyLog.notice(
+                "[HLSProxy] attaching \(cookies.count) cookies (\(googlevideoCount) googlevideo) to segment request")
+        }
+        return request
+    }
+
+    /// Answers `loadingRequest` with the upstream answer for `url`: an HTTP error as a URL
+    /// error (a 403 reaches the 403 recovery), a playlist rewritten for AVPlayer, anything else
+    /// as it came.
+    private func answer(
+        _ loadingRequest: AVAssetResourceLoadingRequest, with data: Data, response: HTTPURLResponse, from url: URL
+    ) {
+        proxyLog.notice("[HLSProxy] \(url.lastPathComponent) HTTP=\(response.statusCode) bytes=\(data.count)")
+        // The body is logged to diagnose CDN rejections (n challenge, auth…).
+        if Self.finishedWithUpstreamError(loadingRequest, response: response, body: data) { return }
+        let contentType = response.value(forHTTPHeaderField: "Content-Type")
+        // Segment URLs embed "/playlist/index.m3u8/": the MIME type is tested first, then
+        // whether the last path component ends in m3u8.
+        let isPlaylist =
+            contentType?.lowercased().contains("mpegurl") == true || url.pathExtension.lowercased() == "m3u8"
+            || url.lastPathComponent.lowercased() == "index.m3u8"
+        proxyLog.notice("[HLSProxy] Content-Type=\(contentType ?? "nil") isPlaylist=\(isPlaylist)")
+        var body = data
+        if isPlaylist, let text = String(data: data, encoding: .utf8) {
+            body = servedPlaylist(text, from: url).data(using: .utf8) ?? data
+        }
+        // Set once the body is final, so the length is right.
+        if let info = loadingRequest.contentInformationRequest {
+            let uti = Self.uniformType(isPlaylist: isPlaylist, contentType: contentType)
+            info.contentType = uti
+            info.contentLength = Int64(body.count)
+            info.isByteRangeAccessSupported = false
+            proxyLog.notice("[HLSProxy] contentInfo: UTI=\(uti) length=\(body.count)")
+        }
+        loadingRequest.dataRequest?.respond(with: body)
+        loadingRequest.finishLoading()
+    }
+
+    /// The content type AVFoundation wants: a UTI, not a MIME type (else -12881). YouTube's
+    /// fragmented MP4 HLS segments come as video/mp4; anything else is taken for MPEG-2 TS.
+    private static func uniformType(isPlaylist: Bool, contentType: String?) -> String {
+        let mime = contentType?.lowercased() ?? ""
+        if isPlaylist { return "public.m3u-playlist" }
+        if mime.contains("mp4") || mime.contains("mpeg-4") { return "public.mpeg-4" }
+        return "public.mpeg-2-transport-stream"
     }
 
     func resourceLoader(
@@ -189,173 +176,146 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     /// `playlist` as AVPlayer gets it, with the scrub-preview track in the multivariant one.
     private func servedPlaylist(_ playlist: String, from url: URL) -> String {
         let withPreviews = ScrubPreviews.added(toMultivariant: playlist, scheme: proxyScheme)
-        let rewritten = rewritePlaylist(withPreviews, baseURL: url)
-        let rerouted = StreamHosts.shared.reroute(playlist: rewritten)
+        let rerouted = StreamHosts.shared.reroute(playlist: rewritePlaylist(withPreviews))
         guard ScrubPreviews.variant(of: url) != nil else { return rerouted }
         return ScrubPreviews.keyframePlaylist(fromMedia: rerouted, scheme: proxyScheme)
     }
 
-    /// Rewrites all URI lines in an HLS M3U8 to use our proxy scheme so that
-    /// AVPlayer routes segment/sub-playlist requests through this delegate. Internal for tests.
-    func rewritePlaylist(_ m3u8: String, baseURL: URL) -> String {
+    /// `m3u8` for AVPlayer. A multivariant playlist is filtered to the allowed codecs and
+    /// height, remembered for Stats for Nerds, routed through this proxy and cut down to its
+    /// original-audio variants. A media playlist without `#EXTINF` gets its segment durations.
+    /// Internal for tests.
+    func rewritePlaylist(_ m3u8: String) -> String {
+        guard m3u8.contains("#EXT-X-STREAM-INF") || m3u8.contains("#EXT-X-MEDIA:") else {
+            // Per-quality playlists sometimes lack #EXTINF, which AVPlayer refuses (-12881).
+            // Not masters, which lack it too: their URLs would become fake segments (-12642).
+            return m3u8.contains("#EXTINF") ? m3u8 : Self.addingSegmentDurations(to: m3u8)
+        }
         var text = m3u8
-
-        // Per-quality playlists sometimes lack #EXTINF (AVPlayer: -12881): rebuild durations from /len/{ms}/.
-        // Not for masters, which also lack #EXTINF: their URLs would become fake segments (-12642).
-        let isMasterManifest = text.contains("#EXT-X-STREAM-INF") || text.contains("#EXT-X-MEDIA:")
-        if isMasterManifest, let allowedVideoCodecs {
+        if let allowedVideoCodecs {
             text = filterHLSMasterManifest(
-                text,
-                maximumHeight: maximumVideoHeight,
-                allowedVideoCodecs: allowedVideoCodecs
-            )
+                text, maximumHeight: maximumVideoHeight, allowedVideoCodecs: allowedVideoCodecs)
             proxyLog.notice(
                 "[HLSProxy] filtered master to \(allowedVideoCodecs, privacy: .public) <= \(self.maximumVideoHeight.map { "\($0)p" } ?? "any", privacy: .public)"
             )
         }
-        if isMasterManifest {
-            let servedManifest = text
-            lock.withLock { _lastMultivariantManifest = servedManifest }
+        let servedManifest = text
+        lock.withLock { _lastMultivariantManifest = servedManifest }
+        return Self.keepingOriginalAudioVariants(of: Self.proxyingRenditionsAndVariants(of: text))
+    }
+
+    /// A media playlist with an `#EXTINF` before each segment, its duration read from the
+    /// segment URL's `/len/{ms}/` (4 s without one), and the header tags and end list it needs.
+    static func addingSegmentDurations(to playlist: String) -> String {
+        var lines: [String] = []
+        var longest: Double = 4
+        var segmentCount = 0
+        var hasEndList = false
+        var targetDurationIndex: Int?
+        for line in playlist.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed == "#EXTM3U" {
+                lines.append(line)
+                targetDurationIndex = lines.count
+                lines += ["", "#EXT-X-VERSION:3", "#EXT-X-MEDIA-SEQUENCE:0", "#EXT-X-ALLOW-CACHE:NO"]
+            } else if trimmed.isEmpty || trimmed.hasPrefix("#") {
+                if trimmed == "#EXT-X-ENDLIST" { hasEndList = true }
+                lines.append(line)
+            } else {
+                let duration = segmentDuration(in: trimmed) ?? 4
+                longest = max(longest, duration)
+                lines += ["#EXTINF:\(String(format: "%.6f", duration)),", line]
+                segmentCount += 1
+            }
         }
-        if !text.contains("#EXTINF") && !isMasterManifest {
-            let rawLines = text.components(separatedBy: "\n")
-            var fixedLines: [String] = []
-            var maxDurationSecs: Double = 4.0
-            var segmentCount = 0
-            var hasEndlist = false
+        if !hasEndList { lines.append("#EXT-X-ENDLIST") }
+        let targetDuration = Int(ceil(longest))
+        if let targetDurationIndex { lines[targetDurationIndex] = "#EXT-X-TARGETDURATION:\(targetDuration)" }
+        proxyLog.notice(
+            "[HLSProxy] synthesized #EXTINF for \(segmentCount) segments; targetDuration=\(targetDuration)s")
+        return lines.joined(separator: "\n")
+    }
 
-            for rawLine in rawLines {
-                let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed == "#EXTM3U" {
-                    fixedLines.append(rawLine)
-                    fixedLines.append("__TARGETDURATION_PLACEHOLDER__")
-                    fixedLines.append("#EXT-X-VERSION:3")
-                    fixedLines.append("#EXT-X-MEDIA-SEQUENCE:0")
-                    fixedLines.append("#EXT-X-ALLOW-CACHE:NO")
-                } else if trimmed.isEmpty || trimmed.hasPrefix("#") {
-                    if trimmed == "#EXT-X-ENDLIST" { hasEndlist = true }
-                    fixedLines.append(rawLine)
-                } else {
-                    var durationSecs: Double = 4.0
-                    if let lenStart = trimmed.range(of: "/len/") {
-                        let after = trimmed[lenStart.upperBound...]
-                        if let lenEnd = after.firstIndex(of: "/") {
-                            let msString = String(after[after.startIndex..<lenEnd])
-                            if let ms = Double(msString), ms > 0 {
-                                durationSecs = ms / 1000.0
-                            }
-                        }
-                    }
-                    maxDurationSecs = max(maxDurationSecs, durationSecs)
-                    fixedLines.append("#EXTINF:\(String(format: "%.6f", durationSecs)),")
-                    fixedLines.append(rawLine)
-                    segmentCount += 1
-                }
-            }
+    /// The `/len/{ms}/` of a segment URL, in seconds.
+    private static func segmentDuration(in url: String) -> Double? {
+        guard let lenStart = url.range(of: "/len/") else { return nil }
+        let after = url[lenStart.upperBound...]
+        guard let lenEnd = after.firstIndex(of: "/"), let ms = Double(after[..<lenEnd]), ms > 0 else { return nil }
+        return ms / 1000
+    }
 
-            if !hasEndlist {
-                fixedLines.append("#EXT-X-ENDLIST")
-            }
-
-            let targetDurationTag = "#EXT-X-TARGETDURATION:\(Int(ceil(maxDurationSecs)))"
-            let result =
-                fixedLines
-                .map { $0 == "__TARGETDURATION_PLACEHOLDER__" ? targetDurationTag : $0 }
-                .joined(separator: "\n")
-            text = result
-            proxyLog.notice(
-                "[HLSProxy] synthesized #EXTINF for \(segmentCount) segments; targetDuration=\(Int(ceil(maxDurationSecs)))s"
-            )
+    /// The multivariant playlist with its audio renditions and variant playlists routed
+    /// through this proxy, which sends the desktop-Safari User-Agent: manifest.googlevideo.com
+    /// refuses AVFoundation's own (403), which leaves loadMediaSelectionGroup empty and the
+    /// audio language menu missing. The segments inside stay https:// and AVPlayer fetches
+    /// them itself: binary media can't go through AVAssetResourceLoaderDelegate (-12881).
+    static func proxyingRenditionsAndVariants(of playlist: String) -> String {
+        let lines = playlist.components(separatedBy: "\n")
+        if let sample = lines.first(where: { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=AUDIO") }) {
+            proxyLog.notice("[HLSProxy] first AUDIO EXT-X-MEDIA sample: \(sample.prefix(300))")
         }
-
-        // Master manifests: audio rendition and variant playlists must go through this proxy, which sends the
-        // desktop-Safari User-Agent. AVFoundation's own User-Agent is rejected by manifest.googlevideo.com,
-        // which leaves loadMediaSelectionGroup empty and the audio language selector missing.
-        // Segment URLs inside rendition playlists stay https:// and are served natively by AVPlayer
-        // (binary media data can't be routed through AVAssetResourceLoaderDelegate without -12881).
-        if isMasterManifest {
-            let lines = text.components(separatedBy: "\n")
-            if let sample = lines.first(where: { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=AUDIO") }) {
-                proxyLog.notice("[HLSProxy] first AUDIO EXT-X-MEDIA sample: \(sample.prefix(300))")
-            }
-            var audioGroupCount = 0
-            var variantCount = 0
-            let rewrittenLines: [String] = lines.map { line in
-                guard line.hasPrefix("#EXT-X-MEDIA:") || !line.hasPrefix("#") else { return line }
-                if line.hasPrefix("#EXT-X-MEDIA:") {
-                    if line.contains("URI=\"https://") {
-                        audioGroupCount += 1
-                        return line.replacingOccurrences(of: "URI=\"https://", with: "URI=\"\(proxyScheme)://")
-                    } else if line.contains("URI=https://") {
-                        audioGroupCount += 1
-                        return line.replacingOccurrences(of: "URI=https://", with: "URI=\(proxyScheme)://")
-                    }
-                    return line
-                }
-                // Variant playlists go through the proxy for the desktop-Safari UA; the native UA gets 403.
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                if !trimmed.isEmpty && trimmed.hasPrefix("https://") {
-                    variantCount += 1
-                    return trimmed.replacingOccurrences(of: "https://", with: "\(proxyScheme)://")
+        var renditionCount = 0
+        var variantCount = 0
+        let rewritten = lines.map { line -> String in
+            if line.hasPrefix("#EXT-X-MEDIA:") {
+                for (https, proxied) in [
+                    ("URI=\"https://", "URI=\"\(proxyScheme)://"), ("URI=https://", "URI=\(proxyScheme)://"),
+                ]
+                where line.contains(https) {
+                    renditionCount += 1
+                    return line.replacingOccurrences(of: https, with: proxied)
                 }
                 return line
             }
-            if audioGroupCount > 0 || variantCount > 0 {
-                proxyLog.notice(
-                    "[HLSProxy] rewrote \(audioGroupCount) #EXT-X-MEDIA + \(variantCount) variant URIs to \(proxyScheme)://"
-                )
-                text = rewrittenLines.joined(separator: "\n")
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !line.hasPrefix("#"), trimmed.hasPrefix("https://") else { return line }
+            variantCount += 1
+            return trimmed.replacingOccurrences(of: "https://", with: "\(proxyScheme)://")
+        }
+        guard renditionCount > 0 || variantCount > 0 else {
+            let mediaCount = lines.filter { $0.hasPrefix("#EXT-X-MEDIA:") }.count
+            proxyLog.notice(
+                "[HLSProxy] 0 #EXT-X-MEDIA URIs rewritten; total EXT-X-MEDIA lines=\(mediaCount); checking YT-EXT-AUDIO-CONTENT-ID variants"
+            )
+            return playlist
+        }
+        proxyLog.notice(
+            "[HLSProxy] rewrote \(renditionCount) #EXT-X-MEDIA + \(variantCount) variant URIs to \(proxyScheme)://")
+        return rewritten.joined(separator: "\n")
+    }
+
+    /// The multivariant playlist without its dubbed variants (those with a
+    /// YT-EXT-AUDIO-CONTENT-ID), or unchanged when that would leave none, so AVPlayer can
+    /// always load it.
+    static func keepingOriginalAudioVariants(of playlist: String) -> String {
+        let lines = playlist.components(separatedBy: "\n")
+        var kept: [String] = []
+        var keepsNextURI: Bool?
+        var keptCount = 0
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("#EXT-X-STREAM-INF:") {
+                keepsNextURI = !trimmed.contains("YT-EXT-AUDIO-CONTENT-ID=")
+                if keepsNextURI == true { kept.append(line) }
+            } else if let keeps = keepsNextURI, !trimmed.isEmpty, !trimmed.hasPrefix("#") {
+                if keeps {
+                    kept.append(line)
+                    keptCount += 1
+                }
+                keepsNextURI = nil
             } else {
-                let extMediaCount = lines.filter { $0.hasPrefix("#EXT-X-MEDIA:") }.count
-                proxyLog.notice(
-                    "[HLSProxy] 0 #EXT-X-MEDIA URIs rewritten; total EXT-X-MEDIA lines=\(extMediaCount); checking YT-EXT-AUDIO-CONTENT-ID variants"
-                )
-            }
-
-            // Step 3: Keep only the original-audio #EXT-X-STREAM-INF variants (those without
-            // YT-EXT-AUDIO-CONTENT-ID); dubbed variants are dropped.
-            // IMPORTANT: use the CURRENT `text` (after Step 2 URL rewrites), not the original
-            // `lines` variable. If we iterated `lines` here, Step 2's ytwebhls:// rewrites would
-            // be overwritten with the original https:// URLs — AVFoundation would bypass the proxy.
-            let currentLines = text.components(separatedBy: "\n")
-            let hasVariants = currentLines.contains {
-                $0.trimmingCharacters(in: .whitespaces).hasPrefix("#EXT-X-STREAM-INF:")
-            }
-            if hasVariants {
-                var filteredLines: [String] = []
-                var pendingKeep: Bool?
-                var keptVariantCount = 0
-
-                for line in currentLines {
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    if trimmed.hasPrefix("#EXT-X-STREAM-INF:") {
-                        pendingKeep = !trimmed.contains("YT-EXT-AUDIO-CONTENT-ID=")
-                        if pendingKeep == true { filteredLines.append(line) }
-                    } else if let keep = pendingKeep, !trimmed.isEmpty, !trimmed.hasPrefix("#") {
-                        if keep {
-                            filteredLines.append(line)
-                            keptVariantCount += 1
-                        }
-                        pendingKeep = nil
-                    } else {
-                        filteredLines.append(line)
-                    }
-                }
-
-                if keptVariantCount > 0 {
-                    proxyLog.notice(
-                        "[HLSProxy] language filter: lang=original kept \(keptVariantCount) variant(s)")
-                    text = filteredLines.joined(separator: "\n")
-                } else {
-                    // No variants matched — serve unfiltered manifest so AVPlayer can always load.
-                    proxyLog.notice(
-                        "[HLSProxy] language filter: lang=original matched 0 variants — serving unfiltered manifest"
-                    )
-                }
+                kept.append(line)
             }
         }
-
-        return text
+        guard keptCount > 0 else {
+            if lines.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("#EXT-X-STREAM-INF:") }) {
+                proxyLog.notice(
+                    "[HLSProxy] language filter: lang=original matched 0 variants — serving unfiltered manifest")
+            }
+            return playlist
+        }
+        proxyLog.notice("[HLSProxy] language filter: lang=original kept \(keptCount) variant(s)")
+        return kept.joined(separator: "\n")
     }
 }
 

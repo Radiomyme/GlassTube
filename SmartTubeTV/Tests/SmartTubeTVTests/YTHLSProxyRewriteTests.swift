@@ -13,8 +13,6 @@ import Testing
 @Suite("HLS proxy playlist rewriting")
 struct YTHLSProxyRewriteTests {
 
-    private let base = URL(string: "https://manifest.googlevideo.com/api/manifest/hls_variant/x")!
-
     private let multivariant = """
         #EXTM3U
         #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="en",URI="https://example.invalid/audio.m3u8"
@@ -25,7 +23,7 @@ struct YTHLSProxyRewriteTests {
         """
 
     @Test func multivariantURIsGoThroughTheProxyAndDubsAreDropped() {
-        let text = YTHLSProxyLoader(ua: "ua").rewritePlaylist(multivariant, baseURL: base)
+        let text = YTHLSProxyLoader(ua: "ua").rewritePlaylist(multivariant)
         #expect(text.contains("URI=\"ytwebhls://example.invalid/audio.m3u8\""))
         #expect(text.contains("\nytwebhls://example.invalid/1080.m3u8"))
         #expect(!text.contains("1080-de.m3u8"))
@@ -33,7 +31,7 @@ struct YTHLSProxyRewriteTests {
 
     @Test func missingDurationsComeFromTheLenPath() {
         let media = "#EXTM3U\nhttps://example.invalid/seg/len/5005/sq/1\nhttps://example.invalid/seg/len/2500/sq/2"
-        let text = YTHLSProxyLoader(ua: "ua").rewritePlaylist(media, baseURL: base)
+        let text = YTHLSProxyLoader(ua: "ua").rewritePlaylist(media)
         #expect(text.contains("#EXT-X-TARGETDURATION:6"))
         #expect(text.contains("#EXTINF:5.005000,\nhttps://example.invalid/seg/len/5005/sq/1"))
         #expect(text.contains("#EXTINF:2.500000,\nhttps://example.invalid/seg/len/2500/sq/2"))
@@ -42,7 +40,7 @@ struct YTHLSProxyRewriteTests {
 
     @Test func missingDurationsWithWindowsLineEndingsStillGetATargetDuration() {
         let media = "#EXTM3U\r\nhttps://example.invalid/seg/len/5005/sq/1\r\n"
-        let text = YTHLSProxyLoader(ua: "ua").rewritePlaylist(media, baseURL: base)
+        let text = YTHLSProxyLoader(ua: "ua").rewritePlaylist(media)
         #expect(text.contains("#EXT-X-TARGETDURATION:6"))
     }
 }
