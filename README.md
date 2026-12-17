@@ -13,7 +13,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
 [Features](#features) · [Screenshots](#screenshots) · [Install](#install) · [Changelog](CHANGELOG.md) · [Credits](#credits)
 
-<img src="docs/screenshots/home.jpg" alt="GlassTube's Home: a featured video fills the screen, with its title, facts, Play and Channel buttons and page dots"/>
+<img src="docs/screenshots/glasstube-home.jpg" alt="GlassTube's Home: a featured video fills the screen, with its title, facts, Play and Channel buttons and page dots"/>
 
 </div>
 
@@ -96,8 +96,8 @@ Everything SmartTube for Apple TV does:
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/rows.jpg" alt="Home rows under the billboard, the focused video's artwork behind them"/><br/><sub><b>Home rows</b>: the focused video's artwork behind the cards</sub></td>
-    <td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings"/><br/><sub><b>Settings</b>: account, Home, player, SponsorBlock and DeArrow</sub></td>
+    <td width="50%"><img src="docs/screenshots/glasstube-rows.jpg" alt="Home rows under the billboard, the focused video's artwork behind them"/><br/><sub><b>Home rows</b>: the focused video's artwork behind the cards</sub></td>
+    <td width="50%"><img src="docs/screenshots/glasstube-settings.jpg" alt="Settings"/><br/><sub><b>Settings</b>: account, Home, player, SponsorBlock and DeArrow</sub></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/player.jpg" alt="The player with SponsorBlock segments in the progress bar"/><br/><sub><b>Player</b>: Apple's transport bar with SponsorBlock segments</sub></td>
