@@ -18,6 +18,8 @@ let package = Package(
             bundleIdentifier: "com.radiomyme.glasstube.iphone",
             displayVersion: "1.0",
             bundleVersion: "1",
+            // The Apple TV app's icon, its layers put together on a square.
+            appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.red),
             supportedDeviceFamilies: [.phone],
             supportedInterfaceOrientations: [.portrait, .landscapeLeft, .landscapeRight],
