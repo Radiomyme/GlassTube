@@ -198,7 +198,9 @@ public final class LibraryViewModel {
                 let group = try await api.fetchSubscriptions(continuationToken: nil)
                 return Content(videos: Self.newestFirst(group.videos), nextPageToken: group.nextPageToken)
             }
-            return Content(videos: Self.newestFirst(await LocalSubscriptionFeedService.shared.fetchFeed(store: localSubscriptions, api: api)))
+            return Content(
+                videos: Self.newestFirst(
+                    await LocalSubscriptionFeedService.shared.fetchFeed(store: localSubscriptions, api: api)))
         case .history:
             guard historyEnabled else { return Content() }
             // #150: YouTube doesn't reliably credit watches to the account for device-code

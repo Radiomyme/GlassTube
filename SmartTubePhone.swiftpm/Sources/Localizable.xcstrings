@@ -91,6 +91,16 @@
         }
       }
     },
+    "1 Reply": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 réponse"
+          }
+        }
+      }
+    },
     "1 Year": {
       "localizations": {
         "fr": {
@@ -397,6 +407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tester YouTube"
+          }
+        }
+      }
+    },
+    "Check your connection and try again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez votre connexion et réessayez."
           }
         }
       }
@@ -1191,12 +1211,32 @@
         }
       }
     },
+    "No Results": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun résultat"
+          }
+        }
+      }
+    },
     "No videos in this playlist": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Aucune vidéo dans cette liste de lecture"
+          }
+        }
+      }
+    },
+    "None this recent: see Recommended From in Settings › Home & Feeds.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune aussi récente : voir « Recommandations depuis » dans Réglages › Accueil et flux."
           }
         }
       }
@@ -2061,6 +2101,16 @@
         }
       }
     },
+    "This row couldn't be loaded.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette rangée n’a pas pu être chargée."
+          }
+        }
+      }
+    },
     "This week": {
       "localizations": {
         "fr": {
@@ -2287,6 +2337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "YouTube sur ce réseau"
+          }
+        }
+      }
+    },
+    "^[%lld video](inflect: true)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "^[%lld vidéo](inflect: true)"
           }
         }
       }
