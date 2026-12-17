@@ -1,6 +1,22 @@
 import SmartTubeKit
 import SwiftUI
 
+/// What sits on the video in Apple's player's content overlay view (`PhonePlayerSession`), in
+/// line and full screen: the loading spinner and the caption line.
+struct PlayerContentOverlay: View {
+    let vm: PlaybackViewModel
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear
+            if vm.isLoading {
+                ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            CaptionOverlay(cue: vm.currentCaptionCue)
+        }
+    }
+}
+
 /// The caption line YouTube's captions show now, over the foot of the video.
 struct CaptionOverlay: View {
     let cue: CaptionCue?
@@ -21,7 +37,8 @@ struct CaptionOverlay: View {
     }
 }
 
-/// SponsorBlock's Show Skip Button: the segment playing now, and a tap skips it.
+/// SponsorBlock's Show Skip Button: the segment playing now, and a tap skips it. A SwiftUI
+/// overlay (in line and in the landscape player): Apple's content overlay view takes no touches.
 struct SkipSegmentButton: View {
     let vm: PlaybackViewModel
 
