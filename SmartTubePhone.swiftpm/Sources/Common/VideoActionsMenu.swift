@@ -10,9 +10,14 @@ enum VideoMenuContext: Equatable {
 }
 
 extension View {
-    /// The video's long-press menu, the same items as on Apple TV.
-    func videoMenu(_ video: Video, context: VideoMenuContext = .card()) -> some View {
-        contextMenu { VideoActionsMenu(video: video, context: context) }
+    /// The video's long-press menu, the same items as on Apple TV. A playlist card gets none,
+    /// as on Apple TV: its items would act on the playlist's ID as a video's.
+    @ViewBuilder func videoMenu(_ video: Video, context: VideoMenuContext = .card()) -> some View {
+        if video.isPlaylistCard {
+            self
+        } else {
+            contextMenu { VideoActionsMenu(video: video, context: context) }
+        }
     }
 }
 
