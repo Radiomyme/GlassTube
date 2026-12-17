@@ -42,7 +42,10 @@ struct PhonePlayerView: View {
                 SystemVideoPlayer(session: session)
                     .frame(width: proxy.size.width, height: isLandscape ? proxy.size.height : proxy.size.width * 9 / 16)
                     .background(.black)
-                    .overlay(alignment: .bottomTrailing) { SkipSegmentButton(vm: vm) }
+                    .overlay(alignment: .bottomTrailing) {
+                        // Full screen in landscape: clear of the rounded corners and the camera.
+                        SkipSegmentButton(vm: vm).padding(isLandscape ? proxy.safeAreaInsets : EdgeInsets())
+                    }
                 details(current)
                     .frame(height: isLandscape ? 0 : nil)
                     .opacity(isLandscape ? 0 : 1)
@@ -58,11 +61,11 @@ struct PhonePlayerView: View {
         .environment(\.navigate, NavigateAction { presenter.leave(for: $0) })
         .sheet(isPresented: $showsComments) { CommentsSheet(comments: vm.comments, videoId: current.id) }
         .onAppear {
+            // Brought back from Picture in Picture: AVKit can end its window now.
+            session.finishRestore(true)
             // Back from full screen, or opened again from Picture in Picture: already playing.
             guard !session.hasStarted else { return }
             session.hasStarted = true
-            // Brought back from Picture in Picture: AVKit can end its window now.
-            session.finishRestore(true)
             // Before loading: history, SponsorBlock and the requests need them.
             vm.updateSettings(store.settings)
             applyBackgroundPolicy(store.settings)
@@ -141,6 +144,7 @@ private struct VideoDetails: View {
     let video: Video
     let vm: PlaybackViewModel
     @Environment(\.navigate) private var navigate
+    @Environment(SettingsStore.self) private var store
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -158,12 +162,12 @@ private struct VideoDetails: View {
                 .disabled(vm.currentChannelId == nil)
                 Spacer()
                 if let subscribed = vm.subscribedToCurrentChannel {
-                    let button = Button(subscribed ? "Subscribed" : "Subscribe") { vm.toggleSubscription() }
+                    // Subscribe takes the accent color picked in Settings, as the root's tint.
+                    Button(subscribed ? "Subscribed" : "Subscribe") { vm.toggleSubscription() }
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.capsule)
                         .controlSize(.small)
-                    // Subscribe takes the accent color picked in Settings.
-                    if subscribed { button.tint(Color(.systemGray4)) } else { button }
+                        .tint(subscribed ? Color(.systemGray4) : store.settings.accentColor.color ?? PhoneTheme.accent)
                 }
             }
             if let error = vm.error {
