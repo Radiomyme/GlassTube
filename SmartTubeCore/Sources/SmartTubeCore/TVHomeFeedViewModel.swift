@@ -24,6 +24,9 @@ public final class TVHomeFeedViewModel {
     public private(set) var failedRows: Set<HomeRowKind> = []
     /// The rows being loaded again (`retry`).
     public private(set) var retryingRows: Set<HomeRowKind> = []
+    /// A load is still under way, up to Recommended's last page: an empty Recommended may
+    /// still fill.
+    public private(set) var isFillingRecommended = false
     /// Setting these recomposes the feed only when the value changes: a recompose redraws Home.
     public var enabledRows: Set<HomeRowKind> { didSet { if enabledRows != oldValue { recompose() } } }
     public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
@@ -105,6 +108,9 @@ public final class TVHomeFeedViewModel {
     private var observerTasks: [Task<Void, Never>] = []
     /// `refresh()` calls waiting for the next first paint.
     private var firstPaintWaiters: [CheckedContinuation<Void, Never>] = []
+    /// This device's history was cleared during a load, which may have read it before: the
+    /// load merges it again after its first paint.
+    private var localHistoryClearedWhileLoading = false
 
     public init(
         api: any InnerTubeAPIProtocol,
@@ -153,9 +159,13 @@ public final class TVHomeFeedViewModel {
         // A page still loading for the previous feed must not hold up this one's.
         isLoadingMoreRecommended = false
         isLoading = true
+        isFillingRecommended = true
+        localHistoryClearedWhileLoading = false
+        let generation = loadGeneration
         let signedIn = hasAuthToken
         let api = self.api
         loadTask = Task {
+            defer { if generation == loadGeneration { isFillingRecommended = false } }
             // First paint: subscriptions, recommendations, watch history (what was watched
             // isn't recommended).
             async let subscriptions = signedIn ? Self.subscriptions(api) : []
@@ -188,6 +198,10 @@ public final class TVHomeFeedViewModel {
             isLoading = false
             loadedAt = Date()
             resumeFirstPaintWaiters()
+            if localHistoryClearedWhileLoading {
+                localHistoryClearedWhileLoading = false
+                await mergeLocalHistory(generation: generation)
+            }
             let newestSubs = subs.prefix(3).map { $0.publishedTimeText ?? "?" }.joined(separator: ", ")
             tvHomeLog.notice(
                 "first paint: subs=\(subs.count) (newest: \(newestSubs, privacy: .public)) recs=\(recs.videos.count) history=\(self.sources.history.count) failed=\(self.lastLoadFailed)"
@@ -292,6 +306,7 @@ public final class TVHomeFeedViewModel {
     /// Settings › Clear Watch History: this device's videos leave Continue Watching at once;
     /// the account's stay.
     func localHistoryDidClear() {
+        if isLoading { localHistoryClearedWhileLoading = true }
         guard loadedAt != nil else { return }
         let generation = loadGeneration
         Task { await mergeLocalHistory(generation: generation) }
@@ -358,6 +373,7 @@ public final class TVHomeFeedViewModel {
     public func cancel() {
         loadTask?.cancel()
         observerTasks.forEach { $0.cancel() }
+        isFillingRecommended = false
         resumeFirstPaintWaiters()
     }
 

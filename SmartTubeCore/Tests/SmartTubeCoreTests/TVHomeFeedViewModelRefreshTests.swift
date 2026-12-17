@@ -80,6 +80,55 @@ struct TVHomeFeedViewModelRefreshTests {
         #expect(continueWatching() == ["acc1"])
     }
 
+    @Test("History cleared while a load runs, after it read the history, still leaves Continue Watching")
+    func clearedDuringLoad() async {
+        let mock = mock()
+        let gate = Gate()
+        mock.feedGate = { method, _ in
+            guard method == "fetchSubscriptions" else { return }
+            while !gate.isOpen { await Task.yield() }
+        }
+        let local = LocalVideos(videos: [video("dev1", progress: 0.5)])
+        let vm = TVHomeFeedViewModel(
+            api: mock,
+            localHistory: {
+                local.reads += 1
+                return local.videos
+            })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        await waitForTasks { local.reads == 1 && subscriptionFetches(mock) == 1 }
+
+        local.videos = []
+        vm.localHistoryDidClear()
+        gate.isOpen = true
+        let continueWatching = { vm.feed.rows.first { $0.kind == .continueWatching }?.videos.map(\.id) ?? [] }
+        await waitForTasks { vm.loadedAt != nil && continueWatching() == ["acc1"] }
+
+        #expect(continueWatching() == ["acc1"])
+    }
+
+    @Test("Recommended counts as filling from the load's start until its paging ends")
+    func fillingRecommended() async {
+        let mock = mock()
+        let gate = Gate()
+        mock.feedGate = { method, _ in
+            guard method == "fetchSubscriptions" else { return }
+            while !gate.isOpen { await Task.yield() }
+        }
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        defer { vm.cancel() }
+        #expect(!vm.isFillingRecommended)
+        await vm.updateAuthToken("token")
+        await waitForTasks { subscriptionFetches(mock) == 1 }
+        #expect(vm.isFillingRecommended)
+
+        gate.isOpen = true
+        await waitForTasks { !vm.isFillingRecommended }
+
+        #expect(vm.loadedAt != nil)
+    }
+
     @Test("With one featured video, the others stay in their rows")
     func oneFeatured() async {
         let vm = TVHomeFeedViewModel(api: mock(), localHistory: { [] })
@@ -103,6 +152,7 @@ private final class Gate {
 @MainActor
 private final class LocalVideos {
     var videos: [Video]
+    var reads = 0
 
     init(videos: [Video]) {
         self.videos = videos
