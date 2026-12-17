@@ -7,7 +7,6 @@ specs and research notes are kept locally by the maintainer and are never commit
 | Doc | What it is |
 |---|---|
 | [../README.md](../README.md) | Project overview, features, building |
-| [../.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md) | How to contribute |
 | [../AGENTS.md](../AGENTS.md) | Commands, rules and gotchas for coding agents and contributors |
 | [glossary.md](glossary.md) | Domain glossary |
 | [how-to/run-tests.md](how-to/run-tests.md) | How to run tests, target simulator, one-time setup |

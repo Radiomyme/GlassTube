@@ -1,4 +1,0 @@
-- [ ] `just ci` passes locally
-- [ ] Task/issue: #
-- [ ] Behaviour change? (yes/no) — if yes, which UI tests were run
-- [ ] No secrets, no hand-edited pbxproj

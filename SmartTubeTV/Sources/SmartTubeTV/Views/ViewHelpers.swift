@@ -148,7 +148,6 @@ enum AppSymbol {
     // MARK: - Actions
     static let checkmark = "checkmark"
     static let xmark = "xmark"
-    static let update = "arrow.down.circle"
     static let watchLater = "clock.badge"
     static let addToPlaylist = "rectangle.stack.badge.plus"
     static let subscribe = "person.crop.circle.badge.plus"
@@ -238,18 +237,11 @@ enum AccessibilityID {
     static let settingsHomeRowsLink = "settings.homeRowsLink"
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
-    static let settingsCheckForUpdates = "settings.checkForUpdates"
     static let settingsRunPlaybackCheck = "settings.runPlaybackCheck"
     static func settingsPlaybackCheckFinding(_ title: String) -> String { "settings.playbackCheck.\(title)" }
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
     static let settingsBlockedChannels = "settings.blockedChannels"
     static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }
-
-    // MARK: tvOS updates
-    static let updateTitle = "update.title"
-    static let updateInstall = "update.install"
-    static let updateInstalled = "update.installed"
-    static let updateAddress = "update.address"
 
     // MARK: Player
     static let playerEndScreen = "player.endScreen"

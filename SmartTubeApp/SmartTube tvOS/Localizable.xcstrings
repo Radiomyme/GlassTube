@@ -1350,9 +1350,39 @@
         }
       }
     },
+    "1 Year": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 an"
+          }
+        }
+      }
+    },
     "192.168.1.5": {
       "extractionState": "manual",
       "shouldTranslate": false
+    },
+    "3 Months": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 mois"
+          }
+        }
+      }
+    },
+    "30 Days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 jours"
+          }
+        }
+      }
     },
     "4 – 20 minutes": {
       "comment": "Duration filter option",
@@ -1541,6 +1571,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "以此速度 4K 可能会停下加载；较低画质可流畅播放。"
+          }
+        }
+      }
+    },
+    "7 Days": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 jours"
           }
         }
       }
@@ -2399,6 +2439,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已经在运行？请在 Mac 或 PC 上点按其菜单栏或托盘图标，在设置中打开“Allow LAN Access”，重新启动后再次搜索。"
+          }
+        }
+      }
+    },
+    "Any Time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes dates"
           }
         }
       }

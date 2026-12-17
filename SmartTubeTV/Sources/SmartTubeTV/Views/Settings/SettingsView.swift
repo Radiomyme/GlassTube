@@ -405,7 +405,9 @@ public struct SettingsView: View {
     }
 
     private var appVersion: String {
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
-        return "\(Bundle.main.releaseVersion) (\(build))"
+        let info = Bundle.main
+        let version = info.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let build = info.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "\(version) (\(build))"
     }
 }

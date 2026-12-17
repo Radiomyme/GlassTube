@@ -8,7 +8,8 @@ import SwiftUI
 struct GitHubQRView: View {
     @Environment(\.dismiss) private var dismiss
 
-    private let githubURL = ProjectLinks.page
+    /// The original project, credited in About (GPL-3.0).
+    private let githubURL = "https://github.com/Lacrowx/smarttube-tvos"
 
     var body: some View {
         ZStack(alignment: .topTrailing) {

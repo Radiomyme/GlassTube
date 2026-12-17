@@ -133,11 +133,11 @@ struct TVHomeGridLines: View {
     private var ageMenu: some View {
         Menu {
             Picker("Show Videos From", selection: $age) {
-                ForEach(RecommendedAge.allCases, id: \.self) { Text($0.title).tag($0) }
+                ForEach(RecommendedAge.allCases, id: \.self) { Text(LocalizedStringKey($0.title)).tag($0) }
             }
             .pickerStyle(.inline)
         } label: {
-            Label(age.title, systemImage: AppSymbol.filter)
+            Label(LocalizedStringKey(age.title), systemImage: AppSymbol.filter)
                 .accessibilityIdentifier(AccessibilityID.homeRecommendedAge)
         }
         .buttonStyle(.glass)
