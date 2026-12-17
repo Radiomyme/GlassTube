@@ -21,6 +21,22 @@ final class TVCardPresenter {
 
     var alert: DownloadAlertItem?
     var playlistPicker: PlaylistPickerRequest?
+    /// A short message in the corner ("Saved to Watch Later", "Couldn't reach YouTube"): no
+    /// alert to dismiss, it goes by itself.
+    var notice: TVNotice?
+
+    /// Shows `title` (and `detail` under it) in the corner.
+    func notify(_ title: String, detail: String? = nil, isError: Bool = false) {
+        notice = TVNotice(title: title, detail: detail, isError: isError)
+    }
+}
+
+/// A message `TVNoticeBanner` shows for a few seconds.
+struct TVNotice: Identifiable, Equatable {
+    let id = UUID()
+    let title: String
+    let detail: String?
+    let isError: Bool
 }
 
 extension View {
@@ -30,6 +46,7 @@ extension View {
         return
             self
             .environment(presenter)
+            .overlay(alignment: .topTrailing) { TVNoticeBanner(notice: $presenter.notice) }
             .alert(item: $presenter.alert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }

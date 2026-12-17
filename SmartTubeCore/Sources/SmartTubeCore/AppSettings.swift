@@ -284,8 +284,8 @@ public struct AppSettings: Codable, Equatable {
         hideShorts = false
         hideLiveShorts = false
         hideVideoPremieres = false
-        themeName = .system
-        accentColor = .system
+        themeName = .dark
+        accentColor = .red
         historyState = .enabled
         sponsorBlockEnabled = true
         // Defaults mirror Android's SponsorBlockData.

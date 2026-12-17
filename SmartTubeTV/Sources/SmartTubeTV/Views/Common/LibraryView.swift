@@ -77,7 +77,7 @@ public struct LibraryView: View {
                                 selectedSection = sec
                             }
                         } label: {
-                            Text(sec.title)
+                            Text(LocalizedStringKey(sec.title))
                                 .font(.headline)
                         }
                         .buttonStyle(.tvChip(isSelected: isSelected))

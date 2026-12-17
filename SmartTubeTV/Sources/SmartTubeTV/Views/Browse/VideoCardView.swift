@@ -29,6 +29,7 @@ public struct VideoCardView: View {
 
     @State private var localProgress: Double?
     @FocusState private var isFocused: Bool
+    @Environment(\.homeCardFocus) private var homeCardFocus
 
     private var effectiveProgress: Double? {
         video.resolvedWatchProgress(local: localProgress)
@@ -106,6 +107,10 @@ public struct VideoCardView: View {
         .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
         .onChange(of: isFocused) { _, newValue in
             focusLog.info("[VideoCard] isFocused=\(newValue) id=\(self.video.id)")
+            if newValue, let homeCardFocus {
+                homeCardFocus.video = video
+                homeCardFocus.inRows = true
+            }
         }
         .zIndex(isFocused ? 1 : 0)
     }
@@ -127,13 +132,20 @@ public struct VideoCardView: View {
                         watchProgressBar(progress)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: GlassTubeTheme.cardCorner))
                 .overlay(alignment: .bottomTrailing) {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
                 }
                 .overlay(alignment: .topLeading) {
-                    if video.isLive { liveBadge }
+                    if video.isLive {
+                        liveBadge
+                    } else if video.publishedTimeText?.isRecentPublishedText == true,
+                        (effectiveProgress ?? 0) == 0
+                    {
+                        GlassTubePill(text: String(localized: "New"), emphasized: true)
+                            .padding(10)
+                    }
                 }
                 .overlay(alignment: .topTrailing) {
                     if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
@@ -266,7 +278,7 @@ public struct VideoCardView: View {
                 Rectangle()
                     .fill(Color.black.opacity(0.3))
                 Rectangle()
-                    .fill(Color.red)
+                    .fill(GlassTubeTheme.accent)
                     .frame(width: geo.size.width * fraction)
             }
         }
@@ -303,7 +315,7 @@ public struct VideoCardView: View {
 
     /// "1.2M views · 3 days ago": the age sits with the views, not on the thumbnail.
     private var metadataLine: String {
-        [video.formattedViewCount, uploadDateLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        [video.localizedViewCount, uploadDateLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var uploadDateLabel: String? {
@@ -313,48 +325,21 @@ public struct VideoCardView: View {
             guard let date = video.publishedAt else { return nil }
             let cal = Calendar.current
             if cal.isDateInToday(date) {
-                return "Scheduled: Today, \(Self.timeFormatter.string(from: date))"
+                return String(localized: "Scheduled: Today, \(Self.timeFormatter.string(from: date))")
             }
             if cal.isDateInTomorrow(date) {
-                return "Scheduled: Tomorrow, \(Self.timeFormatter.string(from: date))"
+                return String(localized: "Scheduled: Tomorrow, \(Self.timeFormatter.string(from: date))")
             }
-            return "Scheduled: \(Self.dateTimeFormatter.string(from: date))"
+            return String(localized: "Scheduled: \(Self.dateTimeFormatter.string(from: date))")
         }
-        guard let date = video.publishedAt else { return nil }
-        let now = Date()
-        let elapsed = now.timeIntervalSince(date)
-        if elapsed < 86_400 { return "Today" }
-        let days = Int(elapsed / 86_400)
-        // For recent videos (<7 days) always compute fresh relative label — avoids
-        // showing a stale "2 hours ago" from a cached `publishedTimeText`.
-        if days < 7 { return days == 1 ? "1 day ago" : "\(days) days ago" }
-        // For older videos, prefer the raw API text (e.g. "2 years ago", "3 months ago").
-        // Formatting an approximate publishedAt as "May 12" looks precise but can be weeks off.
-        if let raw = video.publishedTimeText, !raw.isEmpty {
-            let cleaned = raw.replacingOccurrences(
-                of: #"^(Streamed|Premiered|Started)\s+"#,
-                with: "",
-                options: .regularExpression
-            ).trimmingCharacters(in: .whitespaces)
-            if !cleaned.isEmpty { return cleaned }
-        }
-        // Fallback: format the computed Date (exact for RSS feed videos, approximate for others).
-        let sameYear = Calendar.current.component(.year, from: date) == Calendar.current.component(.year, from: now)
-        return sameYear
-            ? date.formatted(.dateTime.month(.abbreviated).day())
-            : date.formatted(.dateTime.month(.abbreviated).year())
+        // In the device's language; the age only, as YouTube gives it ("2 years ago"), since
+        // a calendar date would claim a precision it doesn't have.
+        return video.localizedAge
     }
 
     private var liveBadge: some View {
-        Text("LIVE")
-            .font(.caption2)
-            .fontWeight(.bold)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(.red)
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
-            .padding(4)
+        GlassTubePill(text: String(localized: "Live"), emphasized: true)
+            .padding(10)
     }
 
     /// #39: shown when this video was saved to Watch Later via this app. See

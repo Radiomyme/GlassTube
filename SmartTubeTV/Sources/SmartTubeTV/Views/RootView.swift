@@ -14,14 +14,25 @@ public struct RootView: View {
 
     public init() {}
 
+    /// Nil keeps the system's neutral glass.
+    private var controlTint: Color? {
+        switch store.settings.accentColor {
+        case .system, .red: return nil
+        default: return store.settings.accentColor.color
+        }
+    }
+
     public var body: some View {
         Group {
             MainTVTabView()
                 .tvCardPresenter(cardPresenter, api: api)
-                .tvAppUpdates()
                 .background(TVLongPressScrollStopper())
         }
-        .tint(store.settings.accentColor.color)
+        // GlassTube's near-black page behind every tab, as in Popcorn Time.
+        .background(GlassTubeTheme.background.ignoresSafeArea())
+        // GlassTube's controls are white glass, as in Popcorn Time; the red stays for small
+        // accents (progress, "New"). Another accent chosen in Settings tints the controls.
+        .tint(controlTint)
         .preferredColorScheme(store.settings.themeName.colorScheme)
         // Settings → Display Mode: the TV mode the app asks for, in menus and while playing.
         .onChange(of: store.settings.tvDisplayMode, initial: true) { _, mode in

@@ -7,6 +7,9 @@ struct ShortsCardView: View {
     let video: Video
     let onTap: () -> Void
 
+    @FocusState private var isFocused: Bool
+    @Environment(\.homeCardFocus) private var homeCardFocus
+
     /// Primary thumbnail URL: portrait oardefault.jpg when the API provided one
     /// (reelItemRenderer), landscape thumbnailURL otherwise.
     /// YouTube returns HTTP 200 with a blank black image for oardefault.jpg when
@@ -25,6 +28,10 @@ struct ShortsCardView: View {
             card.hoverEffect(.highlight)
         }
         .buttonStyle(.borderless)
+        .focused($isFocused)
+        .onChange(of: isFocused) { _, focused in
+            if focused { homeCardFocus?.inRows = true }
+        }
         .contextMenu { VideoActionsMenu(video: video, context: .short) }
     }
 
@@ -52,7 +59,7 @@ struct ShortsCardView: View {
                     .padding(8)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: GlassTubeTheme.cardCorner))
         .overlay(alignment: .bottomTrailing) {
             let dur = video.formattedDuration
             if !dur.isEmpty {

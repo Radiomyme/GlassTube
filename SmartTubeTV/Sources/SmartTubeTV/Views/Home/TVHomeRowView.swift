@@ -91,8 +91,8 @@ struct TVHomeRowHeader: View {
     let title: String
 
     var body: some View {
-        Text(title)
-            .font(.title3.weight(.semibold))
+        Text(LocalizedStringKey(title))
+            .font(GlassTubeTheme.Font.sectionTitle)
             .lineLimit(1)
             .padding(.leading, TVHomeRowView.horizontalInset)
             .accessibilityAddTraits(.isHeader)
@@ -154,7 +154,7 @@ struct TVSeeAllCard: View {
 
     var body: some View {
         Button(action: action) {
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: GlassTubeTheme.cardCorner)
                 .fill(.fill.tertiary)
                 .aspectRatio(isPortrait ? 9 / 16 : 16 / 9, contentMode: .fit)
                 .overlay {
@@ -184,7 +184,7 @@ private struct TVPlaylistCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 thumbnail
                     .frame(width: width, height: width * 9 / 16)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: GlassTubeTheme.cardCorner))
                     .hoverEffect(.highlight)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
@@ -217,4 +217,73 @@ private struct TVPlaylistCard: View {
             }
         }
     }
+}
+
+// MARK: - A row that couldn't load
+
+/// In place of a row whose request failed: its title, a short line and Try Again, which loads
+/// that row alone again.
+struct TVHomeFailedRow: View {
+    let kind: HomeRowKind
+    let isRetrying: Bool
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            TVHomeRowHeader(title: String(localized: String.LocalizationValue(kind.settingsTitle)))
+            HStack(spacing: 30) {
+                Image(systemName: AppSymbol.warning)
+                    .font(.system(size: 36, weight: .semibold))
+                    .foregroundStyle(GlassTubeTheme.warning)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("This row couldn't be loaded.")
+                        .font(GlassTubeTheme.Font.bodyEmphasis)
+                    Text("YouTube didn't answer. The rest of Home is up to date.")
+                        .font(.system(size: 24))
+                        .foregroundStyle(GlassTubeTheme.secondaryText)
+                }
+                Spacer(minLength: 30)
+                Button(action: retry) {
+                    if isRetrying {
+                        ProgressView()
+                            .padding(.horizontal, 30)
+                    } else {
+                        Label("Try Again", systemImage: "arrow.clockwise")
+                            .font(GlassTubeTheme.Font.bodyEmphasis)
+                    }
+                }
+                .buttonStyle(.glass)
+                .disabled(isRetrying)
+            }
+            .padding(.horizontal, 40)
+            .padding(.vertical, 30)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 34))
+            .padding(.horizontal, TVHomeRowView.horizontalInset)
+        }
+        .focusSection()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.failedRow.\(kind.rawValue)")
+    }
+}
+
+// MARK: - Focused card
+
+/// Home's: which video card has the focus (the page's backdrop follows it). A reference in the
+/// environment, so the cards don't depend on a closure that changes at every update.
+@MainActor
+@Observable
+final class HomeCardFocus {
+    /// The focused video card's video (kept while the focus is on a Shorts card).
+    var video: Video?
+    /// The focus is in the rows, not in the featured area or the tab bar.
+    var inRows = false
+
+    func reset() {
+        video = nil
+        inRows = false
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var homeCardFocus: HomeCardFocus?
 }

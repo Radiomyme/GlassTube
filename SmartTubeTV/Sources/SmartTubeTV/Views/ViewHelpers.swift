@@ -59,7 +59,7 @@ extension AppSettings.AccentColorChoice {
     public var color: Color? {
         switch self {
         case .system: return nil
-        case .red: return .red
+        case .red: return GlassTubeTheme.accent
         case .orange: return .orange
         case .yellow: return .yellow
         case .green: return .green

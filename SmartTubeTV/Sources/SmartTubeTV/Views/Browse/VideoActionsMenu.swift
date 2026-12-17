@@ -124,7 +124,7 @@ struct VideoActionsMenu: View {
                 case (false, true): String(localized: "Unsubscribed")
                 case (false, false): String(localized: "Could Not Unsubscribe")
                 }
-            showAlert(title, video.channelTitle)
+            showAlert(title, video.channelTitle, isError: !succeeded)
         }
     }
 
@@ -139,7 +139,7 @@ struct VideoActionsMenu: View {
             guard let setVideoId = watchLater.entryToken(for: video, listedInWatchLater: true) else {
                 showAlert(
                     String(localized: "Could Not Remove"),
-                    String(localized: "Missing playlist entry information for \"\(video.title)\"."))
+                    String(localized: "Missing playlist entry information for \"\(video.title)\"."), isError: true)
                 return
             }
             Task {
@@ -150,7 +150,7 @@ struct VideoActionsMenu: View {
                         String(
                             localized: "\"\(video.title)\" was removed from your Watch Later playlist."))
                 } catch {
-                    showAlert(String(localized: "Could Not Remove"), error.localizedDescription)
+                    showAlert(String(localized: "Could Not Remove"), error.localizedDescription, isError: true)
                 }
             }
         } label: {
@@ -167,7 +167,7 @@ struct VideoActionsMenu: View {
                     String(
                         localized: "\"\(video.title)\" was added to your Watch Later playlist."))
             } catch {
-                showAlert(String(localized: "Could Not Save"), error.localizedDescription)
+                showAlert(String(localized: "Could Not Save"), error.localizedDescription, isError: true)
             }
         }
     }
@@ -182,30 +182,39 @@ struct VideoActionsMenu: View {
             onFinished: { result in
                 switch result {
                 case .success(let playlist):
-                    presenter?.alert = DownloadAlertItem(
-                        title: String(localized: "Added to Playlist"),
-                        message: String(
-                            localized: "\"\(video.title)\" was added to \"\(playlist.title)\"."))
+                    presenter?.notify(
+                        String(localized: "Added to Playlist"),
+                        detail: String(localized: "\"\(video.title)\" was added to \"\(playlist.title)\"."))
                 case .failure(let error):
-                    presenter?.alert = DownloadAlertItem(
-                        title: String(localized: "Could Not Update Playlist"),
-                        message: error.localizedDescription)
+                    presenter?.notify(
+                        String(localized: "Could Not Update Playlist"), detail: error.localizedDescription,
+                        isError: true)
                 }
             })
     }
 
     // MARK: - Feedback
 
-    /// Tells YouTube and takes the video off the open feeds.
+    /// Tells YouTube, then takes the video off the open feeds. When YouTube can't be told the
+    /// video stays, and a notice says so: it would come back at the next load anyway.
     private func sendFeedback(_ iconType: String) {
+        let video = video
+        let presenter = presenter
         Task {
-            try? await api.sendFeedback(for: video, iconType: iconType)
-            NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
+            do {
+                try await api.sendFeedback(for: video, iconType: iconType)
+                NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
+                presenter?.notify(String(localized: "Removed from Your Feed"), detail: video.title)
+            } catch {
+                presenter?.notify(
+                    String(localized: "Couldn't Reach YouTube"), detail: error.localizedDescription, isError: true)
+            }
         }
     }
 
-    private func showAlert(_ title: String, _ message: String) {
-        presenter?.alert = DownloadAlertItem(title: title, message: message)
+    /// A notice in the corner rather than an alert to dismiss.
+    private func showAlert(_ title: String, _ message: String, isError: Bool = false) {
+        presenter?.notify(title, detail: message, isError: isError)
     }
 }
 

@@ -13,7 +13,7 @@ struct AppSettingsAppearanceTests {
     @Test("Missing keys fall back to defaults")
     func missingKeysUseDefaults() throws {
         let settings = try decode("{}")
-        #expect(settings.accentColor == .system)
+        #expect(settings.accentColor == .red)
     }
 
     @Test("Accent color round-trips", arguments: AppSettings.AccentColorChoice.allCases)
@@ -24,9 +24,9 @@ struct AppSettingsAppearanceTests {
         #expect(decoded.accentColor == choice)
     }
 
-    @Test("Unknown accent color falls back to system")
+    @Test("Unknown accent color falls back to the default")
     func unknownAccentColor() throws {
-        #expect(try decode(#"{"accentColor": "chartreuse"}"#).accentColor == .system)
+        #expect(try decode(#"{"accentColor": "chartreuse"}"#).accentColor == .red)
     }
 
     @Test("High-res thumbnails default off and decode when present")

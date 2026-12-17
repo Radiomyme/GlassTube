@@ -26,6 +26,12 @@ struct TVHomeView: View {
     @State private var isAtTop = true
     /// A reload the user asked for: shows the Refreshing badge until it finishes.
     @State private var isManualRefresh = false
+    /// The featured video shown.
+    @State private var featuredIndex = 0
+    /// The card the focus is on in the rows; nil while it is in the featured area or the tab bar.
+    @State private var cardFocus = HomeCardFocus()
+    @Namespace private var focusScope
+    private var focusedCardVideo: Video? { cardFocus.inRows ? cardFocus.video : nil }
 
     private static let topID = "tvHome.top"
     /// How far down still counts as the top: the featured card can sit a little below it.
@@ -34,72 +40,95 @@ struct TVHomeView: View {
 
     var body: some View {
         let thumbnails = ThumbnailOptions(store.settings)
-        return ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                // Scroll anchor outside the stack, so the stack spacing doesn't push the
-                // artwork below the top edge.
-                Color.clear.frame(height: 0).id(Self.topID)
-                LazyVStack(alignment: .leading, spacing: 40) {
-                    if !vm.feed.featured.isEmpty {
-                        TVFeaturedView(
-                            items: vm.feed.featured,
-                            onPlay: { play($0) },
-                            onFocusEnter: { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } },
-                            isPaused: player?.video != nil)
-                    }
-                    // Below the featured video, not above it: Down from the tab bar then reaches
-                    // the featured video and the banner in screen order, and the banner is what
-                    // shows below the artwork.
-                    if !auth.isSignedIn {
-                        signInBanner
-                    }
-                    ForEach(vm.feed.rows) { row in
-                        if row.kind == .recommended {
-                            TVHomeGridLines(
-                                row: row,
-                                age: Bindable(store).settings.tvRecommendedAge,
-                                onSelectVideo: { play($0) },
-                                onNearEnd: { vm.loadMoreRecommended() })
-                        } else {
-                            TVHomeRowView(
-                                row: row, thumbnails: thumbnails,
-                                onSelectVideo: { play($0) },
-                                onSelectPlaylist: { navigate?(.playlist(id: $0.id, title: $0.title)) },
-                                onSeeAll: seeAllAction(for: row)
-                            )
-                            .equatable()
+        return ZStack {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    // Scroll anchor outside the stack, so the stack spacing doesn't push the
+                    // artwork below the top edge.
+                    Color.clear.frame(height: 0).id(Self.topID)
+                    LazyVStack(alignment: .leading, spacing: 40) {
+                        if !vm.feed.featured.isEmpty {
+                            TVFeaturedView(
+                                items: vm.feed.featured,
+                                index: $featuredIndex,
+                                onPlay: { play($0) },
+                                onFocusEnter: {
+                                    cardFocus.reset()
+                                    withAnimation { proxy.scrollTo(Self.topID, anchor: .top) }
+                                },
+                                isPaused: player?.video != nil || cardFocus.inRows,
+                                focusScope: focusScope)
+                        }
+                        // Below the featured video, not above it: Down from the tab bar then reaches
+                        // the featured video and the banner in screen order, and the banner is what
+                        // shows below the artwork.
+                        if !auth.isSignedIn {
+                            signInBanner
+                        }
+                        ForEach(HomeRowKind.allCases.filter { failedRowShown($0) }, id: \.self) { kind in
+                            TVHomeFailedRow(
+                                kind: kind, isRetrying: vm.retryingRows.contains(kind),
+                                retry: { vm.retry(kind) })
+                        }
+                        ForEach(vm.feed.rows) { row in
+                            if row.kind == .recommended {
+                                TVHomeGridLines(
+                                    row: row,
+                                    age: Bindable(store).settings.tvRecommendedAge,
+                                    onSelectVideo: { play($0) },
+                                    onNearEnd: { vm.loadMoreRecommended() })
+                            } else {
+                                TVHomeRowView(
+                                    row: row, thumbnails: thumbnails,
+                                    onSelectVideo: { play($0) },
+                                    onSelectPlaylist: { navigate?(.playlist(id: $0.id, title: $0.title)) },
+                                    onSeeAll: seeAllAction(for: row)
+                                )
+                                .equatable()
+                            }
                         }
                     }
+                    .padding(.bottom, 60)
+                    .environment(\.homeCardFocus, cardFocus)
+                    .focusScope(focusScope)
                 }
-                .padding(.bottom, 60)
-            }
-            // The featured artwork runs under the glass tab bar.
-            .ignoresSafeArea(edges: [.horizontal, .top])
-            .accessibilityIdentifier(AccessibilityID.homeFeed)
-            .overlay { emptyState }
-            .overlay(alignment: .top) { refreshingBadge }
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top < Self.atTopTolerance
-            } action: { _, atTop in
-                isAtTop = atTop
-            }
-            // Like the Apple TV app: the first click goes back to the top, a click at the top
-            // reloads (tvOS has no pull-to-refresh).
-            .onReceive(NotificationCenter.default.publisher(for: .tvHomeTabReselected)) { _ in
-                if isAtTop {
-                    isManualRefresh = true
-                    vm.load()
-                } else {
-                    withAnimation { proxy.scrollTo(Self.topID, anchor: .top) }
+                // The featured artwork runs under the glass tab bar.
+                .ignoresSafeArea(edges: [.horizontal, .top])
+                .accessibilityIdentifier(AccessibilityID.homeFeed)
+                .overlay { emptyState }
+                .overlay(alignment: .top) { refreshingBadge }
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top < Self.atTopTolerance
+                } action: { _, atTop in
+                    isAtTop = atTop
+                }
+                // Like the Apple TV app: the first click goes back to the top, a click at the top
+                // reloads (tvOS has no pull-to-refresh).
+                .onReceive(NotificationCenter.default.publisher(for: .tvHomeTabReselected)) { _ in
+                    if isAtTop {
+                        isManualRefresh = true
+                        vm.load()
+                    } else {
+                        withAnimation { proxy.scrollTo(Self.topID, anchor: .top) }
+                    }
+                }
+                // A first paint can take well under a second: keep the badge up long enough to read.
+                .task(id: isManualRefresh && !vm.isLoading) {
+                    guard isManualRefresh, !vm.isLoading else { return }
+                    try? await Task.sleep(for: Self.refreshBadgeMinimum)
+                    guard !Task.isCancelled else { return }
+                    withAnimation { isManualRefresh = false }
                 }
             }
-            // A first paint can take well under a second: keep the badge up long enough to read.
-            .task(id: isManualRefresh && !vm.isLoading) {
-                guard isManualRefresh, !vm.isLoading else { return }
-                try? await Task.sleep(for: Self.refreshBadgeMinimum)
-                guard !Task.isCancelled else { return }
-                withAnimation { isManualRefresh = false }
-            }
+        }
+        // Behind everything, the tab bar too: the artwork reaches the top of the screen.
+        .background {
+            TVHomeBackdrop(video: backdropVideo, dimmed: cardFocus.inRows)
+                .ignoresSafeArea()
+        }
+        .onChange(of: isAtTop) { _, atTop in
+            // Back at the top (Menu, or Up past the first row): the featured video again.
+            if atTop { cardFocus.reset() }
         }
         .sheet(isPresented: $showSignIn) { SignInView() }
         .task(id: auth.accessToken) {
@@ -124,19 +153,39 @@ struct TVHomeView: View {
 
     // MARK: - Pieces
 
+    /// Behind the page: the focused card's artwork in the rows, the featured video's above them.
+    private var backdropVideo: Video? {
+        if let focusedCardVideo { return focusedCardVideo }
+        let featured = vm.feed.featured
+        guard !featured.isEmpty else { return nil }
+        return featured[min(featuredIndex, featured.count - 1)].video
+    }
+
+    /// A row the user wants whose request failed, and isn't there: a Try Again card instead.
+    private func failedRowShown(_ kind: HomeRowKind) -> Bool {
+        guard vm.failedRows.contains(kind), vm.enabledRows.contains(kind) else { return false }
+        if kind == .shorts, vm.hideShorts { return false }
+        // Recommended failing with nothing else on Home is the page's own empty state.
+        if kind == .recommended, vm.feed.rows.isEmpty, vm.feed.featured.isEmpty { return false }
+        return !vm.feed.rows.contains { $0.kind == kind }
+    }
+
     private var signInBanner: some View {
         HStack(spacing: 24) {
             Image(systemName: AppSymbol.personCircleQuestion)
-                .font(.title)
+                .font(.system(size: 34))
             Text("Sign in to see your subscriptions, history and playlists.")
-                .font(.headline)
+                .font(.system(size: 26, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Spacer()
             Button("Sign In") { showSignIn = true }
-                .primaryActionButtonStyle()
+                .buttonStyle(GlassTubePrimaryButtonStyle())
         }
-        .padding(.horizontal, 40)
-        .padding(.vertical, 24)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32))
+        .padding(.leading, 34)
+        .padding(.trailing, 16)
+        .padding(.vertical, 14)
+        .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, TVHomeRowView.horizontalInset)
         // Without featured videos (still loading, or none), the banner is first: below the tab bar.
         .padding(.top, vm.feed.featured.isEmpty ? 140 : 0)

@@ -20,13 +20,15 @@ struct GitHubQRView: View {
                         .font(.system(size: 56))
                         .foregroundStyle(.white)
 
-                    Text("SmartTube on GitHub")
+                    Text("Based on SmartTube")
                         .font(.largeTitle).fontWeight(.bold)
 
-                    Text("Scan the QR code with your phone to view the project on GitHub.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    Text(
+                        "GlassTube is a modified version of SmartTube, free software under the GPL-3.0 licence. Scan the code to see the original project on GitHub."
+                    )
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                 }
 
                 QRCodeView(content: githubURL)
@@ -169,7 +171,6 @@ extension SettingsView {
             case .playbackCheck:
                 PlaybackCheckSections()
             case .about:
-                TVUpdatesSection()
                 aboutSection
             }
         }

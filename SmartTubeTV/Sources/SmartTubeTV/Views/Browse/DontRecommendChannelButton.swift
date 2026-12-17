@@ -14,6 +14,7 @@ struct DontRecommendChannelButton: View {
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
+    @Environment(TVCardPresenter.self) private var presenter: TVCardPresenter?
 
     var body: some View {
         if let channelId = VideoChannelStore.shared.channelId(of: video) {
@@ -24,8 +25,26 @@ struct DontRecommendChannelButton: View {
                 // The feeds go by the video's own channel ID, which a looked-up channel isn't.
                 NotificationCenter.default.post(
                     name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
-                guard authService.isSignedIn else { return }
-                Task { try? await api.sendFeedback(for: video, iconType: "BLOCK_CHANNEL") }
+                let presenter = presenter
+                let channel = video.channelTitle
+                guard authService.isSignedIn else {
+                    presenter?.notify(String(localized: "Channel Hidden"), detail: channel)
+                    return
+                }
+                // The channel is hidden here whatever YouTube answers; a notice says when YouTube
+                // itself couldn't be told, so it may still recommend the channel elsewhere.
+                let video = video
+                Task {
+                    do {
+                        try await api.sendFeedback(for: video, iconType: "BLOCK_CHANNEL")
+                        presenter?.notify(String(localized: "Channel Hidden"), detail: channel)
+                    } catch {
+                        presenter?.notify(
+                            String(localized: "Channel Hidden Here Only"),
+                            detail: String(localized: "YouTube couldn't be told: \(error.localizedDescription)"),
+                            isError: true)
+                    }
+                }
             } label: {
                 Label("Don't Recommend Channel", systemImage: AppSymbol.blockChannel)
             }

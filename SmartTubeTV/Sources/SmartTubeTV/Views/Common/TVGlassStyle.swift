@@ -7,9 +7,10 @@ import SwiftUI
 // lifts).
 
 extension View {
-    /// The main action of a screen or empty state (Sign In, Retry, Refresh, Search).
+    /// The main action of a screen or empty state (Sign In, Retry, Refresh, Search): glass at
+    /// rest, solid white once focused.
     @ViewBuilder func primaryActionButtonStyle() -> some View {
-        buttonStyle(.glassProminent)
+        buttonStyle(GlassTubePrimaryButtonStyle())
     }
 
     /// A secondary action next to content (Follow, Cancel).
@@ -30,11 +31,8 @@ struct TVChipButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         // `GlassButtonStyle(_ glass:)` (one style with a tint) needs tvOS 26.1.
         if isSelected {
-            // The system accent on tvOS is neutral, which makes prominent glass look like
-            // plain glass; fall back to YouTube red.
-            Button(configuration)
-                .buttonStyle(.glassProminent)
-                .tint(store.settings.accentColor.color ?? .red)
+            // The selected chip is solid white, like the selected tab of the tab bar.
+            Button(configuration).buttonStyle(GlassTubeSelectedChipStyle())
         } else {
             Button(configuration).buttonStyle(.glass)
         }

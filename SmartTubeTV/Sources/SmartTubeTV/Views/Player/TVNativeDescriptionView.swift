@@ -78,8 +78,8 @@ private struct TVNativeDescriptionHeader: View {
     private var published: String? {
         guard !isLive else { return nil }
         let current = vm.currentVideo
-        if let text = current?.publishedTimeText, !text.isEmpty { return text }
-        return (current?.publishedAt ?? vm.publishedAt).flatMap { VideoAge.label(publishedAt: $0) }
+        if let age = current?.localizedAge { return age }
+        return vm.publishedAt.flatMap { VideoAge.label(publishedAt: $0) }
     }
 }
 

@@ -101,7 +101,7 @@ private struct TVRelatedCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                    let views = video.formattedViewCount
+                    let views = video.localizedViewCount
                     if !views.isEmpty {
                         Text(views)
                             .font(.caption2)
