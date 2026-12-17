@@ -5,17 +5,20 @@ import SwiftUI
 /// they scroll; the filters (sort, upload date, type, length) are in the toolbar.
 struct PhoneSearchView: View {
     private static let historySuggestionCount = 5
+    /// Channel and Playlist are left out: the search keeps only videos, so they found nothing.
+    private static let videoTypes: [SearchFilter.VideoType] = [.any, .video, .movie]
 
     @Environment(SearchViewModel.self) private var search
     @Environment(SettingsStore.self) private var store
+    @State private var isSearchPresented = false
 
     var body: some View {
         @Bindable var search = search
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if !activeFilters.isEmpty { activeFilterChips }
-                if search.results.isEmpty && !search.isLoading {
-                    recentSearches
+                if search.displayedResults.isEmpty && !search.isLoading {
+                    if !showsSearchStatus { recentSearches }
                 } else {
                     VideoFeed(videos: search.displayedResults, onNearEnd: { search.loadMore() })
                 }
@@ -23,11 +26,23 @@ struct PhoneSearchView: View {
             .padding(.vertical, 8)
         }
         .overlay {
-            if search.isLoading && search.results.isEmpty { ProgressView() }
+            if search.isLoading && search.results.isEmpty {
+                ProgressView()
+            } else if showsSearchStatus {
+                FeedStatus(
+                    isLoading: false, isEmpty: true, error: search.error, emptyTitle: "No Results",
+                    emptySymbol: AppSymbol.search
+                ) { search.search() }
+            }
         }
         .navigationTitle("Search")
         .toolbar { filterMenu }
-        .searchable(text: $search.query, prompt: "Search YouTube")
+        .searchable(text: $search.query, isPresented: $isSearchPresented, prompt: "Search YouTube")
+        // Opening the tab to type: the field takes the keyboard. Coming back to results leaves
+        // them in view.
+        .onAppear {
+            if search.query.isEmpty, search.results.isEmpty, !search.isLoading { isSearchPresented = true }
+        }
         .searchSuggestions {
             ForEach(suggestions, id: \.self) { suggestion in
                 Label(suggestion, systemImage: AppSymbol.search).searchCompletion(suggestion)
@@ -39,6 +54,15 @@ struct PhoneSearchView: View {
         .onChange(of: FeedFilter(store.settings, for: .search), initial: true) { _, filter in
             search.feedFilter = filter
         }
+    }
+
+    /// The search in the field ran and shows nothing (it failed, or found nothing): its error
+    /// or "No Results", not the recent searches, which would read as if it never ran.
+    private var showsSearchStatus: Bool {
+        guard let searched = search.searchedQuery, !search.isLoading, search.displayedResults.isEmpty else {
+            return false
+        }
+        return search.query.trimmingCharacters(in: .whitespaces) == searched
     }
 
     /// While the field is empty, the recent searches first.
@@ -73,7 +97,7 @@ struct PhoneSearchView: View {
         Menu("Filters", systemImage: AppSymbol.filter) {
             filterPicker("Sort by", \.sortOrder, SearchFilter.SortOrder.allCases, label: \.label)
             filterPicker("Upload date", \.uploadDate, SearchFilter.UploadDate.allCases, label: \.label)
-            filterPicker("Type", \.type, SearchFilter.VideoType.allCases, label: \.label)
+            filterPicker("Type", \.type, Self.videoTypes, label: \.label)
             filterPicker("Duration", \.duration, SearchFilter.Duration.allCases, label: \.label)
         }
     }

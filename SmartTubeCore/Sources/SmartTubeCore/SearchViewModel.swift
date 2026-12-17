@@ -31,6 +31,9 @@ public final class SearchViewModel {
     private var searchGeneration = 0
     /// What the results shown or loading are for, and when that search started.
     private var searched: StartedSearch?
+    /// The query of the last search run (submitted or refiltered), `nil` before any: a view
+    /// tells "searched and found nothing" from "not searched yet" with it.
+    public var searchedQuery: String? { searched?.query }
     /// Submitting a query runs it again moments after the typing debounce did, or the other way
     /// round. A repeat within this window keeps the results; a later one refreshes them.
     private static let repeatWindow: TimeInterval = 5 * 60
@@ -113,22 +116,31 @@ public final class SearchViewModel {
         history = await historyStore.all
     }
 
+    /// Searches again with `newFilter`. With the field cleared, the search on screen is run
+    /// again and its query put back, so the results and the filter chips always match.
     public func applyFilter(_ newFilter: SearchFilter) {
         filter = newFilter
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        searched = StartedSearch(query: query.trimmingCharacters(in: .whitespaces), filter: filter, startedAt: Date())
+        var trimmed = query.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty, let previous = searched?.query {
+            query = previous
+            trimmed = previous
+        }
+        guard !trimmed.isEmpty else { return }
+        searched = StartedSearch(query: trimmed, filter: filter, startedAt: Date())
         results = []
         nextPageToken = nil
         searchTask?.cancel()
         searchGeneration += 1
-        searchTask = Task { await performSearch(query: query, filter: filter) }
+        searchTask = Task { await performSearch(query: trimmed, filter: filter) }
     }
 
     public func loadMore() {
         guard let token = nextPageToken, !isLoading else { return }
         // Set before the task runs: the grid's last two lines can both ask in one layout pass.
         isLoading = true
-        searchTask = Task { await performSearch(query: query, continuationToken: token, filter: filter) }
+        // The search shown, not the field: it may have been cleared or edited since.
+        let shownQuery = searched?.query ?? query
+        searchTask = Task { await performSearch(query: shownQuery, continuationToken: token, filter: filter) }
     }
 
     /// Fetches a page of results, and the next one while a page adds no shown result, up to
