@@ -322,6 +322,8 @@ extension InnerTubeAPI {
     /// Each item carries a `title` text object and either
     ///   - `onTap.watchEndpoint.startTimeSeconds` (Int) — preferred, or
     ///   - `timeDescription` text object — fallback (parsed via `parseDuration`).
+    /// The same chapters can come in two panels (the description's and the chapters'): each
+    /// is kept once.
     nonisolated func parseChapters(from json: [String: Any]) -> [Chapter] {
         let renderers = JSONSearch.allDictionaries(forKey: "macroMarkersListItemRenderer", in: json, maxDepth: 50)
         let chapters = renderers.compactMap { renderer -> Chapter? in
@@ -345,7 +347,9 @@ extension InnerTubeAPI {
             }()
             return startTime.map { Chapter(title: title, startTime: $0) }
         }
-        return chapters.sorted { $0.startTime < $1.startTime }
+        var seen = Set<String>()
+        let unique = chapters.filter { seen.insert("\($0.startTime)|\($0.title)").inserted }
+        return unique.sorted { $0.startTime < $1.startTime }
     }
 
     /// Finds the comments continuation token inside the `engagementPanels` of a
