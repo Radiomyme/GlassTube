@@ -39,7 +39,10 @@ struct PhoneRootView: View {
                 .environment(player)
         }
         .onAppear {
-            player.leaveForRoute = { route in paths[selection, default: []].append(route) }
+            // The page under the player may already be that page (a video from its channel).
+            player.leaveForRoute = { route in
+                if paths[selection]?.last != route { paths[selection, default: []].append(route) }
+            }
         }
     }
 

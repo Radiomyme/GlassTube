@@ -22,8 +22,11 @@ extension EnvironmentValues {
 extension View {
     /// The pages of one tab's `NavigationStack`, and `navigate` for its screens. Pushed pages
     /// get `navigate` again: they take the stack's environment, not the root's.
+    /// A page already on top (Open Channel on one of the channel's own videos) isn't pushed again.
     func phoneRoutes(_ path: Binding<[PhoneRoute]>) -> some View {
-        let navigate = NavigateAction { path.wrappedValue.append($0) }
+        let navigate = NavigateAction { route in
+            if path.wrappedValue.last != route { path.wrappedValue.append(route) }
+        }
         return
             self
             .navigationDestination(for: PhoneRoute.self) { route in
