@@ -80,7 +80,7 @@ extension InnerTubeAPI {
 
     /// Whether `tile` is a video or a Short (TV tiles for Shorts use TILE_CONTENT_TYPE_REEL).
     /// Ads and other tile types are dropped, logged.
-    private nonisolated static func isVideoTile(_ tile: [String: Any]) -> Bool {
+    nonisolated private static func isVideoTile(_ tile: [String: Any]) -> Bool {
         let contentType = tile["contentType"] as? String
         if contentType == "TILE_CONTENT_TYPE_VIDEO" || contentType == "TILE_CONTENT_TYPE_REEL" { return true }
         if let contentType {
@@ -92,7 +92,7 @@ extension InnerTubeAPI {
     /// The playlist-entry token, not the video ID: removal from Watch Later needs it. TV tiles
     /// only nest it as `playlistSetVideoId`, else it is searched for in the tile (Watch Later
     /// tiles may not name a playlist).
-    private nonisolated static func tileEntryToken(
+    nonisolated private static func tileEntryToken(
         _ tile: [String: Any], watchEndpoint: [String: Any]?, reelWatchEndpoint: [String: Any]?
     ) -> String? {
         watchEndpoint?["playlistSetVideoId"] as? String
@@ -102,7 +102,7 @@ extension InnerTubeAPI {
 
     /// The text of the first item of the first metadata line, best effort: Android's
     /// TileItem.getUserName() returns null.
-    private nonisolated func tileChannelTitle(_ tileMetadata: [String: Any]?) -> String {
+    nonisolated private func tileChannelTitle(_ tileMetadata: [String: Any]?) -> String {
         let firstLine = (tileMetadata?["lines"] as? [[String: Any]])?.first
         let firstItem = ((firstLine?["lineRenderer"] as? [String: Any])?["items"] as? [[String: Any]])?.first
         guard let text = (firstItem?["lineItemRenderer"] as? [String: Any])?["text"] as? [String: Any] else {
@@ -111,6 +111,7 @@ extension InnerTubeAPI {
         return extractText(text) ?? ""
     }
 
+    // swiftlint:disable function_parameter_count - a private helper with one caller
     /// Whether a tile is a Short. Its style TILE_STYLE_YTLR_SHORTS says so (Android:
     /// TileItem.isShorts()); so does any of these, for tiles without it:
     ///  • a reelWatchEndpoint: definitive for Shorts tiles with neither that style nor the
@@ -124,10 +125,11 @@ extension InnerTubeAPI {
     ///    counts only within the maximum Shorts length (`ShortsLength`), or with no length;
     ///  • a portrait thumbnail within that length: Shorts are 9:16, while news and sports clips
     ///    are always landscape.
-    private nonisolated static func isShortTile(
+    nonisolated private static func isShortTile(
         _ tile: [String: Any], videoId: String, hasReelEndpoint: Bool, watchEndpoint: [String: Any]?,
         timeStatusStyles: [String], thumbnails: [[String: Any]]?, duration: TimeInterval?
     ) -> Bool {
+        // swiftlint:enable function_parameter_count
         let tileStyle = tile["style"] as? String
         let isVerticalThumbnail = hasPortraitThumbnail(in: thumbnails)
         let ustreamerConfig = watchEndpoint?["ustreamerConfig"] as? String
@@ -150,20 +152,22 @@ extension InnerTubeAPI {
 
     /// The published date in the secondary lines, best effort: a relative one ("2 years ago"),
     /// or a scheduled one ("Scheduled for 5/27/26, 4:00 PM"), which makes the video upcoming.
-    private nonisolated func tilePublishedDate(
+    nonisolated private func tilePublishedDate(
         in secondaryLineItems: [[String: Any]], videoId: String
-    ) -> (date: Date?, text: String?, isUpcoming: Bool) {
+    ) -> TilePublishedDate {
         for item in secondaryLineItems {
             guard let text = item["text"] as? [String: Any], let line = extractText(text) else { continue }
             if let date = parseRelativeDate(line) {
                 tubeLog.debug(
                     "tileRenderer id=\(videoId, privacy: .public) publishedTimeText='\(line, privacy: .public)'")
-                return (date, spellingOutRelativeDate(line), false)
+                return TilePublishedDate(date: date, text: spellingOutRelativeDate(line), isUpcoming: false)
             }
-            if let date = parseScheduledDate(line) { return (date, line, true) }
+            if let date = parseScheduledDate(line) {
+                return TilePublishedDate(date: date, text: line, isUpcoming: true)
+            }
         }
         tubeLog.debug("tileRenderer id=\(videoId, privacy: .public) publishedTimeText=nil (no date in tileMetadata)")
-        return (nil, nil, false)
+        return TilePublishedDate(date: nil, text: nil, isUpcoming: false)
     }
 
     /// Whether a tile is membership-gated: YouTube shows these in home, subscriptions and
@@ -172,7 +176,7 @@ extension InnerTubeAPI {
     ///  2. a metadataBadgeRenderer with the MEMBERS_ONLY icon or a "member" label among the
     ///     metadata badges;
     ///  3. "Members only" on a secondary line, for locales that translate the badge label.
-    private nonisolated func isMembersOnlyTile(
+    nonisolated private func isMembersOnlyTile(
         overlays: [[String: Any]]?, tileMetadata: [String: Any]?, secondaryLineItems: [[String: Any]]
     ) -> Bool {
         if isMembersOnlyVideo(overlays: overlays, badges: tileMetadata?["badges"] as? [[String: Any]]) { return true }
@@ -198,7 +202,7 @@ extension InnerTubeAPI {
 
     /// `reelWatchEndpoint` or `watchEndpoint` (`key`) in the first source that has it, directly
     /// or under its `innertubeCommand`.
-    private nonisolated static func nestedEndpoint(_ key: String, in sources: [[String: Any]?]) -> [String: Any]? {
+    nonisolated private static func nestedEndpoint(_ key: String, in sources: [[String: Any]?]) -> [String: Any]? {
         for source in sources {
             if let ep = source?[key] as? [String: Any] { return ep }
             if let inner = source?["innertubeCommand"] as? [String: Any],
@@ -246,4 +250,11 @@ extension InnerTubeAPI {
                 .compactMap { dict[$0] as? String }.first { !$0.isEmpty }
         }
     }
+}
+
+/// A tile's published date: when, the text shown for it, and whether it is still to come.
+struct TilePublishedDate {
+    let date: Date?
+    let text: String?
+    let isUpcoming: Bool
 }

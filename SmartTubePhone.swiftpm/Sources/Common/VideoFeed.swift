@@ -48,10 +48,14 @@ struct ShortsGrid: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 10)], spacing: 10) {
             ForEach(videos, id: \.gridID) { video in
-                Button { player.playShorts(videos, startingAt: video) } label: { ShortCard(video: video) }
-                    .buttonStyle(.plain)
-                    .videoMenu(video, context: .short)
-                    .onAppear { if video.gridID == videos.last?.gridID { onNearEnd?() } }
+                Button {
+                    player.playShorts(videos, startingAt: video)
+                } label: {
+                    ShortCard(video: video)
+                }
+                .buttonStyle(.plain)
+                .videoMenu(video, context: .short)
+                .onAppear { if video.gridID == videos.last?.gridID { onNearEnd?() } }
             }
         }
         .padding(.horizontal)

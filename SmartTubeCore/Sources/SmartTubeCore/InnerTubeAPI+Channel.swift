@@ -237,12 +237,10 @@ extension InnerTubeAPI {
         var seen = Set<String>()
         var firstEntryDumped = false
 
-        JSONSearch.walk(
-            json, maxDepth: 50,
-            onDepthLimit: {
-                tubeLog.warning("parseGuideChannels: walk depth limit (50) reached — skipping subtree")
-            }
-        ) { dict in
+        let onDepthLimit = {
+            tubeLog.warning("parseGuideChannels: walk depth limit (50) reached — skipping subtree")
+        }
+        JSONSearch.walk(json, maxDepth: 50, onDepthLimit: onDepthLimit) { dict in
             guard let entry = dict["guideEntryRenderer"] as? [String: Any] else { return .descend }
             let browseEndpoint =
                 (entry["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any]
@@ -360,12 +358,10 @@ extension InnerTubeAPI {
         }
 
         var tileDumped = false
-        JSONSearch.walk(
-            json, maxDepth: 50,
-            onDepthLimit: {
-                tubeLog.warning("parseSubscribedChannels: walk depth limit (50) reached — skipping subtree")
-            }
-        ) { dict in
+        let onDepthLimit = {
+            tubeLog.warning("parseSubscribedChannels: walk depth limit (50) reached — skipping subtree")
+        }
+        JSONSearch.walk(json, maxDepth: 50, onDepthLimit: onDepthLimit) { dict in
             guard let tile = dict["tileRenderer"] as? [String: Any] else { return .descend }
             // Dump the first tile to reveal its full structure
             if !tileDumped {

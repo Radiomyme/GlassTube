@@ -100,8 +100,12 @@ struct PhoneLibraryView: View {
         if section == .channels {
             LazyVStack(spacing: 0) {
                 ForEach(vm.channels) { channel in
-                    Button { navigate(.channel(id: channel.id)) } label: { ChannelRow(channel: channel) }
-                        .buttonStyle(.plain)
+                    Button {
+                        navigate(.channel(id: channel.id))
+                    } label: {
+                        ChannelRow(channel: channel)
+                    }
+                    .buttonStyle(.plain)
                     Divider().padding(.leading, 76)
                 }
             }

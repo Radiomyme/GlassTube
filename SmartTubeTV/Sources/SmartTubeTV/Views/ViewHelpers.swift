@@ -80,6 +80,8 @@ enum AccessibilityID {
     static let homeSignInBanner = "home.signInBanner"
     static let homeRecommendedAge = "home.recommendedAge"
     static func homeRow(_ rowId: String) -> String { "home.row.\(rowId)" }
+    static func homeFailedRow(_ rowKind: String) -> String { "home.failedRow.\(rowKind)" }
+    static let notice = "app.notice"
 
     // MARK: Search
     static let searchResults = "search.results"

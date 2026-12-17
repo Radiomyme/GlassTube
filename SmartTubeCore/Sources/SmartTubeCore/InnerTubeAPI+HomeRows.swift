@@ -35,12 +35,12 @@ extension InnerTubeAPI {
         "adBreakServiceRenderer", "movingThumbnailRenderer",
     ]
 
-    private nonisolated static func isAd(_ keys: [String]) -> Bool {
+    nonisolated private static func isAd(_ keys: [String]) -> Bool {
         keys.contains { adRendererKeys.contains($0) }
     }
 
     /// `object` as JSON for the log, cut at 2000 characters.
-    private nonisolated static func logDump(_ object: Any) -> String {
+    nonisolated private static func logDump(_ object: Any) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]),
             let json = String(data: data, encoding: .utf8)
         else { return "<unserializable>" }
@@ -133,7 +133,7 @@ extension InnerTubeAPI {
 
     /// The videos of a shelf's items, in order, skipping ads. An unknown richItemRenderer is
     /// logged, to add its key to the ad list if it is one, and walked into.
-    private nonisolated func shelfVideos(in object: Any, depth: Int) -> [Video] {
+    nonisolated private func shelfVideos(in object: Any, depth: Int) -> [Video] {
         guard depth < 50 else {
             tubeLog.warning("walkShelfContents: depth limit (50) reached — skipping subtree")
             return []

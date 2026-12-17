@@ -10,10 +10,14 @@ struct PhoneSettingsView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink { AccountSettings() } label: {
+                NavigationLink {
+                    AccountSettings()
+                } label: {
                     Label {
                         VStack(alignment: .leading) {
-                            Text(auth.isSignedIn ? auth.accountName ?? String(localized: "Account") : String(localized: "Account"))
+                            Text(
+                                auth.isSignedIn
+                                    ? auth.accountName ?? String(localized: "Account") : String(localized: "Account"))
                             if !auth.isSignedIn {
                                 Text("Not signed in").font(.caption).foregroundStyle(.secondary)
                             }
@@ -24,18 +28,38 @@ struct PhoneSettingsView: View {
                 }
             }
             Section {
-                NavigationLink { HomeAndFeedsSettings() } label: { Label("Home & Feeds", systemImage: AppSymbol.home) }
-                NavigationLink { PlayerSettings() } label: { Label("Player", systemImage: AppSymbol.tvPlay) }
-                NavigationLink { SponsorBlockSettings() } label: {
+                NavigationLink {
+                    HomeAndFeedsSettings()
+                } label: {
+                    Label("Home & Feeds", systemImage: AppSymbol.home)
+                }
+                NavigationLink {
+                    PlayerSettings()
+                } label: {
+                    Label("Player", systemImage: AppSymbol.tvPlay)
+                }
+                NavigationLink {
+                    SponsorBlockSettings()
+                } label: {
                     Label("SponsorBlock & DeArrow", systemImage: AppSymbol.skipSegment)
                 }
-                NavigationLink { InterfaceSettings() } label: { Label("Interface", systemImage: AppSymbol.appearance) }
+                NavigationLink {
+                    InterfaceSettings()
+                } label: {
+                    Label("Interface", systemImage: AppSymbol.appearance)
+                }
             }
             Section {
-                NavigationLink { PlaybackCheckSettings() } label: {
+                NavigationLink {
+                    PlaybackCheckSettings()
+                } label: {
                     Label("Playback Check", systemImage: AppSymbol.playbackCheck)
                 }
-                NavigationLink { AboutSettings() } label: { Label("About", systemImage: AppSymbol.info) }
+                NavigationLink {
+                    AboutSettings()
+                } label: {
+                    Label("About", systemImage: AppSymbol.info)
+                }
             }
         }
         .navigationTitle("Settings")
@@ -57,7 +81,9 @@ private struct AccountSettings: View {
                         ChannelAvatar(url: auth.accountAvatarURL, size: 56)
                         Text(auth.accountName ?? String(localized: "Unknown")).font(.headline)
                     }
-                    NavigationLink { ChannelSwitcher() } label: {
+                    NavigationLink {
+                        ChannelSwitcher()
+                    } label: {
                         LabeledContent("Channel", value: auth.activeChannel?.name ?? "")
                     }
                 }
@@ -145,7 +171,11 @@ private struct InterfaceSettings: View {
             }
             Picker("Accent Color", selection: $store.settings.accentColor) {
                 ForEach(AppSettings.AccentColorChoice.allCases, id: \.self) { choice in
-                    Label { Text(choice.displayName) } icon: { choice.swatch }.tag(choice)
+                    Label {
+                        Text(choice.displayName)
+                    } icon: {
+                        choice.swatch
+                    }.tag(choice)
                 }
             }
             Toggle("Compact Thumbnails", isOn: $store.settings.compactThumbnails)
@@ -172,7 +202,9 @@ private struct PlaybackCheckSettings: View {
                     LabeledContent {
                         if model.network == .running { ProgressView() }
                     } label: {
-                        Label(model.network == .idle ? "Check YouTube" : "Check Again", systemImage: AppSymbol.playbackCheck)
+                        Label(
+                            model.network == .idle ? "Check YouTube" : "Check Again",
+                            systemImage: AppSymbol.playbackCheck)
                     }
                 }
                 .disabled(model.network == .running)

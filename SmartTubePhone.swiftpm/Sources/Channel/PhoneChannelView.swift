@@ -93,7 +93,9 @@ struct PhoneChannelView: View {
         if auth.isSignedIn {
             if let subscribed = SubscriptionStateStore.shared.isSubscribed(to: channel.id) {
                 Button {
-                    Task { await SubscriptionStateStore.shared.toggle(channelId: channel.id, channel: channel, api: api) }
+                    Task {
+                        await SubscriptionStateStore.shared.toggle(channelId: channel.id, channel: channel, api: api)
+                    }
                 } label: {
                     Label(
                         subscribed ? "Subscribed" : "Subscribe",
@@ -140,4 +142,3 @@ struct PhoneChannelView: View {
         isFollowedLocally.toggle()
     }
 }
-

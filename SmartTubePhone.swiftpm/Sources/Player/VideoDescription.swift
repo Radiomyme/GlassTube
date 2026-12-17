@@ -39,7 +39,8 @@ struct VideoDescription: View {
                                     }
                                     .frame(width: 150, alignment: .leading)
                                     .padding(10)
-                                    .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: PhoneTheme.cornerRadius))
+                                    .background(
+                                        .quaternary.opacity(0.6), in: .rect(cornerRadius: PhoneTheme.cornerRadius))
                                 }
                                 .buttonStyle(.plain)
                             }

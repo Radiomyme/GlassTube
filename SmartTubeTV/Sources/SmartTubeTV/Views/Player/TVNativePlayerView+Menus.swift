@@ -113,8 +113,8 @@ extension TVNativePlayerView.Coordinator {
             ) { [weak self] _ in self?.presentPlaylistPicker() }
             children.append(saveToPlaylist)
         }
-        let sleepOff = UIAction(title: String(localized: "Off"), state: state.sleepTimerMinutes == nil ? .on : .off) {
-            _ in
+        let sleepOffState: UIMenuElement.State = state.sleepTimerMinutes == nil ? .on : .off
+        let sleepOff = UIAction(title: String(localized: "Off"), state: sleepOffState) { _ in
             vm.setSleepTimer(minutes: nil)
         }
         let sleepOptions = PlaybackViewModel.sleepTimerOptions.map { minutes in

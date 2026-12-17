@@ -83,9 +83,11 @@ private struct CommentRow: View {
                 Text("\(comment.author) · \(comment.publishedTime)").font(.caption).foregroundStyle(.secondary)
                 Text(comment.text).font(.subheadline)
                 if !comment.likeCount.isEmpty {
-                    Label(comment.likeCount, systemImage: comment.isLiked ? AppSymbol.thumbsUpFilled : AppSymbol.thumbsUp)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Label(
+                        comment.likeCount, systemImage: comment.isLiked ? AppSymbol.thumbsUpFilled : AppSymbol.thumbsUp
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
             }
         }

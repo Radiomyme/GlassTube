@@ -76,9 +76,11 @@ struct JSONSearchTests {
         #expect(JSONSearch.firstDictionary(forKey: "d", in: deep, maxDepth: 4) != nil)
         #expect(JSONSearch.firstDictionary(forKey: "d", in: deep, maxDepth: 3) == nil)
         #expect(JSONSearch.first(in: deep, maxDepth: 5) { $0["leaf"] as? Int } == 1)
-        #expect(JSONSearch.first(in: deep, maxDepth: 4) { $0["leaf"] as? Int } == nil)
+        let tooDeep = JSONSearch.first(in: deep, maxDepth: 4) { $0["leaf"] as? Int }
+        #expect(tooDeep == nil)
         // maxDepth 1 visits only the root.
-        #expect(JSONSearch.firstDictionary(forKey: "a", in: deep, maxDepth: 1) != nil)
+        let rootMatch = JSONSearch.firstDictionary(forKey: "a", in: deep, maxDepth: 1)
+        #expect(rootMatch != nil)
         #expect(JSONSearch.firstDictionary(forKey: "b", in: deep, maxDepth: 1) == nil)
     }
 
@@ -93,7 +95,8 @@ struct JSONSearchTests {
     @Test("onDepthLimit is called for each pruned node")
     func depthLimitCallback() {
         var pruned = 0
-        JSONSearch.walk(["a": [1, 2], "b": "x"], maxDepth: 2, onDepthLimit: { pruned += 1 }) { _ in .descend }
+        let onDepthLimit = { pruned += 1 }
+        JSONSearch.walk(["a": [1, 2], "b": "x"], maxDepth: 2, onDepthLimit: onDepthLimit) { _ in .descend }
         // The array's two elements are at depth 2.
         #expect(pruned == 2)
     }
@@ -128,7 +131,8 @@ struct JSONSearchTests {
     func missingKeys() {
         #expect(JSONSearch.firstDictionary(forKey: "absent", in: deep) == nil)
         #expect(JSONSearch.allDictionaries(forKey: "absent", in: deep).isEmpty)
-        #expect(JSONSearch.first(in: deep) { $0["absent"] as? String } == nil)
+        let absent = JSONSearch.first(in: deep) { $0["absent"] as? String }
+        #expect(absent == nil)
     }
 
     @Test("Path accessor reads keys and indexes")

@@ -56,7 +56,7 @@ extension PlaybackViewModel {
         let isHLSStream: Bool
         if let hlsURL = info.hlsURL, let fetchedVariants {
             streamURL = configureHLSStream(
-                master: hlsURL, variants: fetchedVariants.variants, variantsFromCache: fetchedVariants.fromCache,
+                multivariant: hlsURL, variants: fetchedVariants.variants, variantsFromCache: fetchedVariants.fromCache,
                 policy: hlsPolicy, label: label)
             isHLSStream = true
         } else {
@@ -108,10 +108,10 @@ extension PlaybackViewModel {
     /// them. Returns the URL to play: the master playlist, or the chosen variant where the
     /// master would stall.
     private func configureHLSStream(
-        master: URL, variants allVariants: [Int: URL], variantsFromCache: Bool, policy: HLSPlaybackPolicy,
+        multivariant: URL, variants allVariants: [Int: URL], variantsFromCache: Bool, policy: HLSPlaybackPolicy,
         label: String
     ) -> URL {
-        var streamURL = master
+        var streamURL = multivariant
         let variants = policy.maximumHeight.map { cap in allVariants.filter { $0.key <= cap } } ?? allVariants
         playerLog.notice(
             "[\(label)] HLS: hlsURL=yes variantCount=\(variants.count) effectiveQuality=\(effectiveQuality)")

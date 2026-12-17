@@ -58,7 +58,8 @@ struct ShortCard: View {
                 .multilineTextAlignment(.leading)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.linearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+                .background(
+                    .linearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
         }
         .clipShape(.rect(cornerRadius: PhoneTheme.cornerRadius))
         .contentShape(.rect)

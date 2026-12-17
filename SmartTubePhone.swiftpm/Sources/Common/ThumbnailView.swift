@@ -21,7 +21,9 @@ struct ThumbnailView: View {
     }
 
     private func load() async {
-        if let cached = urls.lazy.compactMap({ ThumbnailLoader.shared.cachedImage($0, maxPixelSize: maxPixelSize) }).first {
+        if let cached = urls.lazy.compactMap({ ThumbnailLoader.shared.cachedImage($0, maxPixelSize: maxPixelSize) })
+            .first
+        {
             image = cached
             return
         }

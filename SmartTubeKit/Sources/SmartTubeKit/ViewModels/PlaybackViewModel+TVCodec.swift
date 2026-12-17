@@ -216,6 +216,7 @@ extension PlaybackViewModel {
         return false
     }
 
+    // swiftlint:disable large_tuple - its one caller destructures it
     /// The media playlists over the byte ranges of the audio file (`audio.m3u8`), each indexed
     /// AV1 file (`video<height>.m3u8`), and optionally the small H.264 file (`previews.m3u8`)
     /// marked as keyframes only for scrubbing. Built off the main actor: every file has a line per
@@ -225,6 +226,7 @@ extension PlaybackViewModel {
         ladder: [VideoFormat], audioURL: URL, audioIndex: DASHSegmentIndex, previewFormat: VideoFormat? = nil,
         indexes: [URL: DASHSegmentIndex]
     ) async -> (playlists: [String: String], variants: [DASHToHLS.Variant], keyframeTrack: DASHToHLS.KeyframeTrack?) {
+        // swiftlint:enable large_tuple
         var playlists = [
             "audio.m3u8": DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(audioURL), index: audioIndex)
         ]

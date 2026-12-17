@@ -46,16 +46,16 @@ struct AV1ScrubPreviewsTests {
             previewsPlaylist.contains(
                 "ytlocalhls://rr1.googlevideo.com/videoplayback?itag=133&expire=1&scrub-preview-segment"))
 
-        let master = DASHToHLS.multivariantPlaylist(
+        let multivariant = DASHToHLS.multivariantPlaylist(
             variants: variants, audioURI: "audio.m3u8", audioCodec: "mp4a.40.2",
             audioPeakBitrate: index.peakBitrate, audioAverageBitrate: index.averageBitrate,
             keyframeTrack: track)
         #expect(
-            master.contains(
+            multivariant.contains(
                 #"#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=\#(track.peakBitrate),CODECS="avc1.4D4015",RESOLUTION=426x240,URI="previews.m3u8""#
             ))
 
-        let loader = InMemoryPlaylistLoader(playlists: playlists.merging(["master.m3u8": master]) { $1 })
+        let loader = InMemoryPlaylistLoader(playlists: playlists.merging(["master.m3u8": multivariant]) { $1 })
         #expect(loader.makeAsset(multivariantName: "master.m3u8") != nil)
     }
 

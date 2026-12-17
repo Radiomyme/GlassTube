@@ -74,7 +74,8 @@ struct PhoneShortsPlayerView: View {
                     .onTapGesture { vm.togglePlayPause() }
                 if vm.isLoading { ProgressView().tint(.white) }
             } else {
-                ThumbnailView(urls: [video.portraitThumbnailURL].compactMap { $0 } + video.thumbnailCandidates, maxPixelSize: 720)
+                ThumbnailView(
+                    urls: [video.portraitThumbnailURL].compactMap { $0 } + video.thumbnailCandidates, maxPixelSize: 720)
             }
         }
         .overlay(alignment: .bottomLeading) {

@@ -57,7 +57,7 @@ extension InnerTubeAPI {
     /// Throws for a video that definitely doesn't play (no streaming data, status not OK), so
     /// callers don't spend related-video and SponsorBlock fetches on it. Mirrors Android's
     /// playabilityStatus check.
-    private nonisolated func checkPlayability(
+    nonisolated private func checkPlayability(
         _ playability: [String: Any]?, of streamingData: [String: Any]?, videoId: String
     ) throws {
         let status = playability?["status"] as? String ?? "unknown"
@@ -103,7 +103,7 @@ extension InnerTubeAPI {
     }
 
     /// The video in `videoDetails`: title, channel, description, thumbnail, length, views, live.
-    private nonisolated static func video(from details: [String: Any]?, id: String) -> Video {
+    nonisolated private static func video(from details: [String: Any]?, id: String) -> Video {
         let thumbnails = (details?["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
         return Video(
             id: id,
@@ -119,7 +119,7 @@ extension InnerTubeAPI {
     }
 
     /// One entry of `formats` or `adaptiveFormats`, nil without an itag.
-    private nonisolated static func videoFormat(from entry: [String: Any]) -> VideoFormat? {
+    nonisolated private static func videoFormat(from entry: [String: Any]) -> VideoFormat? {
         guard entry["itag"] is Int else { return nil }
         let url = (entry["url"] as? String).flatMap { URL(string: $0) }
         let quality = entry["qualityLabel"] as? String ?? entry["quality"] as? String ?? "unknown"
@@ -135,7 +135,7 @@ extension InnerTubeAPI {
     }
 
     /// Logs every muxed (video and audio) format, to tell why only 360p plays.
-    private nonisolated static func logMuxedFormats(_ muxed: [[String: Any]], videoId: String) {
+    nonisolated private static func logMuxedFormats(_ muxed: [[String: Any]], videoId: String) {
         let summary = muxed.compactMap { entry -> String? in
             guard let itag = entry["itag"] as? Int else { return nil }
             let quality = entry["qualityLabel"] as? String ?? entry["quality"] as? String ?? "?"
@@ -146,12 +146,14 @@ extension InnerTubeAPI {
             "muxedFormats for \(videoId, privacy: .public): [\(summary.isEmpty ? "none" : summary, privacy: .public)]")
     }
 
+    // swiftlint:disable function_parameter_count - a private helper with one caller
     /// Logs what the answer streams: manifests, format count, adaptive heights and the client
     /// (`c=`) of the first adaptive video URL.
-    private nonisolated static func logStreams(
+    nonisolated private static func logStreams(
         of streamingData: [String: Any]?, adaptive: [[String: Any]], formatCount: Int, hls: Bool, dash: Bool,
         videoId: String
     ) {
+        // swiftlint:enable function_parameter_count
         let heights = adaptive.compactMap { $0["height"] as? Int }
         let firstVideoURL =
             adaptive.first {
@@ -166,7 +168,7 @@ extension InnerTubeAPI {
 
     /// The caption tracks of `captions.playerCaptionsTracklistRenderer`, each asked for as
     /// WebVTT.
-    private nonisolated func captionTracks(in json: [String: Any]) -> [CaptionTrack] {
+    nonisolated private func captionTracks(in json: [String: Any]) -> [CaptionTrack] {
         let renderer = (json["captions"] as? [String: Any])?["playerCaptionsTracklistRenderer"] as? [String: Any]
         return (renderer?["captionTracks"] as? [[String: Any]] ?? []).compactMap { track in
             guard let base = track["baseUrl"] as? String, let rawURL = URL(string: base) else { return nil }
@@ -193,7 +195,7 @@ extension InnerTubeAPI {
 
     /// The stats URLs to ping so the view counts in YouTube's watch history:
     /// `playbackTracking.videostatsPlaybackUrl.baseUrl` and `.videostatsWatchtimeUrl.baseUrl`.
-    private nonisolated static func playbackTrackingURLs(in json: [String: Any]) -> PlaybackTrackingURLs? {
+    nonisolated private static func playbackTrackingURLs(in json: [String: Any]) -> PlaybackTrackingURLs? {
         let tracking = json["playbackTracking"] as? [String: Any]
         func url(_ key: String) -> URL? {
             ((tracking?[key] as? [String: Any])?["baseUrl"] as? String).flatMap { URL(string: $0) }

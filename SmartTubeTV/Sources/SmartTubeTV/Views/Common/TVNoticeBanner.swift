@@ -52,6 +52,6 @@ struct TVNoticeBanner: View {
         .padding(.vertical, 22)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("app.notice")
+        .accessibilityIdentifier(AccessibilityID.notice)
     }
 }

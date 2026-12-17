@@ -262,7 +262,7 @@ struct TVHomeFailedRow: View {
         }
         .focusSection()
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home.failedRow.\(kind.rawValue)")
+        .accessibilityIdentifier(AccessibilityID.homeFailedRow(kind.rawValue))
     }
 }
 
