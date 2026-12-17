@@ -94,6 +94,9 @@ public struct HomeFeedInput: Sendable {
     public var recommendedAge: RecommendedAge
     /// Channels whose videos Home leaves out everywhere (`AppSettings.blockedChannels`).
     public var blockedChannelIDs: Set<String>
+    /// How many featured videos Home shows (the iPhone has room for one). Videos not featured
+    /// stay in their rows.
+    public var featuredCount: Int
 
     public init(
         subscriptions: [Video] = [],
@@ -105,7 +108,8 @@ public struct HomeFeedInput: Sendable {
         isSignedIn: Bool,
         enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
         recommendedAge: RecommendedAge = .anyTime,
-        blockedChannelIDs: Set<String> = []
+        blockedChannelIDs: Set<String> = [],
+        featuredCount: Int = HomeFeedComposer.maxFeaturedCount
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
@@ -117,6 +121,7 @@ public struct HomeFeedInput: Sendable {
         self.enabledRows = enabledRows
         self.recommendedAge = recommendedAge
         self.blockedChannelIDs = blockedChannelIDs
+        self.featuredCount = featuredCount
     }
 }
 
@@ -125,6 +130,8 @@ public enum HomeFeedComposer {
     static let featuredPattern: [FeaturedVideo.Source] = [
         .subscription, .recommended, .subscription, .recommended, .subscription,
     ]
+    /// The most featured videos Home can ask for (`HomeFeedInput.featuredCount`).
+    public static var maxFeaturedCount: Int { featuredPattern.count }
     /// Continue Watching: started but not finished.
     static let continueWatchingRange: ClosedRange<Double> = 0.05...0.95
     /// This much of a long video counts as started even under 5 % (5 % of a 3-hour video is
@@ -175,7 +182,7 @@ public enum HomeFeedComposer {
         }[...]
         var picks = recommendedVideos.filter { !input.historyPickIDs.contains($0.id) }[...]
         var featured: [FeaturedVideo] = []
-        for wanted in featuredPattern {
+        for wanted in featuredPattern.prefix(max(input.featuredCount, 0)) {
             let order: [FeaturedVideo.Source] =
                 wanted == .subscription ? [.subscription, .recommended] : [.recommended, .subscription]
             for source in order {

@@ -31,6 +31,11 @@ public final class TVHomeFeedViewModel {
     public var blockedChannelIDs: Set<String> = [] {
         didSet { if blockedChannelIDs != oldValue { recompose() } }
     }
+    /// How many featured videos to pick (`HomeFeedInput.featuredCount`): 5 on Apple TV, 1 on
+    /// iPhone. The others stay in their rows.
+    public var featuredCount = HomeFeedComposer.maxFeaturedCount {
+        didSet { if featuredCount != oldValue { recompose() } }
+    }
     /// How old the videos in Recommended for You may be.
     public var recommendedAge = RecommendedAge.anyTime {
         didSet {
@@ -66,7 +71,10 @@ public final class TVHomeFeedViewModel {
         var historyPickIDs: Set<String> = []
         /// Related videos of the watch history, still to be mixed into `recommendations`.
         var historyPicks: ArraySlice<Video> = []
+        /// This device's history merged with the account's (`merging`).
         var history: [Video] = []
+        /// The account's history alone, to merge this device's again when it changes.
+        var accountHistory: [Video] = []
         var shorts: [Video] = []
         var playlists: [PlaylistInfo] = []
     }
@@ -95,6 +103,8 @@ public final class TVHomeFeedViewModel {
     /// it may carry an old continuation token or the previous account's videos.
     private var loadGeneration = 0
     private var observerTasks: [Task<Void, Never>] = []
+    /// `refresh()` calls waiting for the next first paint.
+    private var firstPaintWaiters: [CheckedContinuation<Void, Never>] = []
 
     public init(
         api: any InnerTubeAPIProtocol,
@@ -112,14 +122,29 @@ public final class TVHomeFeedViewModel {
     // MARK: - Loading
 
     /// Signs in or out; reloads when the signed-in state changes, and on a token refresh
-    /// after a load that failed (the old token had expired).
+    /// after a load that failed (the old token had expired). The first load starts here, unless
+    /// it runs already: a screen showing again must not start it over.
     public func updateAuthToken(_ token: String?) async {
         let wasSignedIn = hasAuthToken
         let tokenChanged = token != authToken
         hasAuthToken = token != nil
         authToken = token
         await api.setAuthToken(token)
-        if hasAuthToken != wasSignedIn || loadedAt == nil || (tokenChanged && lastLoadFailed) { load() }
+        let firstLoad = loadedAt == nil && !isLoading
+        if hasAuthToken != wasSignedIn || firstLoad || (tokenChanged && lastLoadFailed) { load() }
+    }
+
+    /// Pull to refresh: reloads, and returns once the new feed shows (its first paint), so the
+    /// spinner stays until then.
+    public func refresh() async {
+        load()
+        await withCheckedContinuation { firstPaintWaiters.append($0) }
+    }
+
+    private func resumeFirstPaintWaiters() {
+        let waiters = firstPaintWaiters
+        firstPaintWaiters = []
+        waiters.forEach { $0.resume() }
     }
 
     public func load() {
@@ -152,6 +177,7 @@ public final class TVHomeFeedViewModel {
             retryingRows = []
             var next = Sources()
             next.subscriptions = subs
+            next.accountHistory = watched
             next.history = Self.merging(local: localVideos, account: watched)
             recommendationsToken = recs.token
             usedRelatedSeeds = []
@@ -161,6 +187,7 @@ public final class TVHomeFeedViewModel {
             recompose()
             isLoading = false
             loadedAt = Date()
+            resumeFirstPaintWaiters()
             let newestSubs = subs.prefix(3).map { $0.publishedTimeText ?? "?" }.joined(separator: ", ")
             tvHomeLog.notice(
                 "first paint: subs=\(subs.count) (newest: \(newestSubs, privacy: .public)) recs=\(recs.videos.count) history=\(self.sources.history.count) failed=\(self.lastLoadFailed)"
@@ -212,6 +239,7 @@ public final class TVHomeFeedViewModel {
                 }
             case .continueWatching:
                 if let videos = await Self.history(api), generation == loadGeneration {
+                    sources.accountHistory = videos
                     sources.history = Self.merging(local: await localHistory(), account: videos)
                     succeeded = true
                 }
@@ -243,24 +271,38 @@ public final class TVHomeFeedViewModel {
     }
 
     /// Updates Continue Watching after a video was watched (back from the player): this
-    /// device's progress first, then the account's history again.
+    /// device's progress first, then, signed in, the account's history again.
     public func refreshContinueWatching() {
-        guard hasAuthToken, loadedAt != nil else { return }
+        guard loadedAt != nil else { return }
         let api = self.api
         let generation = loadGeneration
+        let signedIn = hasAuthToken
         Task {
-            let local = await localHistory()
-            guard generation == loadGeneration else { return }
-            sources.history = Self.merging(local: local, account: sources.history)
-            recompose()
-            let account = await Self.history(api) ?? []
+            await mergeLocalHistory(generation: generation)
+            guard signedIn else { return }
+            if let account = await Self.history(api), !account.isEmpty, generation == loadGeneration {
+                sources.accountHistory = account
+            }
             // Read again: the player saves the final position as it closes, which can land
             // after the first read.
-            let latest = await localHistory()
-            guard generation == loadGeneration else { return }
-            sources.history = Self.merging(local: latest, account: account.isEmpty ? sources.history : account)
-            recompose()
+            await mergeLocalHistory(generation: generation)
         }
+    }
+
+    /// Settings › Clear Watch History: this device's videos leave Continue Watching at once;
+    /// the account's stay.
+    func localHistoryDidClear() {
+        guard loadedAt != nil else { return }
+        let generation = loadGeneration
+        Task { await mergeLocalHistory(generation: generation) }
+    }
+
+    /// Reads this device's history again and merges it with the account's.
+    private func mergeLocalHistory(generation: Int) async {
+        let local = await localHistory()
+        guard generation == loadGeneration else { return }
+        sources.history = Self.merging(local: local, account: sources.accountHistory)
+        recompose()
     }
 
     /// This device's history first (newest first), then the account's videos not in it. A
@@ -316,6 +358,7 @@ public final class TVHomeFeedViewModel {
     public func cancel() {
         loadTask?.cancel()
         observerTasks.forEach { $0.cancel() }
+        resumeFirstPaintWaiters()
     }
 
     // MARK: - Composition
@@ -334,7 +377,8 @@ public final class TVHomeFeedViewModel {
                 isSignedIn: hasAuthToken,
                 enabledRows: rows,
                 recommendedAge: recommendedAge,
-                blockedChannelIDs: blockedChannelIDs))
+                blockedChannelIDs: blockedChannelIDs,
+                featuredCount: featuredCount))
     }
 
     /// Adds new videos (no Shorts, nothing already watched or there) to Recommended, a watch
@@ -453,6 +497,10 @@ public final class TVHomeFeedViewModel {
             observeNotifications(named: .accountDidChange, for: self) { owner, note in
                 owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
             })
+        observerTasks.append(
+            observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, _ in
+                owner.localHistoryDidClear()
+            })
     }
 
     /// Another account, or none. Settings, where that happens, is another tab: Home doesn't see
@@ -484,6 +532,7 @@ public final class TVHomeFeedViewModel {
         sources.subscriptions.removeAll(where: shouldRemove)
         sources.recommendations.removeAll(where: shouldRemove)
         sources.history.removeAll(where: shouldRemove)
+        sources.accountHistory.removeAll(where: shouldRemove)
         sources.shorts.removeAll(where: shouldRemove)
         sources.historyPicks.removeAll(where: shouldRemove)
         recompose()

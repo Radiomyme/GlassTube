@@ -303,6 +303,13 @@ public final class LibraryViewModel {
                     channelId: channelId, subscribed: note.userInfo?["subscribed"] as? Bool ?? false,
                     channel: note.userInfo?["channel"] as? Channel)
             })
+        // Settings › Clear Watch History: the open History section drops this device's videos.
+        observerTasks.append(
+            observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, note in
+                let store = note.object as? LocalWatchHistoryStore
+                guard store === owner.localHistory, owner.section == .history else { return }
+                owner.reload()
+            })
     }
 
     /// Another account, or none. It changes in Settings, where Library doesn't see the token

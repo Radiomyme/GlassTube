@@ -67,6 +67,27 @@ struct LocalWatchHistoryStoreTests {
         #expect(LocalWatchHistoryStore(defaults: defaults).videos.isEmpty)
     }
 
+    @Test("clear empties Library's open History section at once, keeping the account's videos")
+    func clearReloadsLibraryHistory() async {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        store.record(video("device"))
+        let mock = MockInnerTubeAPI()
+        mock.historyResult = VideoGroup(title: "History", videos: [video("account")])
+        let library = LibraryViewModel(api: mock, section: .history, localHistory: store)
+        library.loadIfNeeded()
+        await waitForTasks { library.videos.map(\.id) == ["device", "account"] }
+
+        // The observer subscribes when its task starts: clear until Library has reloaded.
+        await waitForTasks {
+            if library.videos.map(\.id) == ["account"] { return true }
+            if !library.isLoading { store.clear() }
+            return false
+        }
+
+        #expect(library.videos.map(\.id) == ["account"])
+    }
+
     @Test("stored entries keep display fields but drop per-fetch tokens")
     func slimsVideo() {
         let (store, defaults, suite) = makeStore()

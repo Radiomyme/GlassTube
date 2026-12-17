@@ -73,6 +73,18 @@ struct HomeFeedComposerTests {
         #expect(feed.featured.map(\.video.id) == ["s1", "r1", "r2", "r3", "r4"])
     }
 
+    @Test("With one featured slot (iPhone), the videos not featured stay in their rows")
+    func featuredCountOne() {
+        var oneFeatured = input(
+            subscriptions: (1...5).map { video("s\($0)", channel: "sub") },
+            recommendations: (1...5).map { video("r\($0)") })
+        oneFeatured.featuredCount = 1
+        let feed = HomeFeedComposer.compose(oneFeatured)
+        #expect(feed.featured.map(\.video.id) == ["s1"])
+        #expect(row(.subscriptions, in: feed)?.videos.map(\.id) == ["s2", "s3", "s4", "s5"])
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r1", "r2", "r3", "r4", "r5"])
+    }
+
     // MARK: - Rows
 
     @Test("Rows appear in the fixed order, Recommended last, and empty rows are hidden")

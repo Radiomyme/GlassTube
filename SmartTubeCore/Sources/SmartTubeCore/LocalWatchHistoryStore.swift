@@ -65,9 +65,12 @@ public final class LocalWatchHistoryStore {
         persist()
     }
 
+    /// Forgets every entry and posts `localWatchHistoryDidClear`, so the screens that copied
+    /// them (Home's Continue Watching, Library's History) drop them at once.
     public func clear() {
         entries = []
         persist()
+        NotificationCenter.default.post(name: .localWatchHistoryDidClear, object: self)
     }
 
     /// Videos in the History tab's shape: local entries first (newest first).
@@ -78,6 +81,11 @@ public final class LocalWatchHistoryStore {
             defaults.set(data, forKey: Self.defaultsKey)
         }
     }
+}
+
+public extension Notification.Name {
+    /// Posted by `LocalWatchHistoryStore.clear()`; the object is the store.
+    static let localWatchHistoryDidClear = Notification.Name("com.smarttube.localWatchHistoryDidClear")
 }
 
 extension Video {
