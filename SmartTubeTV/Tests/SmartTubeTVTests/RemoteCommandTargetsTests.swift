@@ -3,6 +3,7 @@ import MediaPlayer
 import Testing
 
 @testable import SmartTubeCore
+@testable import SmartTubeKit
 @testable import SmartTubeTV
 
 @Suite("Remote command targets")

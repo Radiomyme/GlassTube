@@ -2,13 +2,16 @@ import Foundation
 import Testing
 
 @testable import SmartTubeCore
+@testable import SmartTubeKit
 @testable import SmartTubeTV
 
 @Suite("Transport bar menus")
 @MainActor
 struct TVNativePlayerStateTests {
     private func state() -> TVNativePlayerState {
-        TVNativePlayerState(vm: PlaybackViewModel(), video: PlaybackFixtures.video("v"), settings: AppSettings())
+        TVNativePlayerState(
+            vm: PlaybackViewModel(), video: Video(id: "v", title: "Title v", channelTitle: "Channel"),
+            settings: AppSettings())
     }
 
     @Test("A skip button, an Up Next card or a new description leaves the menus as they are")

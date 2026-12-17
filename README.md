@@ -141,9 +141,10 @@ unit tests. Run `just` to list all commands; [AGENTS.md](AGENTS.md) has the proj
 
 ```
 SmartTubeCore/         Swift package: models, InnerTube API, SponsorBlock, DeArrow, stores
-SmartTubeTV/           Swift package: views, view models and playback, on top of SmartTubeCore
+SmartTubeKit/          Swift package: playback, view models and services, for tvOS and iOS
+SmartTubeTV/           Swift package: the tvOS views, on top of SmartTubeKit
 SmartTubeApp/          Xcode project: the tvOS app ("SmartTube tvOS") and its UI tests
-SmartTube.xcworkspace/ Xcode workspace that references all three
+SmartTube.xcworkspace/ Xcode workspace that references all four
 ```
 
 The folders keep their SmartTube names, so changes from the original project still merge:

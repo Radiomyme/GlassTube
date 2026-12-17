@@ -1,21 +1,24 @@
 # SmartTube for Apple TV — agent guide
 
-Native Swift/SwiftUI YouTube client for tvOS (26.6+). The only supported app is the tvOS one
-(scheme `SmartTube tvOS`). The iPhone/iPad/Mac app, its extensions and all iOS/macOS code paths were
-removed (the app was last at tag `ios-app-final`); don't add any back.
-Two local packages: `SmartTubeCore/` (Foundation-only models/API/stores and the feed view models; builds
-for tvOS and, as the unit-test host, macOS) and `SmartTubeTV/` (SwiftUI views, the player's view models,
-services; re-exports SmartTubeCore), plus the Xcode project `SmartTubeApp/` (tvOS app and its UI-test
-target `SmartTubeTVUITests`). Shared services (the one `InnerTubeAPI`, auth, settings, the app-long view
+Native Swift/SwiftUI YouTube client for tvOS (26.6+). The only app is the tvOS one (scheme
+`SmartTube tvOS`); the layers under its views also build for iOS, for an iPhone app to come. (The
+earlier iPhone/iPad/Mac app was removed at tag `ios-app-final`; its code doesn't come back as it was.)
+Three local packages: `SmartTubeCore/` (Foundation-only models/API/stores and the feed view models; builds
+for tvOS, iOS and, as the unit-test host, macOS), `SmartTubeKit/` (the app layer without views: the
+player's view models, playback, sign-in, settings, services; tvOS and iOS; re-exports SmartTubeCore) and
+`SmartTubeTV/` (the tvOS SwiftUI views; re-exports SmartTubeKit), plus the Xcode project `SmartTubeApp/`
+(tvOS app and its UI-test target `SmartTubeTVUITests`). Shared services (the one `InnerTubeAPI`, auth, settings, the app-long view
 models) are built once in `AppServices` and reach views through the environment; don't build another client.
 Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, specs and research are local only
 (gitignored): never commit them or link to them from tracked files.
 
 ## Commands (always via `just`; run `just` to list)
-- `just ci` — secrets check + doc links + format check + size caps + lint + unit tests. Run before every commit.
+- `just ci` — secrets check + doc links + format check + size caps + lint + unit tests + iOS build of SmartTubeKit. Run before every commit.
 - `just build-tvos` — simulator build, no signing needed; Swift compiler warnings fail it. `just build-tvos-release` — same, Release.
-- `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac)
-  then `just test-tv` (SmartTubeTV, tvOS Simulator). Filters: `just test-unit-filter <Name>` (Core), `just test-tv-filter <Name>` (TV).
+  `just build-kit-ios` — SmartTubeKit for the iOS Simulator (part of `just ci`).
+- `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac),
+  `just test-kit` (SmartTubeKit) and `just test-tv` (SmartTubeTV), both on the tvOS Simulator.
+  Filters: `just test-unit-filter <Name>` (Core), `just test-kit-filter <Name>` (Kit), `just test-tv-filter <Name>` (TV).
 - `just test-ui` / `just test-ui-one <id>` — tvOS UI tests (live ones need a signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).
 - To run the app in the Simulator and look at a change: the `verify` skill (`.claude/skills/verify/SKILL.md`).
 - `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline
@@ -24,12 +27,12 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 
 ## Rules that differ from defaults
 - Swift 6 strict concurrency everywhere. View models are `@MainActor @Observable`. No `ObservableObject`, `@Published`, Combine, `DispatchQueue`, completion handlers in new code: the codebase has fully moved off them, and `@Observable` works with SwiftUI's diffing without a Combine bridge.
-- `SmartTubeCore` must stay Foundation-only (no SwiftUI/UIKit/AVFoundation/WebKit) so its tests keep running with `swift test` on the Mac, without a simulator. Put platform code in `SmartTubeTV`.
+- `SmartTubeCore` must stay Foundation-only (no SwiftUI/UIKit/AVFoundation/WebKit) so its tests keep running with `swift test` on the Mac, without a simulator. Put platform code in `SmartTubeKit`, views in `SmartTubeTV`. SmartTubeKit has no views and must keep building for iOS: no tvOS-only API there unless behind `#if os(tvOS)`, and no type of SmartTubeTV (pass a closure instead).
 - One definition per constant/identifier/threshold. Accessibility identifiers come from `AccessibilityID`; SF Symbols from `AppSymbol`; playback timeouts from `PlaybackTuning`.
 - Never nest `NavigationStack`s: SwiftUI doesn't support it, and push/pop and the remote's Back button go wrong.
 - Never hand-edit `project.pbxproj` (a hook blocks it): there is no project generator to recreate a broken file. New Swift files under synchronized folders are picked up automatically; UI-test files must be added in Xcode.
 - Tests: Swift Testing for unit tests; no `Task.sleep`, no live network, fakes at protocol seams. UI tests use `AccessibilityID` and `waitForExistence`, never `sleep`. Sleeps and network calls make tests slow and flaky, above all on the CI runner, which is about twice as slow as a local Mac.
-- Logging via `os.Logger` (subsystem `appSubsystem`; `AppLogger` in SmartTubeTV), never `print`: only the unified log can be collected from an Apple TV (docs/how-to/device-logs.md).
+- Logging via `os.Logger` (subsystem `appSubsystem`; `AppLogger` in SmartTubeKit), never `print`: only the unified log can be collected from an Apple TV (docs/how-to/device-logs.md).
 - Commits: Conventional Commits, e.g. `fix(player): …` (see `git log`), and `scripts/hooks/commit-msg.sh` checks the subject.
 
 ## Gotchas

@@ -27,7 +27,7 @@
 **Total keys: 346** (plus the empty key). All 345 that need translating are translated in all 15 languages. Check with
 the coverage snippet at the end.
 
-The strings file lives in the app target, not in the SmartTubeTV package:
+The strings file lives in the app target, not in the SmartTubeKit or SmartTubeTV packages:
 ```
 SmartTubeApp/SmartTube tvOS/Localizable.xcstrings
 ```
@@ -117,7 +117,7 @@ New strings use the English text itself as the key: a literal in `Text("My New F
 `String(localized: "My New Feature")`.
 
 Xcode only adds keys from the app target's own sources to the catalog, so it doesn't pick up new
-strings in the packages. The build still writes what it extracts from SmartTubeTV to `.stringsdata`
+strings in the packages. The build still writes what it extracts from SmartTubeKit and SmartTubeTV to `.stringsdata`
 files; after `just build-tvos`, this lists the keys the catalog lacks:
 
 ```bash
@@ -126,9 +126,10 @@ import glob, json, os
 derived = os.path.expanduser("~/DevTemp/smarttube/derived-data/xcode/Build/Intermediates.noindex")
 catalog = json.load(open("SmartTubeApp/SmartTube tvOS/Localizable.xcstrings"))["strings"]
 found = set()
-for f in glob.glob(f"{derived}/SmartTubeTV.build/**/*.stringsdata", recursive=True):
-    for entries in json.load(open(f)).get("tables", {}).values():
-        found.update(e["key"] for e in entries)
+for package in ("SmartTubeKit", "SmartTubeTV"):
+    for f in glob.glob(f"{derived}/{package}.build/**/*.stringsdata", recursive=True):
+        for entries in json.load(open(f)).get("tables", {}).values():
+            found.update(e["key"] for e in entries)
 for key in sorted(found - set(catalog)):
     print(key)
 EOF

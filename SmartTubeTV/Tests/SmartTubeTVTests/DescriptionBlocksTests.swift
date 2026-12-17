@@ -1,5 +1,6 @@
 import Testing
 
+@testable import SmartTubeKit
 @testable import SmartTubeTV
 
 @Suite("Description tab blocks")

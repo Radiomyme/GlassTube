@@ -1,12 +1,15 @@
 included:
   - SmartTubeCore/Sources
+  - SmartTubeKit/Sources
   - SmartTubeTV/Sources
   - SmartTubeCore/Tests
+  - SmartTubeKit/Tests
   - SmartTubeTV/Tests
   - SmartTubeApp/UITests
   - SmartTubeApp/SmartTube tvOS
 excluded:
   - SmartTubeCore/.build
+  - SmartTubeKit/.build
   - SmartTubeTV/.build
   - "**/Resources"
 strict: true

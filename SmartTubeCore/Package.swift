@@ -7,6 +7,7 @@ let package = Package(
     platforms: [
         .macOS(.v14),  // only so the unit tests run on the Mac with `swift test`
         .tvOS("26.0"),  // not the app's 26.6: CI tests on the newest simulator GitHub has (26.5); .v26 needs swift-tools-version 6.2
+        .iOS("26.0"),
     ],
     products: [
         .library(name: "SmartTubeCore", targets: ["SmartTubeCore"])

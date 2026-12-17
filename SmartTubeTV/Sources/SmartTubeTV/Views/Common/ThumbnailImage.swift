@@ -77,11 +77,3 @@ public struct ThumbnailOptions: Equatable, Sendable {
         deArrowThumbnails = settings.deArrowEnabled && settings.deArrowThumbnailsEnabled
     }
 }
-
-extension Array where Element == URL {
-    /// The URLs in order, each once.
-    func uniqued() -> [URL] {
-        var seen = Set<URL>()
-        return filter { seen.insert($0).inserted }
-    }
-}

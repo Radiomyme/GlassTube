@@ -1,6 +1,7 @@
 import AVKit
 import Testing
 
+@testable import SmartTubeKit
 @testable import SmartTubeTV
 
 /// A player at a set position and rate.

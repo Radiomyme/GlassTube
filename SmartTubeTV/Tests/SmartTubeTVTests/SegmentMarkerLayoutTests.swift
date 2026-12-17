@@ -1,6 +1,7 @@
 import SmartTubeCore
 import Testing
 
+@testable import SmartTubeKit
 @testable import SmartTubeTV
 
 @Suite("Segment markers on the progress bar")

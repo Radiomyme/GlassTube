@@ -27,7 +27,9 @@ extension TVNativePlayerView.Coordinator {
     func selectAction() -> (() -> Void)? {
         guard let vm, let state = lastState else { return nil }
         if state.endScreenPick != nil, endScreenTakesPresses {
-            return { [weak self] in vm.chooseEndScreenPick { page in self?.actions?.openPage(page) } }
+            return { [weak self] in
+                vm.chooseEndScreenPick { id, title in self?.actions?.openPage(.playlist(id: id, title: title)) }
+            }
         }
         // AVKit shows the transport bar when the video ends, with the scrubber focused; a
         // focused button, tab or info-panel card keeps Select.

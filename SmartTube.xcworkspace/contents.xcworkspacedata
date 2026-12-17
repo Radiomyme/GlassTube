@@ -8,6 +8,9 @@
       location = "group:SmartTubeTV">
    </FileRef>
    <FileRef
+      location = "group:SmartTubeKit">
+   </FileRef>
+   <FileRef
       location = "group:SmartTubeCore">
    </FileRef>
 </Workspace>

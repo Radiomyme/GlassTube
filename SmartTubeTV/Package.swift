@@ -1,7 +1,7 @@
 // swift-tools-version:6.0
 import PackageDescription
 
-// SwiftUI views, view models and services of SmartTube for Apple TV.
+// The SwiftUI views of SmartTube for Apple TV, over the shared app layer (SmartTubeKit).
 let package = Package(
     name: "SmartTubeTV",
     defaultLocalization: "en",
@@ -12,17 +12,17 @@ let package = Package(
         .library(name: "SmartTubeTV", targets: ["SmartTubeTV"])
     ],
     dependencies: [
-        .package(path: "../SmartTubeCore")
+        .package(path: "../SmartTubeCore"),
+        .package(path: "../SmartTubeKit"),
     ],
     targets: [
         .target(
             name: "SmartTubeTV",
-            dependencies: [.product(name: "SmartTubeCore", package: "SmartTubeCore")],
-            path: "Sources/SmartTubeTV",
-            resources: [
-                .copy("Resources/yt.solver.lib.min.js"),
-                .copy("Resources/yt.solver.core.min.js"),
+            dependencies: [
+                .product(name: "SmartTubeCore", package: "SmartTubeCore"),
+                .product(name: "SmartTubeKit", package: "SmartTubeKit"),
             ],
+            path: "Sources/SmartTubeTV",
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 // The app uses AVKit only through its UIWindow category (`avDisplayManager`), which
@@ -36,6 +36,7 @@ let package = Package(
             dependencies: [
                 "SmartTubeTV",
                 .product(name: "SmartTubeCore", package: "SmartTubeCore"),
+                .product(name: "SmartTubeKit", package: "SmartTubeKit"),
             ],
             path: "Tests/SmartTubeTVTests",
             swiftSettings: [.swiftLanguageMode(.v6)]

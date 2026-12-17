@@ -1,3 +1,3 @@
-// The app links only the SmartTubeTV product; re-export the Foundation-only core so it can use
-// its models and services without a second package dependency.
-@_exported import SmartTubeCore
+// The app links only the SmartTubeTV product; re-export the shared app layer (and through it the
+// Foundation-only core) so it can use their models and services without more package dependencies.
+@_exported import SmartTubeKit
