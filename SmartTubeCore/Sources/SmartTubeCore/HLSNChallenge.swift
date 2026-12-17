@@ -10,15 +10,21 @@ public enum HLSNChallenge {
     }
 
     /// `url` with its `n` query value replaced by its entry in `solutions`, or `url` unchanged.
+    /// Only the `n` item is rewritten, through the percent-encoded items: decoding and
+    /// re-encoding them all would turn the `%2B` of a solved signature into a bare "+", which
+    /// the CDN reads as a space and answers with 403.
     public static func solvingQueryValue(in url: URL, with solutions: [String: String]) -> URL {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-            let items = components.queryItems,
-            let unsolved = items.first(where: { $0.name == "n" })?.value,
-            let solved = solutions[unsolved]
+            let items = components.percentEncodedQueryItems,
+            let unsolved = items.first(where: { $0.name == "n" })?.value?.removingPercentEncoding,
+            let solved = solutions[unsolved]?.addingPercentEncoding(withAllowedCharacters: queryValueAllowed)
         else { return url }
-        components.queryItems = items.map { $0.name == "n" ? URLQueryItem(name: "n", value: solved) : $0 }
+        components.percentEncodedQueryItems = items.map { $0.name == "n" ? URLQueryItem(name: "n", value: solved) : $0 }
         return components.url ?? url
     }
+
+    /// The characters a query value keeps unencoded: none of "+&=/?".
+    private static let queryValueAllowed = CharacterSet.urlQueryAllowed.subtracting(CharacterSet(charactersIn: "+&=/?"))
 }
 
 extension PlayerInfo {

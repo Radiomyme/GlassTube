@@ -33,17 +33,20 @@ final class IPv4Relay: @unchecked Sendable {
         return await start?.value
     }
 
-    /// Stops the listener and its session; the next `session` starts new ones.
+    /// Stops the listener and drops its session; the next `session` starts new ones.
+    ///
+    /// The session is released, never invalidated: a caller may hold it between `session`
+    /// and creating its task, and a task created in an invalidated session raises an
+    /// exception that ends the app. Its requests fail instead, the listener being gone.
     func reset() {
-        let (listener, session) = lock.withLock {
+        let listener = lock.withLock {
             defer {
                 self.listener = nil
                 relaySession = nil
             }
-            return (self.listener, relaySession)
+            return self.listener
         }
         listener?.cancel()
-        session?.finishTasksAndInvalidate()
     }
 
     private func startSession(configuration: URLSessionConfiguration) async -> URLSession? {
@@ -111,18 +114,15 @@ final class IPv4Relay: @unchecked Sendable {
     }
 
     /// The listener died (a suspended app's sockets can be reclaimed): drops it and its
-    /// session, so the next `session` starts a new relay.
+    /// session (released, not invalidated, as in `reset`), so the next `session` starts a new
+    /// relay.
     private func forget(_ dead: NWListener) {
-        let session = lock.withLock { () -> URLSession? in
-            guard listener === dead else { return nil }
-            defer {
-                listener = nil
-                relaySession = nil
-            }
-            return relaySession
+        lock.withLock {
+            guard listener === dead else { return }
+            listener = nil
+            relaySession = nil
         }
         dead.cancel()
-        session?.finishTasksAndInvalidate()
     }
 
     // MARK: Relaying
