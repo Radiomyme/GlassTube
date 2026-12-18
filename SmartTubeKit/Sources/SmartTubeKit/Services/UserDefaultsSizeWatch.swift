@@ -22,11 +22,19 @@ public enum UserDefaultsSizeWatch {
     /// log shows how close the stores come to Apple TV's limit. Runs off the main actor.
     public static func logFootprint() {
         Task.detached(priority: .utility) {
-            let sizes = footprint(of: UserDefaults.standard.dictionaryRepresentation())
+            // The app's own domain is what the limit counts; `dictionaryRepresentation()` adds the
+            // global and registration domains, logged next to it for comparison.
+            let defaults = UserDefaults.standard
+            let own = defaults.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]
+            let sizes = footprint(of: own)
+            let everything = encodedSize(defaults.dictionaryRepresentation())
             let largest = sizes.perKey.sorted { $0.value > $1.value }.prefix(largestKeyCount)
                 .map { "\($0.key)=\($0.value)" }.joined(separator: " ")
             defaultsLog.notice(
-                "UserDefaults footprint: total=\(sizes.total) bytes, largest: \(largest, privacy: .public)")
+                """
+                UserDefaults footprint: app=\(sizes.total) bytes (all domains \(everything)), \
+                largest: \(largest, privacy: .public)
+                """)
         }
     }
 
