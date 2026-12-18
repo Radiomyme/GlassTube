@@ -189,8 +189,8 @@ public enum SuggestionRanker {
     // MARK: Because rows
 
     /// Up to `maxBecauseRows` rows, seeds in order. A seed qualifies when its row (candidates not
-    /// in `used`, at most `becausePerChannel` per channel) has `becauseMin` videos; a seed of
-    /// another genre than the rows already chosen is preferred.
+    /// in `used`, at most `becausePerChannel` per channel) has `becauseMin` videos and its channel
+    /// has a name to show; a seed of another genre than the rows already chosen is preferred.
     static func becauseRows(
         _ candidates: [Candidate], input: SuggestionInput, used: inout Set<String>
     )
@@ -202,7 +202,7 @@ public enum SuggestionRanker {
         while rows.count < maxBecauseRows {
             var fallback: (index: Int, videos: [Video])?
             var chosen: (index: Int, videos: [Video])?
-            for index in input.seeds.indices where !usedSeeds.contains(index) {
+            for index in input.seeds.indices where !usedSeeds.contains(index) && hasChannelTitle(input.seeds[index]) {
                 let videos = becauseVideos(candidates, seedIndex: index, used: used)
                 guard videos.count >= becauseMin else { continue }
                 let seedGenre = genre(of: input.seeds[index].video, channelGenres: input.channelGenres)
@@ -217,9 +217,15 @@ public enum SuggestionRanker {
             usedSeeds.insert(pick.index)
             genres.append(genre(of: seed, channelGenres: input.channelGenres))
             used.formUnion(pick.videos.map(\.id))
-            rows.append(BecauseRow(seed: seed, channelTitle: seed.channelTitle, videos: pick.videos))
+            let title = seed.channelTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            rows.append(BecauseRow(seed: seed, channelTitle: title, videos: pick.videos))
         }
         return rows
+    }
+
+    /// "Because you watch " needs a channel name after it.
+    private static func hasChannelTitle(_ seed: Seed) -> Bool {
+        !seed.video.channelTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private static func becauseVideos(_ candidates: [Candidate], seedIndex: Int, used: Set<String>) -> [Video] {

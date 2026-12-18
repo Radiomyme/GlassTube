@@ -188,6 +188,14 @@ struct SuggestionRankerTests {
         #expect(row.filter { $0.channelId == "x" }.count == 3)
     }
 
+    @Test("A seed whose channel has no name gets no row: the title would end in nothing")
+    func becauseRowNeedsChannelTitle() {
+        let unnamed = Seed(video: Video(id: "u", title: "u", channelTitle: "  ", channelId: "uc"), weight: 1.0)
+        let output = SuggestionRanker.rank(
+            becauseInput([(unnamed, videos("u", 8)), (seed("n", weight: 0.9), videos("n", 8))], genres: [:]))
+        #expect(output.because.map(\.seed.id) == ["n"])
+    }
+
     // MARK: Determinism
 
     @Test("Ties break by ID, and the same input always gives the same output")
