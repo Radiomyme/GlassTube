@@ -9,9 +9,13 @@ import Foundation
 /// The rows of the tvOS Home screen, in display order (Settings lists them in this order too).
 public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
     case continueWatching
+    /// "Top 10 in <country>": YouTube Music's daily top music videos, ranked (`MusicCharts`).
+    case topTen
     case subscriptions
     /// Suggestions from what the user watches on this device (`SuggestionRanker`).
     case forYou
+    /// YouTube Music's trending clips in the user's country.
+    case trendingMusic
     case shorts
     /// "Because you watch <channel>": up to two rows, one per seed channel.
     case becauseYouWatch
@@ -23,6 +27,8 @@ public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
     public var settingsTitle: String {
         switch self {
         case .continueWatching: return "Continue Watching"
+        case .topTen: return "Top 10"
+        case .trendingMusic: return "Trending Music"
         case .subscriptions: return "New from Subscriptions"
         case .forYou: return "For You"
         case .shorts: return "Shorts"
@@ -37,7 +43,8 @@ public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
     var isPersonal: Bool {
         switch self {
         case .subscriptions, .playlists: return true
-        case .continueWatching, .forYou, .shorts, .becauseYouWatch, .recommended: return false
+        case .continueWatching, .topTen, .forYou, .trendingMusic, .shorts, .becauseYouWatch, .recommended:
+            return false
         }
     }
 }
@@ -62,9 +69,10 @@ public struct HomeRow: Identifiable, Equatable, Sendable {
     public let kind: HomeRowKind
     /// The kind's title, not localized (`displayTitle` is).
     public let title: String
-    /// The channel of a "Because you watch" row.
+    /// The channel of a "Because you watch" row; the country of Top 10 (nil: the world's).
     public var titleArgument: String?
-    /// A line under the title (a "Because you watch" row's reason, when one was written).
+    /// A line under the title (a "Because you watch" row's reason, when one was written; what a
+    /// chart row lists).
     public var subtitle: String?
     public var videos: [Video]
     public var playlists: [PlaylistInfo]
@@ -82,8 +90,13 @@ public struct HomeRow: Identifiable, Equatable, Sendable {
         self.playlists = playlists
     }
 
-    /// The row's header, localized: "Because you watch %@" with the channel, else the kind's title.
+    /// The row's header, localized: "Because you watch %@" with the channel, "Top 10 in %@"
+    /// with the country, else the kind's title.
     public var displayTitle: String {
+        if kind == .topTen {
+            guard let titleArgument else { return String(localized: "Top 10 Worldwide") }
+            return String(localized: "Top 10 in \(titleArgument)")
+        }
         if let titleArgument { return String(localized: "Because you watch \(titleArgument)") }
         return String(localized: String.LocalizationValue(title))
     }
@@ -130,6 +143,12 @@ public struct HomeFeedInput: Sendable {
     /// Recommended and the featured videos). Subscriptions and Continue Watching keep them: a
     /// signed-in dislike is the account's vote, not a wish to hide the video.
     public var dislikedVideoIDs: Set<String>
+    /// YouTube Music's daily chart, in rank order (Top 10 shows its first ten).
+    public var topChart: [Video]
+    /// YouTube Music's trending clips.
+    public var trendingMusic: [Video]
+    /// The charts' country, named in the app's language; nil for the world's charts.
+    public var chartRegionName: String?
 
     public init(
         subscriptions: [Video] = [],
@@ -147,7 +166,10 @@ public struct HomeFeedInput: Sendable {
         becauseRows: [BecauseRow] = [],
         becauseSubtitles: [String: String] = [:],
         notInterestedVideoIDs: Set<String> = [],
-        dislikedVideoIDs: Set<String> = []
+        dislikedVideoIDs: Set<String> = [],
+        topChart: [Video] = [],
+        trendingMusic: [Video] = [],
+        chartRegionName: String? = nil
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
@@ -165,6 +187,9 @@ public struct HomeFeedInput: Sendable {
         self.becauseSubtitles = becauseSubtitles
         self.notInterestedVideoIDs = notInterestedVideoIDs
         self.dislikedVideoIDs = dislikedVideoIDs
+        self.topChart = topChart
+        self.trendingMusic = trendingMusic
+        self.chartRegionName = chartRegionName
     }
 }
 
@@ -182,6 +207,8 @@ public enum HomeFeedComposer {
     static let continueWatchingMinimumTime: TimeInterval = 60
     /// A "Because you watch" row left with fewer videos (the others show in rows above) is dropped.
     static let becauseMinimumShown = 4
+    /// Trending Music left with fewer videos (the others show in rows above) is dropped.
+    static let trendingMinimumShown = 4
 
     /// Started and not finished: 5–95 % watched, or at least `continueWatchingMinimumTime` of
     /// a long video.
@@ -242,20 +269,22 @@ public enum HomeFeedComposer {
         }
 
         var rows: [HomeRow] = []
-        /// Adds the row with the videos not shown yet, when at least `minimum` are left.
+        /// Adds the row with the videos not shown yet, when at least `minimum` are left. A
+        /// ranked row keeps every video (a rank must not go missing), shown above or not.
         func add(
             _ kind: HomeRowKind, title: String, videos: [Video], evenIfEmpty: Bool = false,
-            because: BecauseRow? = nil, minimum: Int = 1
+            because: BecauseRow? = nil, minimum: Int = 1, ranked: Bool = false,
+            titleArgument: String? = nil, subtitle: String? = nil
         ) {
             guard input.enabledRows.contains(kind), signedIn || !kind.isPersonal else { return }
-            let kept = unseen(videos)
+            let kept = ranked ? videos : unseen(videos)
             guard evenIfEmpty || kept.count >= minimum else { return }
             seen.formUnion(kept.map(\.id))
             let id = because?.rowID ?? kind.rawValue
             rows.append(
                 HomeRow(
-                    id: id, kind: kind, title: title, titleArgument: because?.channelTitle,
-                    subtitle: because.flatMap { input.becauseSubtitles[$0.rowID] }, videos: kept))
+                    id: id, kind: kind, title: title, titleArgument: because?.channelTitle ?? titleArgument,
+                    subtitle: because.flatMap { input.becauseSubtitles[$0.rowID] } ?? subtitle, videos: kept))
         }
 
         add(
@@ -263,8 +292,18 @@ public enum HomeFeedComposer {
             videos: input.history.filter {
                 !$0.isShort && isInProgress($0)
             })
+        add(
+            .topTen, title: HomeRowKind.topTen.settingsTitle,
+            videos: Array(uniqued(input.topChart.filter { !$0.isShort }).prefix(MusicCharts.topCount)), ranked: true,
+            titleArgument: input.chartRegionName,
+            subtitle: String(localized: "Today's most-played music videos on YouTube"))
         add(.subscriptions, title: HomeRowKind.subscriptions.settingsTitle, videos: subscriptionVideos)
         add(.forYou, title: HomeRowKind.forYou.settingsTitle, videos: input.forYou.filter { !$0.isShort })
+        add(
+            .trendingMusic, title: HomeRowKind.trendingMusic.settingsTitle,
+            videos: Array(input.trendingMusic.filter { !$0.isShort }.prefix(MusicCharts.trendingCount)),
+            minimum: trendingMinimumShown,
+            subtitle: String(localized: "The music videos rising fastest on YouTube"))
         add(
             .shorts, title: HomeRowKind.shorts.settingsTitle,
             videos: input.shorts + input.subscriptions.filter(\.isShort))
@@ -309,6 +348,8 @@ public enum HomeFeedComposer {
         input.history = kept(input.history, hiding: [])
         input.shorts = kept(input.shorts, hiding: notInterested)
         input.forYou = kept(input.forYou, hiding: unsuggested)
+        input.topChart = kept(input.topChart, hiding: notInterested)
+        input.trendingMusic = kept(input.trendingMusic, hiding: notInterested)
         for index in input.becauseRows.indices {
             input.becauseRows[index].videos = kept(input.becauseRows[index].videos, hiding: unsuggested)
         }
@@ -329,6 +370,12 @@ public enum HomeFeedComposer {
             }
         }
         return result
+    }
+
+    /// Each video once, in order.
+    private static func uniqued(_ videos: [Video]) -> [Video] {
+        var seen = Set<String>()
+        return videos.filter { seen.insert($0.id).inserted }
     }
 
     private static func popUnseen(_ queue: inout ArraySlice<Video>, seen: Set<String>) -> Video? {

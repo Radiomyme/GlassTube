@@ -23,6 +23,10 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func fetchSubscriptions(continuationToken: String?) async throws -> VideoGroup
     func fetchHistory(continuationToken: String?) async throws -> VideoGroup
     func fetchShorts() async throws -> VideoGroup
+    /// YouTube Music's chart playlists for a region (Home's Top 10 and Trending Music rows).
+    func fetchMusicChartPlaylists(region: String) async throws -> MusicChartPlaylists
+    /// A chart playlist's videos in rank order. The default asks `fetchPlaylistVideos`.
+    func fetchChartVideos(playlistId: String) async throws -> [Video]
 
     /// What a TV home tile's long-press panel offers.
     func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) async throws -> FeedbackPanelTokens
@@ -107,6 +111,15 @@ public extension InnerTubeAPIProtocol {
 
     func fetchRelatedVideos(videoId: String) async throws -> [Video] {
         try await fetchNextInfo(videoId: videoId).relatedVideos
+    }
+
+    /// No charts: fakes that don't answer this leave Home without its chart rows.
+    func fetchMusicChartPlaylists(region: String) throws -> MusicChartPlaylists {
+        MusicChartPlaylists(region: region)
+    }
+
+    func fetchChartVideos(playlistId: String) async throws -> [Video] {
+        try await fetchPlaylistVideos(playlistId: playlistId, continuationToken: nil).videos
     }
 }
 

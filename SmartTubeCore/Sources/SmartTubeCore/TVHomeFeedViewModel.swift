@@ -11,7 +11,7 @@ private let tvHomeLog = Logger(subsystem: appSubsystem, category: "TVHome")
 // Shorts, playlists and the suggestions from the watch history (For You, "Because you watch",
 // and picks mixed into Recommended: `+Suggestions.swift`) follow. The previous feed stays on
 // screen during a refresh until the new first paint is ready. Hiding and other notifications:
-// `+Hiding.swift`.
+// `+Hiding.swift`; Top 10 and Trending Music, YouTube Music's charts: `+Charts.swift`.
 
 @MainActor
 @Observable
@@ -23,14 +23,20 @@ public final class TVHomeFeedViewModel {
     public private(set) var loadedAt: Date?
     /// The rows whose request failed at the last load: Home shows a Try Again card in their
     /// place instead of leaving them out without a word.
-    public private(set) var failedRows: Set<HomeRowKind> = []
+    public internal(set) var failedRows: Set<HomeRowKind> = []
     /// The rows being loaded again (`retry`).
     public private(set) var retryingRows: Set<HomeRowKind> = []
     /// A load is still under way, up to Recommended's last page: an empty Recommended may
     /// still fill.
     public private(set) var isFillingRecommended = false
     /// Setting these recomposes the feed only when the value changes: a recompose redraws Home.
-    public var enabledRows: Set<HomeRowKind> { didSet { if enabledRows != oldValue { recompose() } } }
+    public var enabledRows: Set<HomeRowKind> {
+        didSet {
+            guard enabledRows != oldValue else { return }
+            recompose()
+            loadChartsIfTurnedOn(wasWanted: !oldValue.isDisjoint(with: [.topTen, .trendingMusic]))
+        }
+    }
     public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
     /// Channels left out of Home (`AppSettings.blockedChannels`).
     public var blockedChannelIDs: Set<String> = [] {
@@ -83,7 +89,18 @@ public final class TVHomeFeedViewModel {
         var forYou: [Video] = []
         var becauseRows: [BecauseRow] = []
         var becauseSubtitles: [String: String] = [:]
+        /// YouTube Music's daily chart and trending clips (`+Charts.swift`), and their region.
+        var topChart: [Video] = []
+        var trendingMusic: [Video] = []
+        var chartRegion: String?
     }
+
+    /// The region whose charts Top 10 and Trending Music show (`MusicCharts.requestRegion`).
+    public var musicChartRegion = MusicCharts.requestRegion()
+    /// The chart playlists per region, for a day.
+    @ObservationIgnored var chartCache: MusicChartCache
+    /// The last complete chart load, reused for `chartVideosLifetime`.
+    @ObservationIgnored var chartMemo: ChartVideos?
 
     /// Learn from what is watched on this device: For You and "Because you watch" rows
     /// (`AppSettings.personalizationEnabled`). Off, Recommended mixes in related videos of the
@@ -152,9 +169,11 @@ public final class TVHomeFeedViewModel {
         localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory,
         profile: LocalProfile? = nil,
         relatedLookup: @escaping @Sendable (String) async -> [Video]? = TVHomeFeedViewModel.preloadedRelated,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        chartDefaults: UserDefaults? = nil
     ) {
         self.api = api
+        chartCache = MusicChartCache(defaults: chartDefaults)
         self.localHistory = localHistory
         self.profile = profile ?? .shared
         self.relatedLookup = relatedLookup
@@ -213,6 +232,7 @@ public final class TVHomeFeedViewModel {
             async let accountHistory = signedIn ? Self.history(api) : [Video]?.some([])
             async let recommendations = Self.recommendations(api, token: nil, trendingTopic: Self.trendingTopics[0])
             async let shorts = Self.shorts(api)
+            async let charts = fetchCharts()
             // Signed out too: what was watched on this device isn't recommended either.
             let localVideos = await localHistory()
             let (subsResult, watchedResult, recs) = await (subscriptions, accountHistory, recommendations)
@@ -236,6 +256,9 @@ public final class TVHomeFeedViewModel {
             next.forYou = sources.forYou.filter { !historyIDs.contains($0.id) }
             next.becauseRows = sources.becauseRows
             next.becauseSubtitles = sources.becauseSubtitles
+            (next.topChart, next.trendingMusic, next.chartRegion) = (
+                sources.topChart, sources.trendingMusic, sources.chartRegion
+            )
             recommendationsToken = recs.token
             usedRelatedSeeds = []
             nextTrendingTopic = recs.usedTrending ? 1 : 0
@@ -258,6 +281,7 @@ public final class TVHomeFeedViewModel {
             guard !Task.isCancelled else { return }
             sources.shorts = shortsResult ?? []
             if shortsResult == nil { failedRows.insert(.shorts) }
+            applyCharts(await charts)
             recompose()
 
             async let playlists: [PlaylistInfo]? = signedIn ? Self.playlists(api) : nil
@@ -315,6 +339,11 @@ public final class TVHomeFeedViewModel {
                 if let lists = await Self.playlists(api), generation == loadGeneration {
                     sources.playlists = lists
                     succeeded = true
+                }
+            case .topTen, .trendingMusic:
+                if let charts = await fetchCharts(), generation == loadGeneration {
+                    applyCharts(charts)
+                    succeeded = !charts.failed
                 }
             case .recommended, .forYou, .becauseYouWatch:
                 break
@@ -448,7 +477,10 @@ public final class TVHomeFeedViewModel {
                 becauseRows: sources.becauseRows,
                 becauseSubtitles: sources.becauseSubtitles,
                 notInterestedVideoIDs: profile.feedback.notInterestedVideoIDs,
-                dislikedVideoIDs: profile.feedback.dislikedVideoIDs))
+                dislikedVideoIDs: profile.feedback.dislikedVideoIDs,
+                topChart: sources.topChart,
+                trendingMusic: sources.trendingMusic,
+                chartRegionName: sources.chartRegion.flatMap { MusicCharts.regionName($0) }))
     }
 
     /// Adds new videos (no Shorts, nothing already watched or there) to Recommended, a watch
