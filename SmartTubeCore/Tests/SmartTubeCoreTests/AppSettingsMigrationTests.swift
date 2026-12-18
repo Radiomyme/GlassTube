@@ -162,7 +162,9 @@ struct AppSettingsMigrationTests {
 
     @Test("Home rows saved with a row that no longer exists keep the rest of the choice")
     func removedHomeRowKeepsChoice() throws {
-        let json = #"{"tvHomeRows": ["subscriptions", "becauseYouWatched"]}"#.data(using: .utf8)!
+        // A complete known list, so only the removed kind matters, whatever kinds later releases add.
+        let known = try knownJSON(HomeRowKind.allCases.map(\.rawValue))
+        let json = Data(#"{"tvHomeRows": ["subscriptions", "becauseYouWatched"], "tvHomeRowsKnown": \#(known)}"#.utf8)
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
         #expect(settings.tvHomeRows == [.subscriptions])
     }
@@ -178,11 +180,9 @@ struct AppSettingsMigrationTests {
 
     @Test("A Home row kind missing from the known list is turned on once")
     func newHomeRowKindIsTurnedOnOnce() throws {
-        let json = Data(
-            #"""
-            {"tvHomeRows": ["subscriptions"],
-             "tvHomeRowsKnown": ["continueWatching", "subscriptions", "shorts", "playlists"]}
-            """#.utf8)
+        // Every kind but Recommended, so the test holds whatever kinds later releases add.
+        let known = try knownJSON(HomeRowKind.allCases.map(\.rawValue).filter { $0 != "recommended" })
+        let json = Data(#"{"tvHomeRows": ["subscriptions"], "tvHomeRowsKnown": \#(known)}"#.utf8)
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
         #expect(settings.tvHomeRows == [.subscriptions, .recommended])
 
@@ -194,11 +194,15 @@ struct AppSettingsMigrationTests {
 
     @Test("A known Home rows list equal to every kind adds nothing")
     func completeKnownListAddsNothing() throws {
-        let known = try #require(
-            String(data: JSONEncoder().encode(HomeRowKind.allCases.map(\.rawValue)), encoding: .utf8))
+        let known = try knownJSON(HomeRowKind.allCases.map(\.rawValue))
         let json = Data(#"{"tvHomeRows": ["subscriptions"], "tvHomeRowsKnown": \#(known)}"#.utf8)
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
         #expect(settings.tvHomeRows == [.subscriptions])
+    }
+
+    /// A known Home rows list as the JSON array text to put in a settings blob.
+    private func knownJSON(_ kinds: [String]) throws -> String {
+        try #require(String(data: JSONEncoder().encode(kinds), encoding: .utf8))
     }
 
     // MARK: - Personalization
