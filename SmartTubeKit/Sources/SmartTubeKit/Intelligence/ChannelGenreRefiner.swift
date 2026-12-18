@@ -25,11 +25,13 @@ enum ChannelGenreRefiner {
         if let last = genres.lastRefinedAt, now.timeIntervalSince(last) < interval, now >= last { return }
         // Marked first: Home and Recap may both ask while the model answers.
         genres.markRefined()
+        let marked = genres.lastRefinedAt
         let samples = profile.channelsNeedingRefinement(limit: channelLimit)
         guard !samples.isEmpty else { return }
         let answer = await intelligence.classifyChannels(samples)
-        // "Erase Recap and Taste Data" during the request: its answer goes with the rest.
-        guard genres.lastRefinedAt != nil else { return }
+        // "Erase Recap and Taste Data" during the request clears the mark (and another refinement
+        // may have marked again since): only the refinement that holds the mark writes.
+        guard genres.lastRefinedAt == marked else { return }
         let asked = Set(samples.map(\.key))
         let kept = answer.filter { asked.contains($0.key) }
         refinerLog.notice("refined genres: asked=\(samples.count) answered=\(kept.count)")

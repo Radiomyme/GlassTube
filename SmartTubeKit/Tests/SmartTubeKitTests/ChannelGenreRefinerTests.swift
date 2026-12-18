@@ -21,13 +21,13 @@ private final class RefinerClock {
 private final class FakeGenreIntelligence: TasteIntelligence {
     var answer: [String: Genre]
     private(set) var asked: [[String]] = []
-    var onClassify: (() -> Void)?
+    var onClassify: (@MainActor () async -> Void)?
 
     init(answer: [String: Genre]) { self.answer = answer }
 
-    func classifyChannels(_ items: [ChannelSample]) -> [String: Genre] {
+    func classifyChannels(_ items: [ChannelSample]) async -> [String: Genre] {
         asked.append(items.map(\.key))
-        onClassify?()
+        await onClassify?()
         return answer
     }
 
@@ -127,5 +127,23 @@ struct ChannelGenreRefinerTests {
         #expect(fake.asked.count == 1)
         #expect(profile.channelGenres.genres.isEmpty)
         #expect(profile.channelGenres.lastRefinedAt == nil)
+    }
+
+    @Test("an erase, then another refinement, during the request still drops its answer")
+    func eraseThenRefineDuringRequest() async {
+        let fake = FakeGenreIntelligence(answer: ["UCmusic": .music, "UCgames": .gaming])
+        let profile = profile
+        let clock = clock
+        fake.onClassify = {
+            profile.eraseAll()
+            // Home's `.task` comes back a minute later and marks the day again.
+            clock.date = Self.start.addingTimeInterval(60)
+            await ChannelGenreRefiner.refineIfDue(
+                profile: profile, intelligence: TemplateTasteIntelligence(), now: clock.date)
+        }
+        await refine(fake)
+        #expect(fake.asked.count == 1)
+        #expect(profile.channelGenres.genres.isEmpty)
+        #expect(profile.channelGenres.lastRefinedAt == Self.start.addingTimeInterval(60))
     }
 }
