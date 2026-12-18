@@ -238,10 +238,15 @@ public struct LibraryView: View {
                 "Watch History Is Off", systemImage: AppSymbol.recentSearch,
                 description: Text("Turn it on in Settings › Home & Feeds."))
         } else if selectedSection == .history, vm.error == nil, vm.videos.isEmpty {
-            // Signed in or out: this device's history comes first (#150).
-            ContentUnavailableView(
-                "Nothing Watched Yet", systemImage: AppSymbol.recentSearch,
-                description: Text("Videos you watch on this Apple TV appear here."))
+            // Signed in or out: this device's history comes first (#150). Refresh: the account's
+            // history is best effort and fails silently, and tvOS has no pull-to-refresh.
+            ContentUnavailableView {
+                Label("Nothing Watched Yet", systemImage: AppSymbol.recentSearch)
+            } description: {
+                Text("Videos you watch on this Apple TV appear here.")
+            } actions: {
+                refreshButton
+            }
         } else if !auth.isSignedIn && selectedSection == .subscriptions {
             EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
                 Button("Search") {
@@ -251,12 +256,16 @@ public struct LibraryView: View {
             }
         } else {
             EmptyStateView(symbol: AppSymbol.stackLayers, title: "Nothing here yet") {
-                // Also the way back after a failed load (tvOS has no pull-to-refresh).
-                Button("Refresh") { reloadSection() }
-                    .primaryActionButtonStyle()
-                    .accessibilityIdentifier("library.refreshButton")
+                refreshButton
             }
         }
+    }
+
+    /// Also the way back after a failed load (tvOS has no pull-to-refresh).
+    private var refreshButton: some View {
+        Button("Refresh") { reloadSection() }
+            .primaryActionButtonStyle()
+            .accessibilityIdentifier(AccessibilityID.libraryRefreshButton)
     }
 
     private var segmentSignInPrompt: some View {
@@ -270,4 +279,10 @@ public struct LibraryView: View {
             .primaryActionButtonStyle()
         }
     }
+}
+
+extension AccessibilityID {
+    /// Library's Refresh button, in its empty states. Here rather than in ViewHelpers.swift
+    /// while this file is the only one that uses it.
+    static let libraryRefreshButton = "library.refreshButton"
 }
