@@ -162,6 +162,8 @@ public struct LibraryView: View {
         .onChange(of: store.settings.historyState, initial: true) { _, state in
             vm.updateHistoryEnabled(state == .enabled)
         }
+        // A video watched elsewhere (Home, Search) while History shows empty: show it.
+        .onChange(of: LocalWatchHistoryStore.shared.entries.first?.video.id) { vm.localHistoryDidChange() }
         // Signing in or out reloads; the first time, this is the first load.
         .task(id: auth.accessToken) {
             await vm.updateAuthToken(auth.accessToken)

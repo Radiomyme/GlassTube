@@ -137,6 +137,16 @@ public final class LibraryViewModel {
         if section == .history { reload() }
     }
 
+    /// This device's history changed (a video was watched). An empty History that finished
+    /// loading reloads, so "Nothing Watched Yet" gives way to the video; a list that shows
+    /// stays as it is, so a reload doesn't reset its scroll position.
+    public func localHistoryDidChange() {
+        guard section == .history, historyEnabled, loadedAt != nil, !isLoading, videos.isEmpty,
+            !localHistory.entries.isEmpty
+        else { return }
+        reload()
+    }
+
     /// Called as the end of the list nears: fetches the next page, if there is one.
     public func loadMore() {
         guard nextPageToken != nil, pageTask == nil, !isLoading else { return }

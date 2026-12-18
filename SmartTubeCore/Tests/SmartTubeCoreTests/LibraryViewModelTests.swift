@@ -97,6 +97,28 @@ struct LibraryViewModelTests {
         #expect(!mock.calls.contains { $0.method == "fetchHistory" })
     }
 
+    @Test("a video watched while History shows empty reloads it; a History that shows videos stays")
+    func historyLocalChangeReloadsEmpty() async {
+        let mock = MockInnerTubeAPI()
+        let local = emptyLocalHistory()
+        let vm = LibraryViewModel(api: mock, section: .history, localHistory: local)
+        vm.loadIfNeeded()
+        await vm.loadTask?.value
+        #expect(vm.videos.isEmpty)
+
+        local.record(video("localonly_AAAA"))
+        vm.localHistoryDidChange()
+        await vm.loadTask?.value
+        #expect(vm.videos.map(\.id) == ["localonly_AAAA"])
+
+        let loadedAt = vm.loadedAt
+        local.record(video("localonly_BBBB"))
+        vm.localHistoryDidChange()
+        #expect(vm.loadedAt == loadedAt)
+        #expect(vm.videos.map(\.id) == ["localonly_AAAA"])
+        #expect(!mock.calls.contains { $0.method == "fetchHistory" })
+    }
+
     @Test("signing out reloads History without the account's part")
     func historySignOutDropsAccount() async {
         let mock = MockInnerTubeAPI()
