@@ -68,8 +68,16 @@ struct TVRecapRhythmChart: View {
         let mode: String
     }
 
+    /// A year's month bars split watching and listening. A month's day bars can't: the store keeps
+    /// one total per day (all of it in `watchSeconds`), so they are one neutral series rather than
+    /// listening drawn in the Watching colour.
     private var segments: [Segment] {
-        stats.series.flatMap { bar in
+        guard isYear else {
+            return stats.series.map { bar in
+                Segment(id: "t\(bar.index)", index: bar.index, minutes: Double(bar.totalSeconds) / 60, mode: "total")
+            }
+        }
+        return stats.series.flatMap { bar in
             [
                 Segment(id: "w\(bar.index)", index: bar.index, minutes: Double(bar.watchSeconds) / 60, mode: "watch"),
                 Segment(id: "l\(bar.index)", index: bar.index, minutes: Double(bar.listenSeconds) / 60, mode: "listen"),
@@ -87,7 +95,9 @@ struct TVRecapRhythmChart: View {
             .cornerRadius(4)
             .foregroundStyle(by: .value("mode", segment.mode))
         }
-        .chartForegroundStyleScale(["watch": TVRecapPalette.watching, "listen": TVRecapPalette.listening])
+        .chartForegroundStyleScale([
+            "watch": TVRecapPalette.watching, "listen": TVRecapPalette.listening, "total": TVRecapPalette.bar,
+        ])
         .chartLegend(.hidden)
         .chartXScale(domain: 0.5...(Double(xUpperBound) + 0.5))
         .chartXAxis {
