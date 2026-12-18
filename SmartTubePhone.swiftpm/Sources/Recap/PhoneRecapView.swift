@@ -1,0 +1,205 @@
+import SmartTubeKit
+import SwiftUI
+
+/// Recap: what was watched on this iPhone this month or this year, as glass cards. The text
+/// shows from the templates at once; with Apple Intelligence on, the model's text replaces it.
+/// Everything is read from this device's own statistics.
+struct PhoneRecapView: View {
+    /// The period the page opens on (the route's).
+    let period: RecapPeriod
+    @Environment(AppServices.self) private var services
+    @State private var model = LazyModel<RecapViewModel>()
+
+    private var vm: RecapViewModel {
+        model {
+            let services = services
+            let made = RecapViewModel(
+                profile: services.profile, intelligence: { services.intelligence.active },
+                refineGenres: { await services.refineGenresIfDue() })
+            made.period = period
+            return made
+        }
+    }
+
+    var body: some View {
+        @Bindable var vm = vm
+        ScrollView {
+            VStack(spacing: 16) {
+                Picker("Recap", selection: $vm.period) {
+                    Text(monthLabel).tag(monthChoice)
+                    Text(yearLabel).tag(yearChoice)
+                }
+                .pickerStyle(.segmented)
+                if vm.stats.hasEnoughData {
+                    PhoneRecapCards(stats: vm.stats, text: vm.text, isWriting: vm.isWriting)
+                } else {
+                    ContentUnavailableView(
+                        "Your Recap fills in as you watch.", systemImage: AppSymbol.recap,
+                        description: Text("Come back after a few videos.")
+                    )
+                    .padding(.top, 40)
+                    RecapCountingSince(stats: vm.stats)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Recap")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: vm.period) { await vm.load() }
+    }
+
+    // MARK: Periods
+
+    /// The month the picker offers: the one shown, else this month.
+    private var monthChoice: RecapPeriod {
+        if case .month = vm.period { return vm.period }
+        return .currentMonth(now: Date(), calendar: .autoupdatingCurrent)
+    }
+
+    /// The year the picker offers: the one shown, else the shown month's.
+    private var yearChoice: RecapPeriod {
+        switch vm.period {
+        case .year: vm.period
+        case .month(let year, _): .year(year)
+        }
+    }
+
+    /// "This Month", or the month's name when it is an earlier one (last month's Recap).
+    private var monthLabel: String {
+        guard monthChoice != .currentMonth(now: Date(), calendar: .autoupdatingCurrent),
+            case .month(let year, let month) = monthChoice
+        else { return String(localized: "This Month") }
+        return RecapEntry.monthName(year: year, month: month)
+    }
+
+    /// "This Year", or the year when it is an earlier one.
+    private var yearLabel: String {
+        guard yearChoice != .currentYear(now: Date(), calendar: .autoupdatingCurrent) else {
+            return String(localized: "This Year")
+        }
+        return yearChoice.title(calendar: .autoupdatingCurrent)
+    }
+}
+
+/// The cards of a Recap with enough data, in order; a card with nothing to show is left out.
+struct PhoneRecapCards: View {
+    let stats: RecapStats
+    let text: RecapText
+    let isWriting: Bool
+
+    /// Shorts get their own card from this many plays.
+    static let shortsCardPlays = 10
+
+    var body: some View {
+        RecapHeroCard(stats: stats, text: text, isWriting: isWriting)
+        RecapTimeSplitCard(stats: stats)
+        if stats.series.contains(where: { $0.totalSeconds > 0 }) {
+            RecapRhythmCard(stats: stats)
+        }
+        if !stats.topChannels.isEmpty {
+            RecapTopChannelsCard(stats: stats)
+        }
+        if !stats.topGenres.isEmpty {
+            RecapTopGenresCard(genres: stats.topGenres)
+        }
+        if !stats.topVideos.isEmpty {
+            RecapTopVideosCard(videos: stats.topVideos)
+        }
+        if stats.shortsPlays >= Self.shortsCardPlays {
+            RecapShortsCard(stats: stats)
+        }
+        RecapCountingSince(stats: stats)
+    }
+}
+
+/// The first card: the period, its total, the headline, the persona and the summary.
+private struct RecapHeroCard: View {
+    let stats: RecapStats
+    let text: RecapText
+    let isWriting: Bool
+
+    var body: some View {
+        RecapCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(stats.period.title(calendar: .autoupdatingCurrent))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(recapDuration(stats.totalSeconds))
+                    .font(.system(size: 44, weight: .bold, design: .rounded))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                if let change = stats.change {
+                    Text("\(Int((change * 100).rounded()))% vs last month")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                Text(text.headline).font(.title3.bold())
+                personas
+                summary
+                if text.source == .appleIntelligence {
+                    Label("Written on this iPhone by Apple Intelligence", systemImage: AppSymbol.sparkles)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    /// The persona (the model's name for it, else the rules'), then the other matching ones.
+    private var personas: some View {
+        let main = text.persona ?? stats.persona.displayName
+        let others = stats.traits.map(\.displayName).filter { $0 != main }
+        return ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                RecapChip(title: main, isMain: true)
+                ForEach(others, id: \.self) { RecapChip(title: $0, isMain: false) }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    /// While the model writes, the template's summary pulses, hidden.
+    @ViewBuilder private var summary: some View {
+        let summaryText = Text(text.summary).font(.body).fixedSize(horizontal: false, vertical: true)
+        if isWriting {
+            summaryText.redacted(reason: .placeholder)
+                .phaseAnimator([1.0, 0.45]) { content, opacity in
+                    content.opacity(opacity)
+                } animation: { _ in
+                    .easeInOut(duration: 0.8)
+                }
+        } else {
+            summaryText
+        }
+    }
+}
+
+/// A persona as a capsule.
+private struct RecapChip: View {
+    let title: String
+    let isMain: Bool
+
+    var body: some View {
+        Text(title)
+            .font(.footnote.weight(isMain ? .semibold : .regular))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .foregroundStyle(isMain ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .glassEffect(in: .capsule)
+    }
+}
+
+/// "Counting since 3 December 2026": the statistics start when this version first measured.
+private struct RecapCountingSince: View {
+    let stats: RecapStats
+
+    var body: some View {
+        if let since = stats.countingSince {
+            Text("Counting since \(since.formatted(date: .long, time: .omitted))")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
+        }
+    }
+}

@@ -1,11 +1,12 @@
 import SmartTubeKit
 import SwiftUI
 
-/// A page pushed in a tab: a channel, a playlist, or all of a Home row.
+/// A page pushed in a tab: a channel, a playlist, all of a Home row, or a Recap.
 enum PhoneRoute: Hashable {
     case channel(id: String)
     case playlist(id: String, title: String)
     case homeRow(id: String)
+    case recap(RecapPeriod)
 }
 
 /// Pushes a page in the current tab, from a card's menu or a page's buttons.
@@ -44,6 +45,7 @@ private struct PhoneRouteDestination: View {
         case .channel(let id): PhoneChannelView(channelId: id)
         case .playlist(let id, let title): PhonePlaylistView(playlistId: id, title: title)
         case .homeRow(let id): HomeRowPage(rowID: id)
+        case .recap(let period): PhoneRecapView(period: period)
         }
     }
 }

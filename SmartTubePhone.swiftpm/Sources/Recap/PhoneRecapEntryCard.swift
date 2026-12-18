@@ -1,0 +1,91 @@
+import SmartTubeKit
+import SwiftUI
+
+/// The Recap a shortcut opens (Home's entry card, Library's History row): this month's once it
+/// has enough data; in the first days of a month that has too little, last month's.
+struct RecapEntry: Equatable {
+    /// In the first this-many days of a month, last month's Recap stands in for a thin one.
+    static let previousMonthDays = 7
+
+    let period: RecapPeriod
+    /// The period's total watch, listening and Shorts time.
+    let totalSeconds: Int
+    /// The period is the month `now` falls in.
+    let isCurrentMonth: Bool
+
+    /// The Recap to offer now, or nil when neither month has enough data.
+    @MainActor static func current(
+        profile: LocalProfile, now: Date = Date(), calendar: Calendar = .autoupdatingCurrent
+    ) -> RecapEntry? {
+        let thisMonth = RecapPeriod.currentMonth(now: now, calendar: calendar)
+        let stats = profile.recapStats(thisMonth, now: now, calendar: calendar)
+        if stats.hasEnoughData {
+            return RecapEntry(period: thisMonth, totalSeconds: stats.totalSeconds, isCurrentMonth: true)
+        }
+        let day = RecapPeriod.gregorianCalendar(matching: calendar).component(.day, from: now)
+        guard day <= previousMonthDays, let lastMonth = thisMonth.previous() else { return nil }
+        let previous = profile.recapStats(lastMonth, now: now, calendar: calendar)
+        guard previous.hasEnoughData else { return nil }
+        return RecapEntry(period: lastMonth, totalSeconds: previous.totalSeconds, isCurrentMonth: false)
+    }
+
+    /// "Your month so far", or "Your December Recap" for last month.
+    var title: String {
+        guard !isCurrentMonth, case .month(let year, let month) = period else {
+            return String(localized: "Your month so far")
+        }
+        return String(localized: "Your \(Self.monthName(year: year, month: month)) Recap")
+    }
+
+    /// "December", in the user's language (Foundation's name: no catalog key).
+    static func monthName(year: Int, month: Int) -> String {
+        let calendar = RecapPeriod.gregorianCalendar(matching: .autoupdatingCurrent)
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: 15, hour: 12)) else {
+            return ""
+        }
+        var style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).month(.wide)
+        style.capitalizationContext = .standalone
+        return date.formatted(style)
+    }
+}
+
+/// "Your month so far · 12 h 40 min", then "See Your Recap", on Home under the featured video.
+struct PhoneRecapEntryCard: View {
+    let entry: RecapEntry
+    @Environment(\.navigate) private var navigate
+
+    var body: some View {
+        Button {
+            navigate(.recap(entry.period))
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: AppSymbol.recap)
+                    .font(.title2)
+                    .foregroundStyle(.tint)
+                    .frame(width: 36)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text([entry.title, recapDuration(entry.totalSeconds)].joined(separator: " · "))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    HStack(spacing: 4) {
+                        Text("See Your Recap")
+                        Image(systemName: AppSymbol.chevronRight)
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tint)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .glassEffect(in: .rect(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// "12 h 40 min": hours and minutes, abbreviated, in the user's language.
+func recapDuration(_ seconds: Int) -> String {
+    Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+}
