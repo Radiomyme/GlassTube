@@ -8,6 +8,7 @@ import SwiftUI
 // as long as the app. Built once by the app entry and handed to the views through the
 // environment (`appServices(_:)`), so no screen builds its own client. A screen's own view
 // model (Library, Channel, Playlist) is built once by the screen, from this `api`.
+// The local profile (history, Recap, votes, genres) and what writes its texts live here too.
 
 @MainActor
 @Observable
@@ -18,8 +19,13 @@ public final class AppServices {
     public let settings: SettingsStore
     public let search: SearchViewModel
     public let home: TVHomeFeedViewModel
+    /// The device's own picture of the user: Recap statistics, local votes, channel genres.
+    public let profile: LocalProfile
+    /// What writes Recap's text, the "Because you watch" lines and refines the genres.
+    public let intelligence: TasteIntelligenceProvider
 
     public init() {
+        UserDefaultsSizeWatch.logFootprint()
         let settings = SettingsStore()
         let api = InnerTubeAPI(authToken: nil)
         let auth = AuthService()
@@ -31,7 +37,26 @@ public final class AppServices {
         self.auth = auth
         self.settings = settings
         search = SearchViewModel(api: api)
-        home = TVHomeFeedViewModel(api: api)
+        let profile = LocalProfile.shared
+        let intelligence = TasteIntelligenceProvider(enabled: settings.settings.appleIntelligenceEnabled)
+        self.profile = profile
+        self.intelligence = intelligence
+        home = TVHomeFeedViewModel(api: api, profile: profile)
+        home.becauseLineWriter = { [intelligence] rows in
+            let queries = rows.map {
+                BecauseQuery(rowID: $0.rowID, channelTitle: $0.channelTitle, candidateTitles: $0.videos.map(\.title))
+            }
+            return await intelligence.active.becauseLines(queries, locale: .autoupdatingCurrent)
+        }
+    }
+
+    /// Refines the channel genres with the on-device model, at most once a day (Home's and
+    /// Recap's `.task`). Nothing is learned with Watch History or "Learn From What I Watch" off.
+    public func refineGenresIfDue() async {
+        let current = settings.settings
+        guard current.historyState == .enabled, current.personalizationEnabled else { return }
+        intelligence.refresh()
+        await ChannelGenreRefiner.refineIfDue(profile: profile, intelligence: intelligence.active)
     }
 
     /// The signed-in account changed (or its token was refreshed).
@@ -43,6 +68,7 @@ public final class AppServices {
     /// Another account, or none (`AuthService.accountGeneration`). The feeds hear of it only
     /// once the API sends the new token, or they would reload with the old one.
     func accountChanged() async {
+        // The local profile (history, Recap, votes, genres) is device data: never reset it here.
         let token = auth.accessToken
         await api.setAuthToken(token)
         SubscriptionStateStore.shared.reset()
@@ -62,12 +88,17 @@ extension View {
             .environment(services.settings)
             .environment(services.search)
             .environment(services.home)
+            .environment(services.profile)
+            .environment(services.intelligence)
             .environment(\.innerTubeAPI, services.api)
             .onChange(of: services.auth.accessToken, initial: true) { _, token in
                 Task { await services.authTokenChanged(token) }
             }
             .onChange(of: services.auth.accountGeneration) {
                 Task { await services.accountChanged() }
+            }
+            .onChange(of: services.settings.settings.appleIntelligenceEnabled, initial: true) { _, enabled in
+                services.intelligence.update(enabled: enabled)
             }
     }
 }
