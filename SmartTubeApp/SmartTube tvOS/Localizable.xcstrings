@@ -29586,6 +29586,17 @@
         }
       }
     },
+    "The music videos rising fastest on YouTube" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les clips qui montent le plus vite sur YouTube"
+          }
+        }
+      }
+    },
     "Theme" : {
       "comment" : "Settings picker label for app colour scheme",
       "extractionState" : "manual",
@@ -30492,6 +30503,17 @@
         }
       }
     },
+    "Today's most-played music videos on YouTube" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les clips les plus regardés aujourd’hui sur YouTube"
+          }
+        }
+      }
+    },
     "Too many wrong PINs. Try again later." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30587,6 +30609,39 @@
         }
       }
     },
+    "Top 10" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top 10"
+          }
+        }
+      }
+    },
+    "Top 10 in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top 10 en %@"
+          }
+        }
+      }
+    },
+    "Top 10 Worldwide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top 10 mondial"
+          }
+        }
+      }
+    },
     "Top Channels" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30616,6 +30671,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voyage"
+          }
+        }
+      }
+    },
+    "Trending Music" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendances musique"
           }
         }
       }

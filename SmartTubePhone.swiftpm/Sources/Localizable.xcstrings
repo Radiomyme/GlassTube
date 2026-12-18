@@ -1841,6 +1841,16 @@
         }
       }
     },
+    "Number %lld: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "N° %1$lld : %2$@"
+          }
+        }
+      }
+    },
     "Off": {
       "localizations": {
         "fr": {
@@ -2801,6 +2811,16 @@
         }
       }
     },
+    "The music videos rising fastest on YouTube": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les clips qui montent le plus vite sur YouTube"
+          }
+        }
+      }
+    },
     "Theme": {
       "localizations": {
         "fr": {
@@ -2901,6 +2921,46 @@
         }
       }
     },
+    "Today's most-played music videos on YouTube": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les clips les plus regardés aujourd’hui sur YouTube"
+          }
+        }
+      }
+    },
+    "Top 10": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top 10"
+          }
+        }
+      }
+    },
+    "Top 10 Worldwide": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top 10 mondial"
+          }
+        }
+      }
+    },
+    "Top 10 in %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top 10 en %@"
+          }
+        }
+      }
+    },
     "Top Channels": {
       "localizations": {
         "fr": {
@@ -2927,6 +2987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voyage"
+          }
+        }
+      }
+    },
+    "Trending Music": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tendances musique"
           }
         }
       }
