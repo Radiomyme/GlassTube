@@ -32,15 +32,22 @@ public final class LocalWatchHistoryStore {
     public static let maxEntries = 300
     private static let defaultsKey = "com.smarttube.localWatchHistory"
     /// `localWatchHistoryDidClear`'s `userInfo` key for the one video `remove(videoId:)` removed.
-    public static let removedVideoIdKey = "videoId"
+    public nonisolated static let removedVideoIdKey = "videoId"
+    /// The shortest time between two writes caused by `addWatchTime` (a slice comes every 30 s
+    /// of playback, and each write re-encodes the whole history).
+    static let watchTimePersistInterval: TimeInterval = 60
 
     /// Most recent first, unique by video id.
     public private(set) var entries: [LocalWatchHistoryEntry] = []
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private var lastPersist: Date?
+    @ObservationIgnored private var hasUnsavedChanges = false
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
         self.defaults = defaults
+        self.now = now
         if let data = defaults.data(forKey: Self.defaultsKey),
             let decoded = try? [LocalWatchHistoryEntry].decodeSkippingBadEntries(from: data)
         {
@@ -92,10 +99,20 @@ public final class LocalWatchHistoryStore {
     }
 
     /// Adds measured seconds to the video's entry, which keeps its place and time. A video
-    /// that isn't in the history is ignored.
+    /// that isn't in the history is ignored. Writes at most once per `watchTimePersistInterval`;
+    /// `persistNow()` writes the rest.
     public func addWatchTime(videoId: String, seconds: Double) {
         guard seconds > 0, let index = entries.firstIndex(where: { $0.video.id == videoId }) else { return }
         entries[index].watchedSeconds = (entries[index].watchedSeconds ?? 0) + seconds
+        hasUnsavedChanges = true
+        if let lastPersist, now().timeIntervalSince(lastPersist) < Self.watchTimePersistInterval { return }
+        persist()
+    }
+
+    /// Writes seconds `addWatchTime` hasn't written yet (the player stops, the app goes to the
+    /// background).
+    public func persistNow() {
+        guard hasUnsavedChanges else { return }
         persist()
     }
 
@@ -124,6 +141,8 @@ public final class LocalWatchHistoryStore {
         if let data = try? JSONEncoder().encode(entries) {
             defaults.set(data, forKey: Self.defaultsKey)
         }
+        lastPersist = now()
+        hasUnsavedChanges = false
     }
 }
 

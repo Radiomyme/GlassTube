@@ -154,7 +154,34 @@ struct LocalWatchHistoryStoreTests {
         #expect(store.entries.last?.watchedSeconds == 42.5)
         #expect(store.entries.last?.watchedAt == Date(timeIntervalSince1970: 1))
         #expect(store.entries.first?.watchedSeconds == nil)
+        store.persistNow()
         #expect(LocalWatchHistoryStore(defaults: defaults).entries.last?.watchedSeconds == 42.5)
+    }
+
+    @Test("addWatchTime writes at most once a minute; persistNow and record write at once")
+    func addWatchTimeThrottlesWrites() {
+        let suite = scratchSuiteName("LocalWatchHistoryStoreTests")
+        guard let defaults = UserDefaults(suiteName: suite) else { return }
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var clock = Date(timeIntervalSince1970: 1_000)
+        let store = LocalWatchHistoryStore(defaults: defaults, now: { clock })
+        func saved() -> Double? { LocalWatchHistoryStore(defaults: defaults).entries.first?.watchedSeconds }
+
+        store.record(video("a"))
+        clock += 10
+        store.addWatchTime(videoId: "a", seconds: 30)
+        #expect(saved() == nil)
+        clock += 51
+        store.addWatchTime(videoId: "a", seconds: 30)
+        #expect(saved() == 60)
+        clock += 30
+        store.addWatchTime(videoId: "a", seconds: 30)
+        #expect(saved() == 60)
+        store.persistNow()
+        #expect(saved() == 90)
+        store.addWatchTime(videoId: "a", seconds: 5)
+        store.record(video("b"))
+        #expect(LocalWatchHistoryStore(defaults: defaults).entries.last?.watchedSeconds == 95)
     }
 
     @Test("re-watching a video keeps the seconds measured before")
