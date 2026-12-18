@@ -1,9 +1,27 @@
-#if os(iOS) && canImport(FoundationModels)
 import Foundation
+
+#if os(iOS) && canImport(FoundationModels)
 import FoundationModels
 import SmartTubeCore
 import os
+#endif
 
+// MARK: - PromptID
+//
+// The model copies a short id ("1", "2", ...) back with each answer, but may dress it up
+// ("Row 1", "#1", " 1"). Its digits alone are read. Outside the iPhone-only block so tests on the
+// tvOS Simulator cover it.
+
+enum PromptID {
+    /// The zero-based index for the model's `id`, or nil when it names no item of `count`.
+    static func index(_ id: String, count: Int) -> Int? {
+        guard let number = Int(String(id.filter { $0.isASCII && $0.isNumber })), number >= 1, number <= count
+        else { return nil }
+        return number - 1
+    }
+}
+
+#if os(iOS) && canImport(FoundationModels)
 // MARK: - FoundationModelsTasteIntelligence
 //
 // Apple Intelligence's on-device model (`SystemLanguageModel`) behind `TasteIntelligence`: it
@@ -28,7 +46,7 @@ struct GenreTagList {
 
 @Generable
 struct GenreTag {
-    @Guide(description: "The channel's id, exactly as given")
+    @Guide(description: "The channel's id: the number at the start of its line")
     var id: String
     // The macro passes the expression through to the schema; `GenreRawValuesTests` checks that
     // `GenreLiterals.all` equals `Genre.allCases`.
@@ -53,7 +71,7 @@ struct BecauseLineList {
 
 @Generable
 struct BecauseLine {
-    @Guide(description: "The row's id, exactly as given")
+    @Guide(description: "The row's id: the number at the start of the row")
     var id: String
     @Guide(description: "At most 70 characters, why these videos fit")
     var text: String
@@ -68,8 +86,10 @@ actor FoundationModelsTasteIntelligence: TasteIntelligence {
     /// tokens, and a prompt here stays under about 1,500.
     static let promptTitleLength = 60
 
-    private static let genreInstructions =
-        "Classify each YouTube channel into exactly one genre from the list. Answer for every id."
+    private static let genreInstructions = """
+        Classify each YouTube channel into exactly one genre from the list. Each line is: id | channel | \
+        recent video titles. Answer for every id, copying the id exactly.
+        """
 
     // MARK: Genres
 
@@ -102,10 +122,9 @@ actor FoundationModelsTasteIntelligence: TasteIntelligence {
             var genres: [String: Genre] = [:]
             for tag in response.content.items {
                 // Ids not asked for, and genres not in the list, are dropped.
-                guard let index = Int(tag.id.trimmingCharacters(in: .whitespaces)), batch.indices.contains(index - 1),
-                    let genre = Genre(rawValue: tag.genre)
+                guard let index = PromptID.index(tag.id, count: batch.count), let genre = Genre(rawValue: tag.genre)
                 else { continue }
-                genres[batch[index - 1].key] = genre
+                genres[batch[index].key] = genre
             }
             intelligenceLog.notice("genres: asked=\(batch.count) answered=\(genres.count)")
             return genres
@@ -162,12 +181,13 @@ actor FoundationModelsTasteIntelligence: TasteIntelligence {
         guard Self.isReady(model, locale: locale, task: "because") else { return nil }
         let language = Self.languageName(locale)
         let instructions = """
-            For each row, write one short line (at most 70 characters) saying what these videos have in common. \
-            Write in \(language). No emoji.
+            Each row starts with its id, then the channel the viewer watches, then the row's videos. \
+            For each row, write one short line (at most 70 characters) saying what these videos have in common, \
+            with the row's id copied exactly. Write in \(language). No emoji.
             """
         let prompt = batch.enumerated().map { index, query in
             let titles = query.candidateTitles.map { "- " + Self.promptSafe($0) }.joined(separator: "\n")
-            return "Row \(index + 1), because you watch \(Self.promptSafe(query.channelTitle)):\n\(titles)"
+            return "\(index + 1) | because you watch \(Self.promptSafe(query.channelTitle)):\n\(titles)"
         }
         .joined(separator: "\n\n")
         let session = LanguageModelSession(model: model, instructions: instructions)
@@ -177,9 +197,8 @@ actor FoundationModelsTasteIntelligence: TasteIntelligence {
                 options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 200))
             var lines: [String: String] = [:]
             for line in response.content.items {
-                guard let index = Int(line.id.trimmingCharacters(in: .whitespaces)), batch.indices.contains(index - 1)
-                else { continue }
-                lines[batch[index - 1].rowID] = line.text
+                guard let index = PromptID.index(line.id, count: batch.count) else { continue }
+                lines[batch[index].rowID] = line.text
             }
             intelligenceLog.notice("because: asked=\(batch.count) answered=\(lines.count)")
             return lines

@@ -35,3 +35,26 @@ struct TasteIntelligenceProviderTests {
     }
     #endif
 }
+
+// MARK: - The model's ids
+//
+// The model may dress the id it copies back; its digits alone are read, and only ids asked for
+// are kept.
+
+@Suite("PromptID")
+struct PromptIDTests {
+    @Test("reads the id's digits", arguments: ["1", " 1", "1 ", "Row 1", "row 1", "#1", "Row 1:"])
+    func readsDigits(_ id: String) {
+        #expect(PromptID.index(id, count: 2) == 0)
+    }
+
+    @Test("drops ids not asked for", arguments: ["", "Row", "0", "3", "-", "UCmusic"])
+    func dropsOthers(_ id: String) {
+        #expect(PromptID.index(id, count: 2) == nil)
+    }
+
+    @Test("no item: nothing kept")
+    func emptyBatch() {
+        #expect(PromptID.index("1", count: 0) == nil)
+    }
+}
