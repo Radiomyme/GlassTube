@@ -28,7 +28,8 @@ extension InnerTubeAPI {
         }
         return PlayerInfo(
             video: info.video, formats: info.formats, hlsURL: vp9URL, dashURL: info.dashURL,
-            captionTracks: info.captionTracks, trackingURLs: info.trackingURLs, endCards: info.endCards)
+            captionTracks: info.captionTracks, trackingURLs: info.trackingURLs, endCards: info.endCards,
+            signals: info.signals)
     }
 
     /// The Google app for iOS client.

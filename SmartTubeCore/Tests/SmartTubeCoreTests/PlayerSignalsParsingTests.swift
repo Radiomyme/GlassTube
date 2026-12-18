@@ -65,4 +65,26 @@ struct PlayerSignalsParsingTests {
         let bare = try api.parsePlayerInfo(from: response(), videoId: "abc")
         #expect(bare.signals == ContentSignals())
     }
+
+    @Test("the copies made to solve challenges or drop formats keep the signals")
+    func copiesKeepSignals() throws {
+        let cipher = try #require(
+            SignatureCipher(queryString: "s=abc&url=https%3A%2F%2Fx.test%2Fv%3Fn%3Dxyz"))
+        let signals = ContentSignals(keywords: ["minecraft"], category: "Gaming")
+        let info = PlayerInfo(
+            video: Video(id: "v", title: "", channelTitle: ""),
+            formats: [
+                VideoFormat(
+                    label: "1080p", width: 1920, height: 1080, fps: 30, mimeType: "video/mp4", signatureCipher: cipher),
+                VideoFormat(
+                    label: "720p", width: 1280, height: 720, fps: 30, mimeType: "video/mp4",
+                    url: URL(string: "https://x.test/720?n=abc")),
+            ],
+            hlsURL: nil, dashURL: nil, captionTracks: [], trackingURLs: nil, endCards: [], signals: signals)
+
+        #expect(info.solvingSignatures(["abc": "solved"]).signals == signals)
+        #expect(info.solvingNChallenges(["abc": "def"]).signals == signals)
+        let refused = try #require(URL(string: "https://x.test/720?n=abc"))
+        #expect(info.droppingFormats(at: [refused]).signals == signals)
+    }
 }

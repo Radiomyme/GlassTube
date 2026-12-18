@@ -43,6 +43,6 @@ extension PlayerInfo {
         }
         return PlayerInfo(
             video: video, formats: solvedFormats, hlsURL: hlsURL, dashURL: dashURL, captionTracks: captionTracks,
-            trackingURLs: trackingURLs, endCards: endCards)
+            trackingURLs: trackingURLs, endCards: endCards, signals: signals)
     }
 }

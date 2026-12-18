@@ -61,7 +61,8 @@ extension PlayerInfo {
     public func droppingFormats(at urls: Set<URL>) -> PlayerInfo {
         PlayerInfo(
             video: video, formats: formats.filter { $0.url.map { !urls.contains($0) } ?? true }, hlsURL: hlsURL,
-            dashURL: dashURL, captionTracks: captionTracks, trackingURLs: trackingURLs, endCards: endCards)
+            dashURL: dashURL, captionTracks: captionTracks, trackingURLs: trackingURLs, endCards: endCards,
+            signals: signals)
     }
 
     /// A copy whose scrambled formats carry their solved URLs; those without a solution stay
@@ -76,6 +77,6 @@ extension PlayerInfo {
         }
         return PlayerInfo(
             video: video, formats: solvedFormats, hlsURL: hlsURL, dashURL: dashURL, captionTracks: captionTracks,
-            trackingURLs: trackingURLs, endCards: endCards)
+            trackingURLs: trackingURLs, endCards: endCards, signals: signals)
     }
 }
