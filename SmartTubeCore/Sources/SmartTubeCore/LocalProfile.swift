@@ -74,10 +74,13 @@ public final class LocalProfile: WatchSliceSink {
     // MARK: Recording
 
     /// The player's slice: Recap's statistics and the history entry's seconds. Callers gate on
-    /// the settings (Watch History and "Learn From What I Watch").
+    /// the settings (Watch History and "Learn From What I Watch"). The history gets whole seconds,
+    /// rounded as the statistics round them: a full-precision Double takes about 18 characters in
+    /// its JSON, a whole number 6 at most, and the history lives in Apple TV's small UserDefaults.
     public func record(_ slice: WatchSlice) {
         stats.record(slice)
-        history.addWatchTime(videoId: slice.context.videoId, seconds: slice.watchSeconds + slice.listenSeconds)
+        let seconds = slice.watchSeconds.rounded() + slice.listenSeconds.rounded()
+        history.addWatchTime(videoId: slice.context.videoId, seconds: seconds)
     }
 
     /// Writes what the statistics and the history's seconds haven't written yet (both throttle).

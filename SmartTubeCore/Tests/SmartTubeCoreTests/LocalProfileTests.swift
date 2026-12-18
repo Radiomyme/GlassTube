@@ -19,6 +19,8 @@ private final class ProfileTestClock {
 @Suite("LocalProfile")
 struct LocalProfileTests {
     private static let historyKey = "com.smarttube.localWatchHistory"
+    /// `LocalFeedbackStore.defaultCapacity` on tvOS (the tests run on macOS, where it is 400).
+    private static let tvFeedbackCapacity = 250
 
     private let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -93,6 +95,24 @@ struct LocalProfileTests {
         #expect(profile.history.entries.first { $0.video.id == "a" }?.watchedSeconds == 60)
         #expect(profile.history.entries.first { $0.video.id == "b" }?.watchedSeconds == nil)
         #expect(profile.history.videos.map(\.id) == ["b", "a"])
+    }
+
+    @Test("the history gets whole seconds, rounded as the statistics round them")
+    func recordRoundsHistorySeconds() throws {
+        let fixture = makeProfile()
+        let profile = fixture.profile
+        let watched = video("a")
+        profile.history.record(watched, at: fixture.clock.date)
+
+        profile.record(slice(watched, watch: 10.4, listen: 0.4, at: fixture.clock.date))
+        profile.record(slice(watched, watch: 2.6, listen: 1.5, at: fixture.clock.date))
+
+        let seconds = try #require(profile.history.entries.first?.watchedSeconds)
+        #expect(seconds == 15)
+        #expect(seconds.rounded() == seconds)
+        #expect(profile.stats.months["2026-12"]?.channels["UC1"]?.seconds == Int(seconds))
+        profile.persistNow()
+        #expect(savedHistory(fixture.defaults).first?.watchedSeconds == 15)
     }
 
     @Test("persistNow writes the throttled statistics and history seconds")
@@ -228,21 +248,27 @@ struct LocalProfileTests {
     /// Everything the local profile adds to UserDefaults, each store full at its Apple TV cap
     /// with the longest entries it keeps: 13 worst-case Recap months (≈ 44 KB), 250 votes with
     /// channel names at their byte cap (≈ 36 KB), 300 channel genres with two long-named votes
-    /// (≈ 25 KB), the cached Recap text (2 periods, at most 2 KB, written by `RecapViewModel`)
-    /// and the seconds added to 300 history entries, at full Double precision (≈ 10 KB). The
-    /// design's estimate was 100 KB; the stores as built reach about 118 KB, so the budget is
-    /// 120 KB. tvOS warns at 512 KB: lower the tvOS months first if a device log shows less
-    /// than 120 KB of headroom.
-    @Test("the combined worst case on Apple TV fits in 120 KB")
+    /// (≈ 25 KB), the cached Recap text (2 periods, at most 2 KB, written by `RecapViewModel`) and
+    /// the whole seconds `record` adds to 300 history entries (≈ 7 KB).
+    ///
+    /// The design's budget is 100 KB: existing use is estimated at about 400 KB and tvOS warns at
+    /// 512 KB. The stores as built reach about 112 KB because `LocalFeedbackStore`'s tvOS cap
+    /// (250 votes, 60-byte channel names) takes about 36 KB, not the 18 KB the design planned.
+    /// Until that cap is lowered (150 votes: ≈ 22 KB, ≈ 98 KB in all; with 30-byte names too:
+    /// ≈ 17 KB), the 100 KB check is a known issue and a hard ceiling keeps anything else from
+    /// growing. When the cap changes, update `tvFeedbackCapacity` and the names below: the known
+    /// issue then stops being recorded, the test fails, and the `withKnownIssue` wrapper must go.
+    @Test("the combined worst case on Apple TV fits in 100 KB")
     func combinedTVBudget() throws {
         let fixture = makeProfile(
-            limits: .tv, feedbackCapacity: 250, genreCapacity: 300, now: date(2026, 12, 31, 23))
+            limits: .tv, feedbackCapacity: Self.tvFeedbackCapacity, genreCapacity: 300,
+            now: date(2026, 12, 31, 23))
         let (profile, defaults) = (fixture.profile, fixture.defaults)
         fillWorstCaseMonths(profile.stats, limits: .tv)
         profile.stats.persistNow()
         #expect(profile.stats.months.count == RecapLimits.tv.months)
 
-        for index in 0..<260 {
+        for index in 0..<(Self.tvFeedbackCapacity + 10) {
             let voted = Video(
                 id: String(format: "vid%08d", index), title: "", channelTitle: String(repeating: "頻", count: 30),
                 channelId: String(format: "UC%022d", index))
@@ -252,7 +278,7 @@ struct LocalProfileTests {
                 profile.feedback.markNotInterested(voted)
             }
         }
-        #expect(profile.feedback.entries.count == 250)
+        #expect(profile.feedback.entries.count == Self.tvFeedbackCapacity)
 
         var genres: [String: ChannelGenre] = [:]
         for index in 0..<300 {
@@ -269,7 +295,7 @@ struct LocalProfileTests {
         }
         let withoutSeconds = history.map { LocalWatchHistoryEntry(video: $0, watchedAt: fixture.clock.date) }
         let withSeconds = history.map {
-            LocalWatchHistoryEntry(video: $0, watchedAt: fixture.clock.date, watchedSeconds: 100_000.0 / 3)
+            LocalWatchHistoryEntry(video: $0, watchedAt: fixture.clock.date, watchedSeconds: 999_999)
         }
         let historyGrowth =
             try JSONEncoder().encode(withSeconds).count - JSONEncoder().encode(withoutSeconds).count
@@ -282,7 +308,11 @@ struct LocalProfileTests {
         let stored = keys.reduce(0) { total, key in total + storedSize(defaults, key) }
         let total = stored + historyGrowth + recapTextAllowance
         let breakdown = keys.map { "\($0)=\(storedSize(defaults, $0))" }.joined(separator: " ")
-        #expect(total <= 120 * 1024, "\(total) bytes: \(breakdown) + \(historyGrowth) history seconds")
+        let report = "\(total) bytes: \(breakdown) + \(historyGrowth) history seconds"
+        withKnownIssue("LocalFeedbackStore's tvOS cap takes ≈ 36 KB; the design planned 18 KB") {
+            #expect(total <= 100 * 1024, "\(report)")
+        }
+        #expect(total <= 113 * 1024, "\(report)")
     }
 
     /// The bytes a key takes: its data, or a small allowance for a date.
