@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import SmartTubeCore
 
@@ -125,5 +126,87 @@ struct LocalWatchHistoryStoreTests {
         store.fillIn(video("unknown"))
         #expect(store.videos.map(\.id) == ["a"])
         #expect(store.videos.first?.title == "Title a")
+    }
+
+    // MARK: - Watched seconds, remove, fill-in
+
+    @Test("history saved before watchedSeconds existed still loads, without seconds")
+    func oldJSONDecodes() {
+        let (_, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let json = #"[{"video":{"id":"a","title":"Old","channelTitle":"Chan"},"watchedAt":10}]"#
+        defaults.set(Data(json.utf8), forKey: "com.smarttube.localWatchHistory")
+        let store = LocalWatchHistoryStore(defaults: defaults)
+        #expect(store.videos.map(\.title) == ["Old"])
+        #expect(store.entries.first?.watchedSeconds == nil)
+    }
+
+    @Test("addWatchTime adds up, keeps the order and time, and ignores unknown videos")
+    func addWatchTimeKeepsOrder() {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        store.record(video("a"), at: Date(timeIntervalSince1970: 1))
+        store.record(video("b"), at: Date(timeIntervalSince1970: 2))
+        store.addWatchTime(videoId: "a", seconds: 30)
+        store.addWatchTime(videoId: "a", seconds: 12.5)
+        store.addWatchTime(videoId: "unknown", seconds: 30)
+        #expect(store.videos.map(\.id) == ["b", "a"])
+        #expect(store.entries.last?.watchedSeconds == 42.5)
+        #expect(store.entries.last?.watchedAt == Date(timeIntervalSince1970: 1))
+        #expect(store.entries.first?.watchedSeconds == nil)
+        #expect(LocalWatchHistoryStore(defaults: defaults).entries.last?.watchedSeconds == 42.5)
+    }
+
+    @Test("re-watching a video keeps the seconds measured before")
+    func recordKeepsSeconds() {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        store.record(video("a"))
+        store.addWatchTime(videoId: "a", seconds: 60)
+        store.record(video("b"))
+        store.record(video("a"))
+        #expect(store.videos.map(\.id) == ["a", "b"])
+        #expect(store.entries.first?.watchedSeconds == 60)
+    }
+
+    @Test("remove forgets one video and posts the clear notification with its ID")
+    func removePostsNotification() {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        store.record(video("a"))
+        store.record(video("b"))
+        // Mutex needs macOS 15; the package's floor is 14.
+        let posted = OSAllocatedUnfairLock<[String?]>(initialState: [])
+        let observer = NotificationCenter.default.addObserver(
+            forName: .localWatchHistoryDidClear, object: store, queue: nil
+        ) { note in
+            let id = note.userInfo?[LocalWatchHistoryStore.removedVideoIdKey] as? String
+            posted.withLock { $0.append(id) }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        store.remove(videoId: "a")
+        store.remove(videoId: "unknown")
+
+        #expect(store.videos.map(\.id) == ["b"])
+        #expect(LocalWatchHistoryStore(defaults: defaults).videos.map(\.id) == ["b"])
+        #expect(posted.withLock { $0 } == ["a"])
+    }
+
+    @Test("fillIn gives an entry with a title its missing channel ID and length, keeping its seconds")
+    func fillInMissingChannelId() {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let openedAt = Date(timeIntervalSince1970: 5)
+        store.record(Video(id: "a", title: "Title a", channelTitle: "Chan"), at: openedAt)
+        store.addWatchTime(videoId: "a", seconds: 20)
+        store.fillIn(Video(id: "a", title: "Renamed", channelTitle: "Other", channelId: "UC9", duration: 300))
+        let entry = store.entries.first
+        #expect(entry?.video.channelId == "UC9")
+        #expect(entry?.video.duration == 300)
+        #expect(entry?.video.title == "Title a")
+        #expect(entry?.watchedAt == openedAt)
+        #expect(entry?.watchedSeconds == 20)
+        #expect(LocalWatchHistoryStore(defaults: defaults).videos.first?.channelId == "UC9")
     }
 }

@@ -13,10 +13,14 @@ import Observation
 public struct LocalWatchHistoryEntry: Codable, Equatable, Sendable {
     public let video: Video
     public let watchedAt: Date
+    /// Seconds really watched or listened to, measured on this device; nil for an entry saved
+    /// before the app measured them, or a video opened but not played yet.
+    public var watchedSeconds: Double?
 
-    public init(video: Video, watchedAt: Date) {
+    public init(video: Video, watchedAt: Date, watchedSeconds: Double? = nil) {
         self.video = video
         self.watchedAt = watchedAt
+        self.watchedSeconds = watchedSeconds
     }
 }
 
@@ -27,6 +31,8 @@ public final class LocalWatchHistoryStore {
 
     public static let maxEntries = 300
     private static let defaultsKey = "com.smarttube.localWatchHistory"
+    /// `localWatchHistoryDidClear`'s `userInfo` key for the one video `remove(videoId:)` removed.
+    public static let removedVideoIdKey = "videoId"
 
     /// Most recent first, unique by video id.
     public private(set) var entries: [LocalWatchHistoryEntry] = []
@@ -46,23 +52,61 @@ public final class LocalWatchHistoryStore {
     /// evicting the oldest entries beyond `maxEntries`. Only identity/display fields are
     /// kept — per-fetch state like tracking tokens is dropped so stale tokens are never
     /// replayed from disk.
+    /// A re-watched video keeps the seconds measured so far.
     public func record(_ video: Video, at date: Date = Date()) {
+        let watchedSeconds = entries.first { $0.video.id == video.id }?.watchedSeconds
         entries.removeAll { $0.video.id == video.id }
-        entries.insert(LocalWatchHistoryEntry(video: video.slimmedForStorage, watchedAt: date), at: 0)
+        entries.insert(
+            LocalWatchHistoryEntry(video: video.slimmedForStorage, watchedAt: date, watchedSeconds: watchedSeconds),
+            at: 0)
         if entries.count > Self.maxEntries { entries.removeLast(entries.count - Self.maxEntries) }
         persist()
     }
 
     /// Completes an entry recorded with only the video's ID (a video opened from the Top Shelf
     /// before Home had loaded) once the player has its title, channel, thumbnail and length.
-    /// The entry keeps its place and time.
+    /// An entry that has its title gets only a missing channel ID or length (feeds don't always
+    /// give them). The entry keeps its place, time and seconds.
     public func fillIn(_ video: Video) {
-        guard !video.title.isEmpty,
-            let index = entries.firstIndex(where: { $0.video.id == video.id }),
-            entries[index].video.title.isEmpty
-        else { return }
-        entries[index] = LocalWatchHistoryEntry(video: video.slimmedForStorage, watchedAt: entries[index].watchedAt)
+        guard let index = entries.firstIndex(where: { $0.video.id == video.id }) else { return }
+        let entry = entries[index]
+        var stored = entry.video
+        if stored.title.isEmpty {
+            guard !video.title.isEmpty else { return }
+            stored = video.slimmedForStorage
+        } else {
+            var changed = false
+            if stored.channelId?.isEmpty ?? true, let channelId = video.channelId, !channelId.isEmpty {
+                stored.channelId = channelId
+                changed = true
+            }
+            if (stored.duration ?? 0) <= 0, let duration = video.duration, duration > 0 {
+                stored.duration = duration
+                changed = true
+            }
+            guard changed else { return }
+        }
+        entries[index] = LocalWatchHistoryEntry(
+            video: stored, watchedAt: entry.watchedAt, watchedSeconds: entry.watchedSeconds)
         persist()
+    }
+
+    /// Adds measured seconds to the video's entry, which keeps its place and time. A video
+    /// that isn't in the history is ignored.
+    public func addWatchTime(videoId: String, seconds: Double) {
+        guard seconds > 0, let index = entries.firstIndex(where: { $0.video.id == videoId }) else { return }
+        entries[index].watchedSeconds = (entries[index].watchedSeconds ?? 0) + seconds
+        persist()
+    }
+
+    /// Forgets one video and posts `localWatchHistoryDidClear` with its ID in `userInfo`, so the
+    /// screens that copied the history drop it.
+    public func remove(videoId: String) {
+        guard entries.contains(where: { $0.video.id == videoId }) else { return }
+        entries.removeAll { $0.video.id == videoId }
+        persist()
+        NotificationCenter.default.post(
+            name: .localWatchHistoryDidClear, object: self, userInfo: [Self.removedVideoIdKey: videoId])
     }
 
     /// Forgets every entry and posts `localWatchHistoryDidClear`, so the screens that copied
@@ -84,7 +128,9 @@ public final class LocalWatchHistoryStore {
 }
 
 public extension Notification.Name {
-    /// Posted by `LocalWatchHistoryStore.clear()`; the object is the store.
+    /// The local history was cleared, or one entry was removed; the object is the store.
+    /// `LocalWatchHistoryStore.clear()` posts no `userInfo`; `remove(videoId:)` puts the video's
+    /// ID under `LocalWatchHistoryStore.removedVideoIdKey`. Screens reload either way.
     static let localWatchHistoryDidClear = Notification.Name("com.smarttube.localWatchHistoryDidClear")
 }
 
