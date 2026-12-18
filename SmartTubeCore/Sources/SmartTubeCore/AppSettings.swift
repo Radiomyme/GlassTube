@@ -206,6 +206,10 @@ public struct AppSettings: Codable, Equatable {
 
     /// tvOS: the rows shown on Home (Settings › Home & Feeds › Home Rows). All by default.
     public var tvHomeRows: Set<HomeRowKind>
+    /// The row kinds this app knew when the settings were last saved. Decoding turns on, once,
+    /// each kind missing from it, so a row added by an update shows up while a row the user
+    /// turned off stays off.
+    var tvHomeRowsKnown: [String]
 
     /// tvOS: how old the videos in Home's Recommended for You may be.
     public var tvRecommendedAge: RecommendedAge
@@ -215,6 +219,13 @@ public struct AppSettings: Codable, Equatable {
     public var prefersH264Formats: Bool {
         tvVideoCodec == .h264
     }
+
+    // MARK: Personalization
+
+    /// "Learn From What I Watch": local watch time, taste and suggestions, kept on the device.
+    public var personalizationEnabled: Bool
+    /// "Use Apple Intelligence" for Recap text and genres. Read on iOS only.
+    public var appleIntelligenceEnabled: Bool
 
     // MARK: Types
 
@@ -316,7 +327,10 @@ public struct AppSettings: Codable, Equatable {
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
         tvHomeRows = Set(HomeRowKind.allCases)
+        tvHomeRowsKnown = HomeRowKind.allCases.map(\.rawValue)
         tvRecommendedAge = .anyTime
+        personalizationEnabled = true
+        appleIntelligenceEnabled = true
     }
 }
 
@@ -376,7 +390,10 @@ extension AppSettings {
         case tvVideoCodec
         case tvDisplayMode
         case tvHomeRows
+        case tvHomeRowsKnown
         case tvRecommendedAge
+        case personalizationEnabled
+        case appleIntelligenceEnabled
     }
 
     /// Keys of removed settings that decoding still reads to migrate them.
@@ -444,9 +461,21 @@ extension AppSettings {
         tvHomeRows = Set(
             c.safeDecode([String].self, forKey: .tvHomeRows, default: defaults.tvHomeRows.map(\.rawValue))
                 .compactMap(HomeRowKind.init))
+        // Kinds added since the save are turned on once; settings saved before the known list
+        // existed knew the legacy kinds only.
+        let known = Set(c.safeDecode([String].self, forKey: .tvHomeRowsKnown, default: Self.legacyHomeRowKinds))
+        tvHomeRows.formUnion(HomeRowKind.allCases.filter { !known.contains($0.rawValue) })
+        tvHomeRowsKnown = defaults.tvHomeRowsKnown
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
+        personalizationEnabled = c.safeDecode(
+            Bool.self, forKey: .personalizationEnabled, default: defaults.personalizationEnabled)
+        appleIntelligenceEnabled = c.safeDecode(
+            Bool.self, forKey: .appleIntelligenceEnabled, default: defaults.appleIntelligenceEnabled)
     }
+
+    /// The Home row kinds of releases that saved no `tvHomeRowsKnown`.
+    private static let legacyHomeRowKinds = ["continueWatching", "subscriptions", "shorts", "playlists", "recommended"]
 
     /// Saved as `[category, action, category, action, …]` and read pair by pair: a category or
     /// action this release doesn't know (saved by a newer beta) drops that pair, not every choice.

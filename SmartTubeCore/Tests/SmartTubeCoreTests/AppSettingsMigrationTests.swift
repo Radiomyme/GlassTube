@@ -167,6 +167,66 @@ struct AppSettingsMigrationTests {
         #expect(settings.tvHomeRows == [.subscriptions])
     }
 
+    @Test("Settings saved before the known Home rows list keep a row the user turned off")
+    func legacyHomeRowsKeepDisabledShorts() throws {
+        let json = Data(#"{"tvHomeRows": ["continueWatching", "subscriptions", "playlists", "recommended"]}"#.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(!settings.tvHomeRows.contains(.shorts))
+        #expect(settings.tvHomeRows.isSuperset(of: [.continueWatching, .subscriptions, .playlists, .recommended]))
+        #expect(settings.tvHomeRowsKnown == HomeRowKind.allCases.map(\.rawValue))
+    }
+
+    @Test("A Home row kind missing from the known list is turned on once")
+    func newHomeRowKindIsTurnedOnOnce() throws {
+        let json = Data(
+            #"""
+            {"tvHomeRows": ["subscriptions"],
+             "tvHomeRowsKnown": ["continueWatching", "subscriptions", "shorts", "playlists"]}
+            """#.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.tvHomeRows == [.subscriptions, .recommended])
+
+        var turnedOff = settings
+        turnedOff.tvHomeRows.remove(.recommended)
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(turnedOff))
+        #expect(saved.tvHomeRows == [.subscriptions])
+    }
+
+    @Test("A known Home rows list equal to every kind adds nothing")
+    func completeKnownListAddsNothing() throws {
+        let known = try #require(
+            String(data: JSONEncoder().encode(HomeRowKind.allCases.map(\.rawValue)), encoding: .utf8))
+        let json = Data(#"{"tvHomeRows": ["subscriptions"], "tvHomeRowsKnown": \#(known)}"#.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.tvHomeRows == [.subscriptions])
+    }
+
+    // MARK: - Personalization
+
+    @Test("Personalization and Apple Intelligence are on by default and in settings saved before them")
+    func personalizationDefaults() throws {
+        let fresh = AppSettings()
+        #expect(fresh.personalizationEnabled)
+        #expect(fresh.appleIntelligenceEnabled)
+        #expect(fresh.tvHomeRowsKnown == HomeRowKind.allCases.map(\.rawValue))
+        let older = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        #expect(older.personalizationEnabled)
+        #expect(older.appleIntelligenceEnabled)
+        #expect(older.tvHomeRows == Set(HomeRowKind.allCases))
+    }
+
+    @Test("Personalization settings and Home rows survive an encode/decode round trip")
+    func personalizationRoundTrip() throws {
+        var settings = AppSettings()
+        settings.personalizationEnabled = false
+        settings.appleIntelligenceEnabled = false
+        settings.tvHomeRows = [.continueWatching, .recommended]
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(saved == settings)
+        let encoded = try #require(String(data: JSONEncoder().encode(settings), encoding: .utf8))
+        #expect(encoded.contains("tvHomeRowsKnown"))
+    }
+
     @Test("The Recommended age filter is saved, and is off in settings saved before it existed")
     func recommendedAgePersists() throws {
         var settings = AppSettings()
