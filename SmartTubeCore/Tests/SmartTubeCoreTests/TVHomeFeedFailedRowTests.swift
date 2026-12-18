@@ -66,4 +66,28 @@ struct TVHomeFeedFailedRowTests {
         await settle { vm.feed.rows.contains { $0.kind == .shorts } }
         #expect(vm.failedRows.isEmpty)
     }
+
+    @Test("Signed in with watched videos: For You, playlists that don't fail, at most 8 related lookups")
+    func signedInSuggestions() async {
+        let (profile, local) = seededHomeProfile(4)
+        let account = (1...10).map {
+            Video(id: "acc\($0)", title: "acc\($0)", channelTitle: "ac\($0)", channelId: "ac\($0)", duration: 600)
+        }
+        let mock = homeSuggestionsMock(local + account)
+        mock.historyResult = VideoGroup(title: "History", videos: account)
+        mock.playlistsResult = [PlaylistInfo(id: "WL", title: "Watch Later")]
+        let vm = makeHomeViewModel(api: mock, localHistory: { profile.history.videos }, profile: profile)
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        await waitForTasks { vm.feed.rows.contains { $0.kind == .playlists } && !vm.isFillingRecommended }
+
+        let kinds = vm.feed.rows.map(\.kind)
+        #expect(kinds.contains(.forYou))
+        #expect(kinds.contains(.playlists))
+        #expect(!vm.failedRows.contains(.playlists))
+        let lookups = homeSeedLookups(mock, local + account)
+        #expect(lookups.count <= SeedPicker.maxSeeds)
+        // The seeds watched on this device come first.
+        #expect(Set(local.map(\.id)).isSubset(of: lookups))
+    }
 }
