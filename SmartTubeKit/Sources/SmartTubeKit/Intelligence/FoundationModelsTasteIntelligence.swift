@@ -129,7 +129,7 @@ actor FoundationModelsTasteIntelligence: TasteIntelligence {
             intelligenceLog.notice("genres: asked=\(batch.count) answered=\(genres.count)")
             return genres
         } catch {
-            intelligenceLog.error("genres failed: \(error.localizedDescription, privacy: .public)")
+            intelligenceLog.error("genres failed: \(String(describing: error), privacy: .public)")
             return nil
         }
     }
@@ -156,7 +156,7 @@ actor FoundationModelsTasteIntelligence: TasteIntelligence {
             return RecapText(
                 headline: draft.headline, persona: draft.persona, summary: draft.summary, source: .appleIntelligence)
         } catch {
-            intelligenceLog.error("recap failed: \(error.localizedDescription, privacy: .public)")
+            intelligenceLog.error("recap failed: \(String(describing: error), privacy: .public)")
             return nil
         }
     }
@@ -203,7 +203,7 @@ actor FoundationModelsTasteIntelligence: TasteIntelligence {
             intelligenceLog.notice("because: asked=\(batch.count) answered=\(lines.count)")
             return lines
         } catch {
-            intelligenceLog.error("because failed: \(error.localizedDescription, privacy: .public)")
+            intelligenceLog.error("because failed: \(String(describing: error), privacy: .public)")
             return nil
         }
     }
