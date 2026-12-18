@@ -492,7 +492,7 @@ struct TVHomeFeedViewModelTests {
         #expect(vm.feed.rows.filter { $0.kind == .becauseYouWatch }.map(\.subtitle) == ["Why c2", "Why c3"])
     }
 
-    @Test("Personalization off: no For You or Because rows; related videos go to Recommended")
+    @Test("Signed out with personalization off: no suggestion rows and no request seeded by the history")
     func personalizationOff() async {
         let (profile, history) = seededHomeProfile(10)
         let mock = homeSuggestionsMock(history)
@@ -500,12 +500,12 @@ struct TVHomeFeedViewModelTests {
         vm.usesLocalProfile = false
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
-        let recommended = { vm.feed.rows.first { $0.kind == .recommended }?.videos ?? [] }
-        await waitForTasks { recommended().contains { $0.id.hasPrefix("rel") } }
+        await waitForTasks { vm.loadedAt != nil && !vm.isFillingRecommended }
 
         #expect(!hasRow(vm, .forYou))
         #expect(!hasRow(vm, .becauseYouWatch))
-        #expect(homeSeedLookups(mock, history).count == 10)
+        #expect(mock.calls.filter { $0.method == "fetchNextInfo" }.isEmpty)
+        #expect(vm.feed.rows.flatMap(\.videos).allSatisfy { !$0.id.hasPrefix("rel") })
     }
 
     @Test("Under 3 watched videos, related videos only go to Recommended")

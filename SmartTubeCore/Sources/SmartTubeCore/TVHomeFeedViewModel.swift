@@ -87,9 +87,14 @@ public final class TVHomeFeedViewModel {
 
     /// Learn from what is watched on this device: For You and "Because you watch" rows
     /// (`AppSettings.personalizationEnabled`). Off, Recommended mixes in related videos of the
-    /// latest watched videos only.
+    /// latest watched videos only, and only signed in.
     public var usesLocalProfile = true {
         didSet { if usesLocalProfile != oldValue { forgetSuggestions() } }
+    }
+    /// Watch History is on (`AppSettings.historyState`). Off, no video of this device's history
+    /// seeds a related-video request, whatever `usesLocalProfile` says.
+    public var historyEnabled = true {
+        didSet { if historyEnabled != oldValue { forgetSuggestions() } }
     }
     /// Writes the "Because you watch" subtitles (on-device intelligence), by row ID
     /// (`BecauseRow.rowID`). Rows without one show none.
@@ -253,7 +258,7 @@ public final class TVHomeFeedViewModel {
             recompose()
 
             async let playlists: [PlaylistInfo]? = signedIn ? Self.playlists(api) : nil
-            let suggestions = await buildSuggestions(generation: generation)
+            let suggestions = await buildSuggestions(generation: generation, signedIn: signedIn)
             let userPlaylists = await playlists
             guard !Task.isCancelled, generation == loadGeneration else { return }
             // Mixed into what is already there, once: from here on cards stay put.

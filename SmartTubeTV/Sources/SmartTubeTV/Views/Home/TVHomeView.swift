@@ -140,6 +140,7 @@ struct TVHomeView: View {
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
             vm.usesLocalProfile = learnsFromWatching
+            vm.historyEnabled = store.settings.historyState == .enabled
             apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.accessToken)
@@ -154,6 +155,7 @@ struct TVHomeView: View {
         .task { await services.refineGenresIfDue() }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
         .onChange(of: learnsFromWatching) { _, learns in vm.usesLocalProfile = learns }
+        .onChange(of: store.settings.historyState) { _, state in vm.historyEnabled = state == .enabled }
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in

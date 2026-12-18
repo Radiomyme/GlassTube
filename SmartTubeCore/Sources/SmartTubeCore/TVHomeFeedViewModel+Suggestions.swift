@@ -9,12 +9,14 @@ private let suggestionsLog = Logger(subsystem: appSubsystem, category: "TVHome")
 // the history videos the user really watched (`SeedPicker`), ranked on the device
 // (`SuggestionRanker`), leaving out every video in this device's history or finished here.
 // Related videos come from a 30-minute memo, then the player's preload cache, then one anonymous
-// WEB `/next` per seed (at most 8, 4 at a time). With personalization off, or under 3 seeds, the
-// related videos only go to Recommended, as before.
+// WEB `/next` per seed (at most 8, 4 at a time). Under 3 seeds, the related videos only go to
+// Recommended. With personalization or Watch History off, nothing watched here seeds a request:
+// signed in, Recommended mixes in related videos of the history as before the local profile
+// (of the account's history alone with Watch History off); signed out, none.
 
 extension TVHomeFeedViewModel {
-    /// Off (`usesLocalProfile`), Recommended mixes in related videos of this many recently
-    /// watched videos, each of another channel.
+    /// Off (`usesLocalProfile`) and signed in, Recommended mixes in related videos of this many
+    /// recently watched videos, each of another channel.
     nonisolated static let relatedSourceCount = 10
     /// For You and "Because you watch" need this many seeds; with fewer, Recommended alone.
     static let minimumSeeds = 3
@@ -29,11 +31,15 @@ extension TVHomeFeedViewModel {
     }
 
     /// The suggestions for the current history. Empty when a newer load started meanwhile.
-    func buildSuggestions(generation: Int) async -> SuggestionOutput {
+    func buildSuggestions(generation: Int, signedIn: Bool) async -> SuggestionOutput {
         let history = sources.history
         let clears = historyClears
-        guard usesLocalProfile else {
-            return await leftoversOnly(seeds: Self.recentSeeds(history), generation: generation)
+        guard usesLocalProfile, historyEnabled else {
+            // As before the local profile: signed in only. With Watch History off, nothing this
+            // device watched leaves it: the account's history alone.
+            guard signedIn else { return .empty }
+            let watched = historyEnabled ? history : sources.accountHistory
+            return await leftoversOnly(seeds: Self.recentSeeds(watched), generation: generation)
         }
         let taste = await profile.taste()
         guard generation == loadGeneration, !Task.isCancelled else { return .empty }

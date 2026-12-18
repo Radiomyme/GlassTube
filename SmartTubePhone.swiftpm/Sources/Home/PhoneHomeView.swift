@@ -69,6 +69,7 @@ struct PhoneHomeView: View {
         .task(id: AuthState(token: auth.accessToken, isSignedIn: auth.isSignedIn)) {
             home.featuredCount = 1
             home.usesLocalProfile = learnsFromWatching
+            home.historyEnabled = store.settings.historyState == .enabled
             home.enabledRows = store.settings.tvHomeRows
             apply(FeedFilter(store.settings, for: .home))
             home.recommendedAge = store.settings.tvRecommendedAge
@@ -94,6 +95,7 @@ struct PhoneHomeView: View {
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in home.recommendedAge = age }
         .onChange(of: learnsFromWatching) { _, learns in home.usesLocalProfile = learns }
+        .onChange(of: store.settings.historyState) { _, state in home.historyEnabled = state == .enabled }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, isShown { home.refreshIfStale() }
         }
