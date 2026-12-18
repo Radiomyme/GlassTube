@@ -119,30 +119,33 @@ private struct RecapHeroCard: View {
     let isWriting: Bool
 
     var body: some View {
-        RecapCard {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(stats.period.title(calendar: .appLanguage))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text(recapDuration(stats.totalSeconds))
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                if let change = stats.change {
-                    Text("\(Int((change * 100).rounded()))% vs last month")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                Text(text.headline).font(.title3.bold())
-                personas
-                summary
-                if text.source == .appleIntelligence {
-                    Label("Written on this iPhone by Apple Intelligence", systemImage: AppSymbol.sparkles)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            Text(stats.period.title(calendar: .appLanguage))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.7))
+            Text(recapDuration(stats.totalSeconds))
+                .font(.system(size: 44, weight: .bold, design: .rounded))
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            if let change = stats.change {
+                Text("\(Int((change * 100).rounded()))% vs last month")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            Text(text.headline).font(.title3.bold())
+            personas
+            summary
+            if text.source == .appleIntelligence {
+                Label("Written on this iPhone by Apple Intelligence", systemImage: AppSymbol.sparkles)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.7))
             }
         }
+        .foregroundStyle(.white)
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RecapBackdrop())
+        .clipShape(.rect(cornerRadius: 28))
     }
 
     /// The persona (the model's name for it, else the rules'), then the other matching ones.
@@ -184,8 +187,8 @@ private struct RecapChip: View {
             .font(.footnote.weight(isMain ? .semibold : .regular))
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .foregroundStyle(isMain ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            .glassEffect(in: .capsule)
+            .foregroundStyle(.white.opacity(isMain ? 1 : 0.75))
+            .glassEffect(isMain ? .clear.tint(.white.opacity(0.18)) : .clear, in: .capsule)
     }
 }
 

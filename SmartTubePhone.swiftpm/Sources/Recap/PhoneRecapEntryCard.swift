@@ -59,27 +59,36 @@ struct PhoneRecapEntryCard: View {
             navigate(.recap(entry.period))
         } label: {
             HStack(spacing: 14) {
-                Image(systemName: AppSymbol.recap)
-                    .font(.title2)
-                    .foregroundStyle(.tint)
-                    .frame(width: 36)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text([entry.title, recapDuration(entry.totalSeconds)].joined(separator: " · "))
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(2)
-                    HStack(spacing: 4) {
-                        Text("See Your Recap")
-                        Image(systemName: AppSymbol.chevronRight)
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(entry.title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+                    Text(recapDuration(entry.totalSeconds))
+                        .font(.system(.title, design: .rounded).weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+                HStack(spacing: 6) {
+                    Image(systemName: AppSymbol.sparkles)
+                    Text("See Your Recap")
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .glassEffect(.clear, in: .capsule)
             }
-            .padding(16)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RecapBackdrop())
+            .clipShape(.rect(cornerRadius: 22))
             .contentShape(.rect)
-            .glassEffect(in: .rect(cornerRadius: 20))
         }
         .buttonStyle(.plain)
     }

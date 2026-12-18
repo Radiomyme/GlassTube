@@ -26,9 +26,9 @@ struct RecapSlice: Identifiable {
 
         var color: Color {
             switch self {
-            case .watching: PhoneTheme.accent
-            case .listening: .indigo
-            case .shorts: .orange
+            case .watching: RecapStyle.watching
+            case .listening: RecapStyle.listening
+            case .shorts: RecapStyle.shorts
             }
         }
     }
@@ -163,7 +163,7 @@ struct RecapGenreChart: View {
                 x: .value(String(localized: "Top Genres"), genre.share),
                 y: .value(String(localized: "Top Genres"), genre.genre.displayName)
             )
-            .foregroundStyle(.tint)
+            .foregroundStyle(RecapStyle.barGradient)
             .cornerRadius(4)
             .annotation(position: .trailing, alignment: .leading) {
                 Text(recapPercent(genre.share))

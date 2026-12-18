@@ -225,7 +225,7 @@ private struct PhoneLibraryRecapRow: View {
                         Text(entry.title)
                     }
                 } icon: {
-                    Image(systemName: AppSymbol.recap).foregroundStyle(.tint)
+                    Image(systemName: AppSymbol.recap).foregroundStyle(RecapStyle.watching)
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 6)
