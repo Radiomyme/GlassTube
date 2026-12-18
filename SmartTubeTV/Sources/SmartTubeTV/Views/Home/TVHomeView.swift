@@ -33,6 +33,11 @@ struct TVHomeView: View {
     @State private var cardFocus = HomeCardFocus()
     @Namespace private var focusScope
     private var focusedCardVideo: Video? { cardFocus.inRows ? cardFocus.video : nil }
+    /// Suggestions come from what this device watched: none while Watch History is off, as the
+    /// Personalization setting says (and as on the iPhone).
+    private var learnsFromWatching: Bool {
+        store.settings.personalizationEnabled && store.settings.historyState == .enabled
+    }
 
     private static let topID = "tvHome.top"
     /// How far down still counts as the top: the featured card can sit a little below it.
@@ -134,7 +139,7 @@ struct TVHomeView: View {
         .sheet(isPresented: $showSignIn) { SignInView() }
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
-            vm.usesLocalProfile = store.settings.personalizationEnabled
+            vm.usesLocalProfile = learnsFromWatching
             apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.accessToken)
@@ -148,7 +153,7 @@ struct TVHomeView: View {
         // Apart from the feed's load: learning genres must not hold Home back.
         .task { await services.refineGenresIfDue() }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
-        .onChange(of: store.settings.personalizationEnabled) { _, enabled in vm.usesLocalProfile = enabled }
+        .onChange(of: learnsFromWatching) { _, learns in vm.usesLocalProfile = learns }
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
