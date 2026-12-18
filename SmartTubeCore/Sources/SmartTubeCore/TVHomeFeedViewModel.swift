@@ -105,6 +105,9 @@ public final class TVHomeFeedViewModel {
     @ObservationIgnored var relatedMemo: [String: (fetchedAt: Date, videos: [Video])] = [:]
     /// The "Because you watch" subtitles written so far, by row ID, for the app's lifetime.
     @ObservationIgnored var becauseSubtitleCache: [String: String] = [:]
+    /// Bumped when this device's history is cleared: suggestions built from it meanwhile drop
+    /// their "Because you watch" rows.
+    @ObservationIgnored var historyClears = 0
     /// Videos started on this device, newest first, with their progress here. YouTube doesn't
     /// reliably credit the app's playback to the account's history, so Continue Watching
     /// starts with these.

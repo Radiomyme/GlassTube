@@ -30,8 +30,11 @@ extension TVHomeFeedViewModel {
                 owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
             })
         observerTasks.append(
-            observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, _ in
+            observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, note in
                 owner.localHistoryDidClear()
+                guard (note.object as? LocalWatchHistoryStore) === owner.profile.history else { return }
+                owner.forgetHistorySuggestions(
+                    removedVideoId: note.userInfo?[LocalWatchHistoryStore.removedVideoIdKey] as? String)
             })
         observeLocalProfileNotifications()
     }
@@ -66,6 +69,23 @@ extension TVHomeFeedViewModel {
         sources.becauseSubtitles = [:]
         relatedMemo = [:]
         becauseSubtitleCache = [:]
+        recompose()
+    }
+
+    /// This device's history lost one video, or all of them (Settings › Clear Watch History):
+    /// the "Because you watch" rows named after it go, and so do the related videos fetched for
+    /// it. For You stays: the taste it comes from survives the clear.
+    func forgetHistorySuggestions(removedVideoId: String?) {
+        if let removedVideoId {
+            relatedMemo[removedVideoId] = nil
+            sources.becauseRows.removeAll { $0.seed.id == removedVideoId }
+        } else {
+            historyClears += 1
+            relatedMemo = [:]
+            sources.becauseRows = []
+        }
+        let rowIDs = Set(sources.becauseRows.map(\.rowID))
+        sources.becauseSubtitles = sources.becauseSubtitles.filter { rowIDs.contains($0.key) }
         recompose()
     }
 

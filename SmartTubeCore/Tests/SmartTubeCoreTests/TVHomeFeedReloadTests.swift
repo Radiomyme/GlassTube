@@ -197,4 +197,20 @@ struct TVHomeFeedReloadTests {
         await waitForTasks { !vm.isFillingRecommended }
         #expect(has(vm, .forYou))
     }
+
+    @Test("Clear Watch History takes the Because rows away at once; For You stays")
+    func historyClearDropsBecauseRows() async {
+        let (profile, history) = seededHomeProfile(10)
+        let vm = makeHomeViewModel(
+            api: homeSuggestionsMock(history), localHistory: { profile.history.videos }, profile: profile)
+        defer { vm.cancel() }
+        await vm.updateAuthToken(nil)
+        await waitForTasks { has(vm, .becauseYouWatch) && !vm.isFillingRecommended }
+
+        profile.history.clear()
+        await waitForTasks { !has(vm, .becauseYouWatch) }
+        #expect(!has(vm, .becauseYouWatch))
+        #expect(has(vm, .forYou))
+        #expect(vm.relatedMemo.isEmpty)
+    }
 }

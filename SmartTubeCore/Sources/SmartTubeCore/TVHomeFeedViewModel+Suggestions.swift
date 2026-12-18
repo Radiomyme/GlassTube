@@ -31,6 +31,7 @@ extension TVHomeFeedViewModel {
     /// The suggestions for the current history. Empty when a newer load started meanwhile.
     func buildSuggestions(generation: Int) async -> SuggestionOutput {
         let history = sources.history
+        let clears = historyClears
         guard usesLocalProfile else {
             return await leftoversOnly(seeds: Self.recentSeeds(history), generation: generation)
         }
@@ -53,12 +54,14 @@ extension TVHomeFeedViewModel {
         let watched = Set(history.map(\.id)).union(profile.history.entries.map(\.video.id)).union(hidden)
         let finished = await Self.finishedHere(related.values.joined().map(\.id), skipping: watched)
         guard generation == loadGeneration, !Task.isCancelled else { return .empty }
-        let output = SuggestionRanker.rank(
+        var output = SuggestionRanker.rank(
             SuggestionInput(
                 seeds: seeds, related: related, taste: taste,
                 channelGenres: profile.channelGenres.genres.mapValues(\.genre),
                 excludedIDs: watched.union(finished),
                 blockedChannels: blockedChannelIDs, now: now()))
+        // The history was cleared meanwhile: no row may name what it held.
+        if clears != historyClears { output.because = [] }
         suggestionsLog.notice(
             "suggestions: seeds=\(seeds.count) forYou=\(output.forYou.count) because=\(output.because.count) leftovers=\(output.leftovers.count)"
         )
