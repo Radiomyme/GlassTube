@@ -46,7 +46,11 @@ public struct AppSettings: Codable, Equatable {
     /// `SettingsPINHasher`). `nil` means no PIN is configured and Settings behaves as
     /// today with no lock. Never stores the raw PIN.
     public var settingsPINHash: String?
+    /// Shorts are left out of feeds and Home. On by default.
     public var hideShorts: Bool
+    /// Saved settings carry it from the release that hid Shorts by default: settings saved
+    /// before it (without the key) hide Shorts once, then keep the user's choice.
+    public private(set) var hidesShortsByDefault = true
     public var hideLiveShorts: Bool
     public var hideVideoPremieres: Bool
     public var themeName: ThemeName
@@ -296,7 +300,7 @@ public struct AppSettings: Codable, Equatable {
         compactThumbnails = false
         highResThumbnails = false
         settingsPINHash = nil
-        hideShorts = false
+        hideShorts = true
         hideLiveShorts = false
         hideVideoPremieres = false
         themeName = .dark
@@ -372,6 +376,7 @@ extension AppSettings {
         case highResThumbnails
         case settingsPINHash
         case hideShorts
+        case hidesShortsByDefault
         case hideLiveShorts
         case hideVideoPremieres
         case themeName
@@ -426,7 +431,10 @@ extension AppSettings {
         compactThumbnails = c.safeDecode(Bool.self, forKey: .compactThumbnails, default: defaults.compactThumbnails)
         highResThumbnails = c.safeDecode(Bool.self, forKey: .highResThumbnails, default: defaults.highResThumbnails)
         settingsPINHash = c.safeDecode(String?.self, forKey: .settingsPINHash, default: defaults.settingsPINHash)
-        hideShorts = c.safeDecode(Bool.self, forKey: .hideShorts, default: defaults.hideShorts)
+        // Saved before Shorts were hidden by default: hide them this once.
+        hideShorts =
+            c.contains(.hidesShortsByDefault)
+            ? c.safeDecode(Bool.self, forKey: .hideShorts, default: defaults.hideShorts) : true
         hideLiveShorts = c.safeDecode(Bool.self, forKey: .hideLiveShorts, default: defaults.hideLiveShorts)
         hideVideoPremieres = c.safeDecode(Bool.self, forKey: .hideVideoPremieres, default: defaults.hideVideoPremieres)
         themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: defaults.themeName)

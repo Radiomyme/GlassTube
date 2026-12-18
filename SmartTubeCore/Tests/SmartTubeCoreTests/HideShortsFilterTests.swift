@@ -78,14 +78,6 @@ struct HideShortsFilterTests {
         #expect(apply(hideShorts: true, to: []).isEmpty)
     }
 
-    // MARK: - AppSettings default
-
-    @Test("AppSettings default has hideShorts == false")
-    func appSettingsDefaultHideShortsFalse() {
-        let settings = AppSettings()
-        #expect(settings.hideShorts == false)
-    }
-
     // MARK: - PlaylistView (task #46)
 
     @Test("PlaylistView: mixed playlist shows all videos when hideShorts is false")

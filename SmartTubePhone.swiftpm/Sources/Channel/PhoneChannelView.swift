@@ -19,6 +19,7 @@ struct PhoneChannelView: View {
     @State private var isFollowedLocally = false
 
     private var vm: ChannelViewModel { model { ChannelViewModel(api: api) } }
+    private var showsShorts: Bool { !vm.shorts.isEmpty && !store.settings.hideShorts }
     /// Settings › Interface › Accent Color, as the root's tint: a tint set here replaces it.
     private var accent: Color { store.settings.accentColor.color ?? PhoneTheme.accent }
 
@@ -28,8 +29,8 @@ struct PhoneChannelView: View {
                 if let channel = vm.channel {
                     header(channel)
                     // Shorts come only from the Home shelf and the Videos tab: without any, no
-                    // picker, rather than a Shorts tab that stays blank.
-                    if !vm.shorts.isEmpty {
+                    // picker, rather than a Shorts tab that stays blank. Hide Shorts hides it too.
+                    if showsShorts {
                         Picker("Tab", selection: $tab) {
                             Text("Videos").tag(Tab.videos)
                             Text("Shorts").tag(Tab.shorts)
@@ -37,7 +38,7 @@ struct PhoneChannelView: View {
                         .pickerStyle(.segmented)
                         .padding(.horizontal)
                     }
-                    if tab == .shorts, !vm.shorts.isEmpty {
+                    if tab == .shorts, showsShorts {
                         ShortsGrid(videos: vm.shorts)
                     } else {
                         VideoFeed(videos: vm.displayedVideos, onNearEnd: { vm.loadMore() })
@@ -55,7 +56,7 @@ struct PhoneChannelView: View {
                 }
             }
         }
-        .onChange(of: vm.shorts.isEmpty) { _, isEmpty in if isEmpty { tab = .videos } }
+        .onChange(of: showsShorts) { _, shows in if !shows { tab = .videos } }
         .navigationTitle(vm.channel?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if vm.channel == nil, !vm.isLoading { vm.load(channelId: channelId) } }
