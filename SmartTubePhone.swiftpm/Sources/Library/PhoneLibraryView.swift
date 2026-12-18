@@ -41,6 +41,7 @@ struct PhoneLibraryView: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.navigate) private var navigate
+    @Environment(LocalProfile.self) private var profile
     @State private var section: Section = .subscriptions
     @State private var model = LazyModel<LibraryViewModel>()
     @State private var queueCount = 0
@@ -125,8 +126,12 @@ struct PhoneLibraryView: View {
         } else {
             // The Current Queue is kept on the device: it shows signed out too.
             if showsQueueRow { currentQueueRow }
+            // So is Recap, from what this device measured.
+            if section == .history, let recap = RecapEntry.current(profile: profile) { recapRow(recap) }
             if !needsSignIn {
-                VideoFeed(videos: vm.displayedVideos, onNearEnd: { vm.loadMore() })
+                VideoFeed(
+                    videos: vm.displayedVideos, menuContext: .card(removesFromHistory: section == .history),
+                    onNearEnd: { vm.loadMore() })
                 if vm.isLoading, !vm.displayedVideos.isEmpty {
                     ProgressView().frame(maxWidth: .infinity).padding()
                 }
@@ -148,6 +153,29 @@ struct PhoneLibraryView: View {
                 LabeledContent("Current Queue") { Text("\(queueCount)") }
             } icon: {
                 Image(systemName: AppSymbol.queue).foregroundStyle(.tint)
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// History's first row while a Recap has enough data: "Your month so far", its time, and the
+    /// Recap it opens.
+    private func recapRow(_ entry: RecapEntry) -> some View {
+        Button {
+            navigate(.recap(entry.period))
+        } label: {
+            Label {
+                LabeledContent {
+                    Text(recapDuration(entry.totalSeconds))
+                } label: {
+                    Text("Recap")
+                    Text(entry.title)
+                }
+            } icon: {
+                Image(systemName: AppSymbol.recap).foregroundStyle(.tint)
             }
             .padding(.horizontal)
             .padding(.vertical, 6)

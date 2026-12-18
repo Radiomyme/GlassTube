@@ -4,7 +4,9 @@ import SwiftUI
 /// Where a video's menu is opened.
 enum VideoMenuContext: Equatable {
     /// A video card. `playlistId`: the playlist it is listed in, for Remove and Move.
-    case card(playlistId: String? = nil)
+    /// `removesFromHistory`: Library › History, whose menu can take a video off this device's
+    /// history.
+    case card(playlistId: String? = nil, removesFromHistory: Bool = false)
     /// A Short.
     case short
 }
@@ -21,14 +23,15 @@ extension View {
     }
 }
 
-/// A video's menu: channel, Watch Later, playlists, queue, and feedback to YouTube. Results
-/// show as notices (`NoticeCenter`).
+/// A video's menu: channel, Watch Later, playlists, queue, history, and feedback. Results show as
+/// notices (`NoticeCenter`). Not Interested works signed out too: it is kept on this device.
 struct VideoActionsMenu: View {
     let video: Video
     let context: VideoMenuContext
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
     @Environment(NoticeCenter.self) private var notices
+    @Environment(LocalProfile.self) private var profile
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.navigate) private var navigate
 
@@ -77,10 +80,15 @@ struct VideoActionsMenu: View {
             }
         }
         Section {
-            if auth.isSignedIn {
-                Button("Not Interested", systemImage: AppSymbol.notInterested, role: .destructive) {
-                    sendFeedback("NOT_INTERESTED")
+            if removesFromHistory {
+                Button("Remove from History", systemImage: AppSymbol.trash, role: .destructive) {
+                    profile.history.remove(videoId: video.id)
                 }
+            }
+            Button("Not Interested", systemImage: AppSymbol.notInterested, role: .destructive) {
+                notInterested()
+            }
+            if auth.isSignedIn {
                 if context == .short {
                     Button("Don't Like This Video", systemImage: AppSymbol.thumbsDown, role: .destructive) {
                         sendFeedback("DISLIKE")
@@ -94,8 +102,15 @@ struct VideoActionsMenu: View {
     }
 
     private var playlistId: String? {
-        if case .card(let playlistId) = context { return playlistId }
+        if case .card(let playlistId, _) = context { return playlistId }
         return nil
+    }
+
+    /// In Library › History, for a video this device's history holds (the account's own
+    /// history can't be changed from here).
+    private var removesFromHistory: Bool {
+        guard case .card(_, true) = context else { return false }
+        return profile.history.entries.contains { $0.video.id == video.id }
     }
 
     /// Only with the playlist entry's token, and never out of the Current Queue, which isn't a
@@ -175,13 +190,28 @@ struct VideoActionsMenu: View {
         notices.playlistPicker = .init(mode: mode, video: video, sourcePlaylistId: playlistId)
     }
 
+    /// Signed out, kept on this device: the video leaves the open feeds, and this device's
+    /// suggestions leave it out from now on. Signed in, YouTube is told first, and the device
+    /// keeps it too once YouTube took it.
+    private func notInterested() {
+        guard auth.isSignedIn else {
+            profile.feedback.markNotInterested(video)
+            NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
+            notices.notify(String(localized: "Removed from Your Feed"), detail: video.title)
+            return
+        }
+        let feedback = profile.feedback
+        sendFeedback("NOT_INTERESTED") { feedback.markNotInterested($0) }
+    }
+
     /// Tells YouTube, then takes the video off the open feeds; when YouTube can't be told it
-    /// stays, as it would come back at the next load anyway.
-    private func sendFeedback(_ iconType: String) {
+    /// stays, as it would come back at the next load anyway. `onSuccess` runs once YouTube took it.
+    private func sendFeedback(_ iconType: String, onSuccess: (@MainActor (Video) -> Void)? = nil) {
         let video = video
         Task {
             do {
                 try await api.sendFeedback(for: video, iconType: iconType)
+                onSuccess?(video)
                 NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
                 notices.notify(String(localized: "Removed from Your Feed"), detail: video.title)
             } catch {

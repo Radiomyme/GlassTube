@@ -1,10 +1,14 @@
 import SmartTubeKit
 import SwiftUI
 
-/// Home: the featured video large, then the feed's rows (subscriptions, recommended, Shorts,
-/// playlists…) side-scrolling, as on Apple TV. Settings › Home & Feeds choose the rows.
+/// Home: the featured video large, the Recap card, then the feed's rows (subscriptions, For You,
+/// "Because you watch", recommended, Shorts, playlists…) side-scrolling, as on Apple TV.
+/// Settings › Home & Feeds choose the rows; signed out, For You and "Because you watch" come from
+/// what is watched on this iPhone.
 struct PhoneHomeView: View {
     @Environment(TVHomeFeedViewModel.self) private var home
+    @Environment(AppServices.self) private var services
+    @Environment(LocalProfile.self) private var profile
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
     @Environment(PlayerPresenter.self) private var player
@@ -36,12 +40,19 @@ struct PhoneHomeView: View {
                     .videoMenu(featured)
                     .padding(.horizontal)
                 }
-                // In the rows' order: a row whose request failed shows Try Again in its place.
+                if !isEmpty, let recap = RecapEntry.current(profile: profile) {
+                    PhoneRecapEntryCard(entry: recap).padding(.horizontal)
+                }
+                // In the rows' order, every row of a kind ("Because you watch" has up to two): a
+                // row whose request failed shows Try Again in its place.
                 ForEach(HomeRowKind.allCases, id: \.self) { kind in
-                    if let row = rows.first(where: { $0.kind == kind }) {
-                        HomeRowSection(row: row)
-                    } else if failedRowShown(kind) {
-                        FailedHomeRow(kind: kind, isRetrying: home.retryingRows.contains(kind)) { home.retry(kind) }
+                    let ofKind = rows.filter { $0.kind == kind }
+                    if ofKind.isEmpty {
+                        if failedRowShown(kind) {
+                            FailedHomeRow(kind: kind, isRetrying: home.retryingRows.contains(kind)) { home.retry(kind) }
+                        }
+                    } else {
+                        ForEach(ofKind) { HomeRowSection(row: $0) }
                     }
                 }
             }
@@ -57,6 +68,7 @@ struct PhoneHomeView: View {
         .refreshable { await home.refresh() }
         .task(id: AuthState(token: auth.accessToken, isSignedIn: auth.isSignedIn)) {
             home.featuredCount = 1
+            home.usesLocalProfile = learnsFromWatching
             home.enabledRows = store.settings.tvHomeRows
             apply(FeedFilter(store.settings, for: .home))
             home.recommendedAge = store.settings.tvRecommendedAge
@@ -68,6 +80,8 @@ struct PhoneHomeView: View {
             }
             await home.updateAuthToken(auth.accessToken)
         }
+        // Once a day at most, and only while learning is on.
+        .task { await services.refineGenresIfDue() }
         .onAppear {
             isShown = true
             home.refreshIfStale()
@@ -79,9 +93,15 @@ struct PhoneHomeView: View {
         .onChange(of: store.settings.tvHomeRows) { _, rows in home.enabledRows = rows }
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in home.recommendedAge = age }
+        .onChange(of: learnsFromWatching) { _, learns in home.usesLocalProfile = learns }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, isShown { home.refreshIfStale() }
         }
+    }
+
+    /// For You and "Because you watch" need Watch History and "Learn From What I Watch" on.
+    private var learnsFromWatching: Bool {
+        store.settings.personalizationEnabled && store.settings.historyState == .enabled
     }
 
     private func apply(_ filter: FeedFilter) {
@@ -172,7 +192,7 @@ private struct HomeRowSection: View {
                 Button {
                     navigate(.homeRow(id: row.id))
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         title
                         Image(systemName: AppSymbol.chevronRight).font(.subheadline.bold()).foregroundStyle(.secondary)
                     }
@@ -184,8 +204,17 @@ private struct HomeRowSection: View {
         }
     }
 
+    /// The title, then the row's reason (a "Because you watch" line) or For You's origin.
     private var title: some View {
-        Text(LocalizedStringKey(row.title)).font(.title3.bold())
+        VStack(alignment: .leading, spacing: 2) {
+            Text(row.displayTitle).font(.title3.bold())
+            if let subtitle = row.subtitle {
+                Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+            } else if row.kind == .forYou {
+                Text("From what you watch on this iPhone").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .multilineTextAlignment(.leading)
     }
 
     /// Recommended with no card: still paging for recent enough videos, or all of it older
@@ -277,7 +306,7 @@ struct HomeRowPage: View {
                 VideoFeed(videos: videos, onNearEnd: row?.kind == .recommended ? { home.loadMoreRecommended() } : nil)
             }
         }
-        .navigationTitle(LocalizedStringKey(row?.title ?? ""))
+        .navigationTitle(Text(row?.displayTitle ?? ""))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
