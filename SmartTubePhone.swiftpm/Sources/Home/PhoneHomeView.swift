@@ -8,7 +8,6 @@ import SwiftUI
 struct PhoneHomeView: View {
     @Environment(TVHomeFeedViewModel.self) private var home
     @Environment(AppServices.self) private var services
-    @Environment(LocalProfile.self) private var profile
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
     @Environment(PlayerPresenter.self) private var player
@@ -40,9 +39,7 @@ struct PhoneHomeView: View {
                     .videoMenu(featured)
                     .padding(.horizontal)
                 }
-                if !isEmpty, let recap = RecapEntry.current(profile: profile) {
-                    PhoneRecapEntryCard(entry: recap).padding(.horizontal)
-                }
+                if !isEmpty { PhoneHomeRecapCard() }
                 // In the rows' order, every row of a kind ("Because you watch" has up to two): a
                 // row whose request failed shows Try Again in its place.
                 ForEach(HomeRowKind.allCases, id: \.self) { kind in
@@ -116,6 +113,18 @@ struct PhoneHomeView: View {
     private func failedRowShown(_ kind: HomeRowKind) -> Bool {
         guard !isEmpty, home.failedRows.contains(kind), home.enabledRows.contains(kind) else { return false }
         return !(kind == .shorts && home.hideShorts)
+    }
+}
+
+/// The Recap card under the featured video, while a Recap has enough data. Its own view, so the
+/// statistics growing while a video plays update this card only, not the whole Home.
+private struct PhoneHomeRecapCard: View {
+    @Environment(LocalProfile.self) private var profile
+
+    var body: some View {
+        if let recap = RecapEntry.current(profile: profile) {
+            PhoneRecapEntryCard(entry: recap).padding(.horizontal)
+        }
     }
 }
 

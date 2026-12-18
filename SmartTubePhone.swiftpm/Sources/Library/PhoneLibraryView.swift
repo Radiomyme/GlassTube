@@ -41,7 +41,6 @@ struct PhoneLibraryView: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.navigate) private var navigate
-    @Environment(LocalProfile.self) private var profile
     @State private var section: Section = .subscriptions
     @State private var model = LazyModel<LibraryViewModel>()
     @State private var queueCount = 0
@@ -127,8 +126,7 @@ struct PhoneLibraryView: View {
             // The Current Queue is kept on the device: it shows signed out too.
             if showsQueueRow { currentQueueRow }
             // So is Recap, from what this device measured; Clear Watch History keeps it.
-            let recap = recapEntry
-            if let recap { recapRow(recap) }
+            if section == .history { PhoneLibraryRecapRow() }
             if !needsSignIn {
                 VideoFeed(
                     videos: vm.displayedVideos, menuContext: .card(removesFromHistory: section == .history),
@@ -143,7 +141,7 @@ struct PhoneLibraryView: View {
                         .padding(.top, 24)
                 }
                 // So does the Recap row: History's own states, loading and errors show under it.
-                if recap != nil, vm.displayedVideos.isEmpty {
+                if section == .history, vm.displayedVideos.isEmpty {
                     Group {
                         if let historyStatus {
                             historyStatusView(historyStatus)
@@ -174,34 +172,6 @@ struct PhoneLibraryView: View {
         .buttonStyle(.plain)
     }
 
-    /// History's first row while a Recap has enough data: "Your month so far", its time, and the
-    /// Recap it opens.
-    private func recapRow(_ entry: RecapEntry) -> some View {
-        Button {
-            navigate(.recap(entry.period))
-        } label: {
-            Label {
-                LabeledContent {
-                    Text(recapDuration(entry.totalSeconds))
-                } label: {
-                    Text("Recap")
-                    Text(entry.title)
-                }
-            } icon: {
-                Image(systemName: AppSymbol.recap).foregroundStyle(.tint)
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 6)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// The Recap row's Recap, on History while one has enough data; nil elsewhere.
-    private var recapEntry: RecapEntry? {
-        section == .history ? RecapEntry.current(profile: profile) : nil
-    }
-
     /// The Current Queue row, on Playlists while the queue has videos. `queueCount` keeps its
     /// value in the other sections: they don't count it.
     private var showsQueueRow: Bool { section == .playlists && queueCount > 0 }
@@ -224,14 +194,44 @@ struct PhoneLibraryView: View {
             } actions: {
                 Button("Sign In") { showsSignIn = true }.buttonStyle(.borderedProminent)
             }
-        } else if section == .history, recapEntry != nil {
-            // The Recap row heads the page: History's states show under it, in `content`.
+        } else if section == .history {
+            // The Recap row heads the page when there is one: History's states show under it, in
+            // `content`.
             EmptyView()
-        } else if section == .history, let historyStatus {
-            historyStatusView(historyStatus)
         } else {
             let isEmpty = section == .channels ? vm.channels.isEmpty : vm.displayedVideos.isEmpty && !showsQueueRow
             FeedStatus(isLoading: vm.isAwaitingContent, isEmpty: isEmpty, error: vm.error) { vm.reload() }
+        }
+    }
+}
+
+/// History's first row while a Recap has enough data: "Your month so far", its time, and the
+/// Recap it opens. Its own view, so the statistics growing while a video plays update this row
+/// only, not the whole Library.
+private struct PhoneLibraryRecapRow: View {
+    @Environment(LocalProfile.self) private var profile
+    @Environment(\.navigate) private var navigate
+
+    var body: some View {
+        if let entry = RecapEntry.current(profile: profile) {
+            Button {
+                navigate(.recap(entry.period))
+            } label: {
+                Label {
+                    LabeledContent {
+                        Text(recapDuration(entry.totalSeconds))
+                    } label: {
+                        Text("Recap")
+                        Text(entry.title)
+                    }
+                } icon: {
+                    Image(systemName: AppSymbol.recap).foregroundStyle(.tint)
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
         }
     }
 }
