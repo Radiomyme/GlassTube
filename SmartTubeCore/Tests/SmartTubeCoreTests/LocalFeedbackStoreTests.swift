@@ -133,10 +133,10 @@ struct LocalFeedbackStoreTests {
     }
 
     /// Channel names at the byte cap, in ASCII and in scripts of 3 and 4 UTF-8 bytes a
-    /// character: about 142 bytes an entry, ≈ 36 KB on Apple TV, ≈ 57 KB on iPhone.
+    /// character: about 142 bytes an entry, ≈ 21 KB on Apple TV, ≈ 57 KB on iPhone.
     @Test(
         "a full store stays small in UserDefaults",
-        arguments: [(capacity: 250, maxBytes: 37_000), (capacity: 400, maxBytes: 59_000)],
+        arguments: [(capacity: 150, maxBytes: 22_000), (capacity: 400, maxBytes: 59_000)],
         [String(repeating: "c", count: 70), String(repeating: "頻", count: 30), String(repeating: "🎸", count: 30)])
     func sizeBudget(limits: (capacity: Int, maxBytes: Int), channelTitle: String) throws {
         let defaults = scratchDefaults("LocalFeedbackStoreTests")

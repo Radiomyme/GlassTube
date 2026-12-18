@@ -20,7 +20,7 @@ private final class ProfileTestClock {
 struct LocalProfileTests {
     private static let historyKey = "com.smarttube.localWatchHistory"
     /// `LocalFeedbackStore.defaultCapacity` on tvOS (the tests run on macOS, where it is 400).
-    private static let tvFeedbackCapacity = 250
+    private static let tvFeedbackCapacity = 150
 
     private let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -283,18 +283,12 @@ struct LocalProfileTests {
     // MARK: Size budget
 
     /// Everything the local profile adds to UserDefaults, each store full at its Apple TV cap
-    /// with the longest entries it keeps: 13 worst-case Recap months (≈ 44 KB), 250 votes with
-    /// channel names at their byte cap (≈ 36 KB), 300 channel genres with two long-named votes
+    /// with the longest entries it keeps: 13 worst-case Recap months (≈ 44 KB), 150 votes with
+    /// channel names at their byte cap (≈ 21 KB), 300 channel genres with two long-named votes
     /// (≈ 25 KB), the cached Recap text (2 periods, at most 2 KB, written by `RecapViewModel`) and
-    /// the whole seconds `record` adds to 300 history entries (≈ 7 KB).
+    /// the whole seconds `record` adds to 300 history entries (≈ 7 KB): about 98 KB.
     ///
-    /// The design's budget is 100 KB: existing use is estimated at about 400 KB and tvOS warns at
-    /// 512 KB. The stores as built reach about 112 KB because `LocalFeedbackStore`'s tvOS cap
-    /// (250 votes, 60-byte channel names) takes about 36 KB, not the 18 KB the design planned.
-    /// Until that cap is lowered (150 votes: ≈ 22 KB, ≈ 98 KB in all; with 30-byte names too:
-    /// ≈ 17 KB), the 100 KB check is a known issue and a hard ceiling keeps anything else from
-    /// growing. When the cap changes, update `tvFeedbackCapacity` and the names below: the known
-    /// issue then stops being recorded, the test fails, and the `withKnownIssue` wrapper must go.
+    /// The budget is 100 KB: existing use is estimated at about 400 KB and tvOS warns at 512 KB.
     @Test("the combined worst case on Apple TV fits in 100 KB")
     func combinedTVBudget() throws {
         let fixture = makeProfile(
@@ -346,10 +340,7 @@ struct LocalProfileTests {
         let total = stored + historyGrowth + recapTextAllowance
         let breakdown = keys.map { "\($0)=\(storedSize(defaults, $0))" }.joined(separator: " ")
         let report = "\(total) bytes: \(breakdown) + \(historyGrowth) history seconds"
-        withKnownIssue("LocalFeedbackStore's tvOS cap takes ≈ 36 KB; the design planned 18 KB") {
-            #expect(total <= 100 * 1024, "\(report)")
-        }
-        #expect(total <= 113 * 1024, "\(report)")
+        #expect(total <= 100 * 1024, "\(report)")
     }
 
     /// The bytes a key takes: its data, or a small allowance for a date.

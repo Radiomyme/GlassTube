@@ -17,9 +17,9 @@ public final class LocalFeedbackStore {
     public static let shared = LocalFeedbackStore()
 
     /// How many videos the store remembers: UserDefaults is small on Apple TV (tvOS warns at
-    /// 512 KB and ends the app at 1 MB).
+    /// 512 KB and ends the app at 1 MB; the whole local profile must fit in 100 KB there).
     #if os(tvOS)
-    public static let defaultCapacity = 250
+    public static let defaultCapacity = 150
     #else
     public static let defaultCapacity = 400
     #endif
