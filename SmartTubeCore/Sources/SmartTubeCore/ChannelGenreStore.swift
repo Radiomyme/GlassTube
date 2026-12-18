@@ -207,7 +207,7 @@ public final class ChannelGenreStore {
         }
         guard let entry else { return }
         genres[channelKey] = entry
-        evictOverCapacity()
+        evictOverCapacity(keeping: [channelKey])
         persist()
     }
 
@@ -222,7 +222,7 @@ public final class ChannelGenreStore {
             changed = true
         }
         guard changed else { return }
-        evictOverCapacity()
+        evictOverCapacity(keeping: Set(aiGenres.keys))
         persist()
     }
 
@@ -247,11 +247,18 @@ public final class ChannelGenreStore {
     }
 
     /// Drops the channels noted longest ago beyond `capacity`; true when it dropped any.
+    /// The `kept` channels, just written, go last: after the clock moves back, a new
+    /// channel's time is older than the saved ones, and it would otherwise be dropped at once.
     @discardableResult
-    private func evictOverCapacity() -> Bool {
+    private func evictOverCapacity(keeping kept: Set<String> = []) -> Bool {
         let excess = genres.count - capacity
         guard excess > 0 else { return false }
-        let oldest = genres.sorted { ($0.value.updatedAt, $0.key) < ($1.value.updatedAt, $1.key) }.prefix(excess)
+        let oldest = genres.sorted { lhs, rhs in
+            let lhsKept = kept.contains(lhs.key)
+            let rhsKept = kept.contains(rhs.key)
+            if lhsKept != rhsKept { return rhsKept }
+            return (lhs.value.updatedAt, lhs.key) < (rhs.value.updatedAt, rhs.key)
+        }.prefix(excess)
         for (channelKey, _) in oldest { genres[channelKey] = nil }
         return true
     }

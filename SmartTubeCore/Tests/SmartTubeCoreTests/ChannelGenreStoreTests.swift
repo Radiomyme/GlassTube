@@ -207,6 +207,23 @@ struct ChannelGenreStoreTests {
         #expect(store.genres.keys.sorted() == ["UC1", "UC3", "UC4"])
     }
 
+    @Test("after the clock moves back, a new channel is kept and the oldest saved one goes")
+    func evictionAfterClockMovesBack() {
+        let store = makeStore(capacity: 3)
+        for key in ["UC1", "UC2", "UC3"] {
+            store.note(category(.music), channelKey: key)
+            clock.advance()
+        }
+        clock.date -= 1000
+        store.note(category(.news), channelKey: "UC4")
+        #expect(store.genres.keys.sorted() == ["UC2", "UC3", "UC4"])
+        #expect(makeStore(capacity: 3).genres.keys.sorted() == ["UC2", "UC3", "UC4"])
+
+        store.setAIGenres(["UC5": .gaming])
+        #expect(store.genres["UC5"]?.genre == .gaming)
+        #expect(store.genres.count == 3)
+    }
+
     @Test("a smaller capacity trims the saved genres when they load")
     func evictionOnLoad() {
         let store = makeStore()
