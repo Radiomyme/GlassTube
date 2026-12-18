@@ -67,6 +67,17 @@ struct RecapRhythmChart: View {
         return false
     }
 
+    /// The last day of the month, or December: the chart keeps its scale as the period fills.
+    private var xUpperBound: Int {
+        if isYear { return 12 }
+        guard case .month(let year, let month) = stats.period else { return 31 }
+        let calendar = Calendar(identifier: .gregorian)
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
+            let days = calendar.range(of: .day, in: .month, for: date)
+        else { return 31 }
+        return days.count
+    }
+
     /// Listening is known per bar (a year's months).
     private var splitsListening: Bool { stats.series.contains { $0.listenSeconds > 0 } }
 
@@ -98,6 +109,7 @@ struct RecapRhythmChart: View {
         .chartForegroundStyleScale([watching.name: watching.color, listening.name: listening.color])
         .chartLegend(splitsListening ? .visible : .hidden)
         .chartLegend(position: .bottom, alignment: .leading)
+        .chartXScale(domain: 0.5...(Double(xUpperBound) + 0.5))
         .chartXAxis {
             if isYear {
                 AxisMarks(values: Array(1...12)) { value in
@@ -106,7 +118,7 @@ struct RecapRhythmChart: View {
                     }
                 }
             } else {
-                AxisMarks(values: .stride(by: 7)) { _ in
+                AxisMarks(values: [1, 8, 15, 22, 29]) { _ in
                     AxisGridLine()
                     AxisValueLabel()
                 }
