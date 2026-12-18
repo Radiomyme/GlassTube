@@ -6,7 +6,7 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 // MARK: - The /player response
 //
 // Every client's `/player` answer is read here: its playability, formats, HLS and DASH
-// manifests, captions, tracking URLs and end cards.
+// manifests, captions, tracking URLs, end cards, and the keywords and category.
 
 extension InnerTubeAPI {
 
@@ -51,7 +51,20 @@ extension InnerTubeAPI {
         return PlayerInfo(
             video: Self.video(from: json["videoDetails"] as? [String: Any], id: videoId), formats: formats,
             hlsURL: hlsURL, dashURL: dashURL, captionTracks: captionTracks, trackingURLs: trackingURLs,
-            endCards: endCards)
+            endCards: endCards, signals: Self.signals(from: json))
+    }
+
+    /// The keywords and category of the answer, for the local genre guess. Logs whether this
+    /// client sends them (unverified for every client; the guess works without them).
+    nonisolated static func signals(from json: [String: Any]) -> ContentSignals {
+        let keywords = ((json["videoDetails"] as? [String: Any])?["keywords"] as? [String] ?? [])
+            .prefix(ContentSignals.maxKeywords)
+        let microformat = (json["microformat"] as? [String: Any])?["playerMicroformatRenderer"] as? [String: Any]
+        let category = (microformat?["category"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        tubeLog.debug(
+            "parsePlayerInfo: keywords=\(keywords.count, privacy: .public) category=\(category != nil, privacy: .public)"
+        )
+        return ContentSignals(keywords: Array(keywords), category: category)
     }
 
     /// Throws for a video that definitely doesn't play (no streaming data, status not OK), so

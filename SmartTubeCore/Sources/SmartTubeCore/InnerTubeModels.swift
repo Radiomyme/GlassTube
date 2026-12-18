@@ -114,6 +114,22 @@ public struct PlaybackTrackingURLs: Sendable {
     public let watchtimeURL: URL
 }
 
+/// What `/player` says about a video's content, for the on-device genre guess. Never stored.
+public struct ContentSignals: Sendable, Equatable {
+    /// The most keywords kept from `videoDetails.keywords`.
+    public static let maxKeywords = 15
+
+    /// `videoDetails.keywords`, the first `maxKeywords`.
+    public var keywords: [String]
+    /// `microformat.playerMicroformatRenderer.category` (English: requests send `hl=en`).
+    public var category: String?
+
+    public init(keywords: [String] = [], category: String? = nil) {
+        self.keywords = keywords
+        self.category = category
+    }
+}
+
 public struct PlayerInfo: Sendable {
     public let video: Video
     public let formats: [VideoFormat]
@@ -126,6 +142,9 @@ public struct PlayerInfo: Sendable {
     /// Empty when the iOS client is used for primary streaming — a fallback web-client
     /// fetch is performed in PlaybackViewModel when this is empty.
     public let endCards: [EndCard]
+    /// Keywords and category for the local genre guess. A `var` with a default value, so
+    /// the memberwise init's call sites stay as they are.
+    public var signals = ContentSignals()
 
     /// HLS if present, else a muxed MP4.
     public var preferredStreamURL: URL? {
