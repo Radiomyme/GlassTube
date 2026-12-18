@@ -43,7 +43,7 @@ struct RecapEntry: Equatable {
         guard let date = calendar.date(from: DateComponents(year: year, month: month, day: 15, hour: 12)) else {
             return ""
         }
-        var style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).month(.wide)
+        var style = Date.FormatStyle(locale: .appLanguage, calendar: calendar, timeZone: calendar.timeZone).month(.wide)
         style.capitalizationContext = .standalone
         return date.formatted(style)
     }
@@ -87,5 +87,5 @@ struct PhoneRecapEntryCard: View {
 
 /// "12 h 40 min": hours and minutes, abbreviated, in the user's language.
 func recapDuration(_ seconds: Int) -> String {
-    Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+    Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(.appLanguage))
 }

@@ -48,7 +48,7 @@ public final class AppServices {
             let queries = rows.map {
                 BecauseQuery(rowID: $0.rowID, channelTitle: $0.channelTitle, candidateTitles: $0.videos.map(\.title))
             }
-            return await intelligence.active.becauseLines(queries, locale: .autoupdatingCurrent)
+            return await intelligence.active.becauseLines(queries, locale: .appLanguage)
         }
     }
 

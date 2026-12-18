@@ -28,7 +28,7 @@ public final class TasteIntelligenceProvider {
     @ObservationIgnored private var enabled: Bool
     @ObservationIgnored private let locale: Locale
 
-    public init(enabled: Bool, locale: Locale = .autoupdatingCurrent) {
+    public init(enabled: Bool, locale: Locale = .appLanguage) {
         self.enabled = enabled
         self.locale = locale
         refresh()

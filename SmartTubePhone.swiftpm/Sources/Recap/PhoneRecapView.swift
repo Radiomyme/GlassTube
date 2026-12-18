@@ -15,7 +15,7 @@ struct PhoneRecapView: View {
             let services = services
             let made = RecapViewModel(
                 profile: services.profile, intelligence: { services.intelligence.active },
-                refineGenres: { await services.refineGenresIfDue() })
+                refineGenres: { await services.refineGenresIfDue() }, locale: .appLanguage)
             made.period = period
             return made
         }
@@ -77,7 +77,7 @@ struct PhoneRecapView: View {
         guard yearChoice != .currentYear(now: Date(), calendar: .autoupdatingCurrent) else {
             return String(localized: "This Year")
         }
-        return yearChoice.title(calendar: .autoupdatingCurrent)
+        return yearChoice.title(calendar: .appLanguage)
     }
 }
 
@@ -121,7 +121,7 @@ private struct RecapHeroCard: View {
     var body: some View {
         RecapCard {
             VStack(alignment: .leading, spacing: 10) {
-                Text(stats.period.title(calendar: .autoupdatingCurrent))
+                Text(stats.period.title(calendar: .appLanguage))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Text(recapDuration(stats.totalSeconds))
@@ -195,7 +195,7 @@ private struct RecapCountingSince: View {
 
     var body: some View {
         if let since = stats.countingSince {
-            Text("Counting since \(since.formatted(date: .long, time: .omitted))")
+            Text("Counting since \(since.formatted(.dateTime.day().month(.wide).year().locale(.appLanguage)))")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)

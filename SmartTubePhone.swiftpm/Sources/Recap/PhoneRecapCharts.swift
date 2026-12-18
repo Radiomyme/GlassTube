@@ -133,7 +133,7 @@ struct RecapRhythmChart: View {
     /// Gregorian whatever calendar the iPhone uses, so its names are too.
     static func monthInitial(_ month: Int) -> String {
         var calendar = RecapPeriod.gregorianCalendar(matching: .autoupdatingCurrent)
-        calendar.locale = .autoupdatingCurrent
+        calendar.locale = .appLanguage
         let symbols = calendar.veryShortStandaloneMonthSymbols
         return symbols.indices.contains(month - 1) ? symbols[month - 1] : ""
     }

@@ -84,7 +84,7 @@ struct RecapRhythmCard: View {
         }
     }
 
-    /// "9 PM" or "21 h", in the user's locale; nil if the hour can't be built. Set on 1 January
+    /// "9 PM" or "21 h", in the app's language; nil if the hour can't be built. Set on 1 January
     /// 2001, a day with no daylight-saving change: on today's, a skipped hour (2 AM in Europe in
     /// March) would print as the next one.
     static func hourText(_ hour: Int) -> String? {
@@ -92,7 +92,8 @@ struct RecapRhythmCard: View {
         guard let date = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour)) else {
             return nil
         }
-        return date.formatted(Date.FormatStyle(timeZone: calendar.timeZone).hour())
+        let style = Date.FormatStyle(locale: .appLanguage, calendar: calendar, timeZone: calendar.timeZone)
+        return date.formatted(style.hour())
     }
 }
 

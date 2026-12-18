@@ -108,7 +108,7 @@ actor FoundationModelsTasteIntelligence: TasteIntelligence {
     /// One request for up to 15 channels; nil when the model can't answer (no further batches).
     private func classify(_ batch: [ChannelSample]) async -> [String: Genre]? {
         let model = SystemLanguageModel(useCase: .contentTagging)
-        guard Self.isReady(model, locale: .current, task: "genres") else { return nil }
+        guard Self.isReady(model, locale: .appLanguage, task: "genres") else { return nil }
         let prompt = batch.enumerated().map { index, sample in
             let titles = sample.recentTitles.map(Self.promptSafe).joined(separator: "; ")
             return "\(index + 1) | \(Self.promptSafe(sample.title)) | \(titles)"
