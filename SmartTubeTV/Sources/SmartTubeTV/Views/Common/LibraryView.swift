@@ -123,7 +123,13 @@ public struct LibraryView: View {
                 } else if vm.isAwaitingContent && vm.displayedVideos.isEmpty {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if vm.displayedVideos.isEmpty {
-                    emptyLibraryView
+                    // Recap outlives the history: clearing it, or turning it off, keeps the statistics.
+                    VStack(spacing: 0) {
+                        if selectedSection == .history {
+                            LibraryRecapRow()
+                        }
+                        emptyLibraryView
+                    }
                 } else {
                     let videos = vm.displayedVideos
                     ScrollView {
