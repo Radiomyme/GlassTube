@@ -32,6 +32,29 @@ private final class FeedRouter {
     func release(_ key: String) { held.removeValue(forKey: key)?.resume() }
 }
 
+/// Holds the related-video lookups while `isHolding`, until released.
+@MainActor
+private final class LookupGate {
+    var isHolding = false
+    private(set) var held: [CheckedContinuation<Void, Never>] = []
+
+    func pass() async {
+        guard isHolding else { return }
+        await withCheckedContinuation { held.append($0) }
+    }
+
+    func release() {
+        isHolding = false
+        held.forEach { $0.resume() }
+        held = []
+    }
+}
+
+@MainActor
+private final class HomeClock {
+    var date = Date(timeIntervalSinceReferenceDate: 800_000_000)
+}
+
 @Suite("tvOS Home feed: reloads drop older work")
 @MainActor
 struct TVHomeFeedReloadTests {
@@ -139,5 +162,39 @@ struct TVHomeFeedReloadTests {
         await settle { false }
         #expect(shown(vm).contains("histB"))
         #expect(!shown(vm).contains("staleHist"))
+    }
+
+    // MARK: - This device's suggestions
+
+    private func has(_ vm: TVHomeFeedViewModel, _ kind: HomeRowKind) -> Bool {
+        vm.feed.rows.contains { $0.kind == kind }
+    }
+
+    @Test("A reload keeps For You and the Because rows on screen until its own suggestions are ready")
+    func reloadKeepsSuggestions() async {
+        let clock = HomeClock()
+        let gate = LookupGate()
+        let (profile, history) = seededHomeProfile(10, now: { clock.date })
+        let vm = makeHomeViewModel(
+            api: homeSuggestionsMock(history), localHistory: { profile.history.videos }, profile: profile,
+            relatedLookup: { _ in
+                await gate.pass()
+                return nil
+            }, now: { clock.date })
+        defer { vm.cancel() }
+        await vm.updateAuthToken(nil)
+        await waitForTasks { has(vm, .becauseYouWatch) && !vm.isFillingRecommended }
+        let before = vm.feed.rows.filter { $0.kind == .forYou || $0.kind == .becauseYouWatch }
+
+        // Past the memo's 30 minutes: the reload looks the related videos up again, held here.
+        clock.date += 31 * 60
+        gate.isHolding = true
+        await vm.refresh()
+        await waitForTasks { !gate.held.isEmpty }
+        #expect(vm.feed.rows.filter { $0.kind == .forYou || $0.kind == .becauseYouWatch } == before)
+
+        gate.release()
+        await waitForTasks { !vm.isFillingRecommended }
+        #expect(has(vm, .forYou))
     }
 }

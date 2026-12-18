@@ -165,6 +165,8 @@ public final class TVHomeFeedViewModel {
         authToken = token
         await api.setAuthToken(token)
         let firstLoad = loadedAt == nil && !isLoading
+        // The account's history fed the suggestions: they wait for the new one.
+        if hasAuthToken != wasSignedIn { dropSuggestionRows() }
         if hasAuthToken != wasSignedIn || firstLoad || (tokenChanged && lastLoadFailed) { load() }
     }
 
@@ -217,6 +219,12 @@ public final class TVHomeFeedViewModel {
             next.subscriptions = subs
             next.accountHistory = watched
             next.history = Self.merging(local: localVideos, account: watched)
+            // This device's suggestions stay put until this load's own replace them (a refresh
+            // must not take the row under focus away), less what was watched since.
+            let historyIDs = Set(next.history.map(\.id))
+            next.forYou = sources.forYou.filter { !historyIDs.contains($0.id) }
+            next.becauseRows = sources.becauseRows
+            next.becauseSubtitles = sources.becauseSubtitles
             recommendationsToken = recs.token
             usedRelatedSeeds = []
             nextTrendingTopic = recs.usedTrending ? 1 : 0

@@ -69,10 +69,19 @@ extension TVHomeFeedViewModel {
         recompose()
     }
 
+    /// The suggestion rows were built from another account's history: they go with the old feed
+    /// at the next first paint instead of staying until the new suggestions.
+    func dropSuggestionRows() {
+        sources.forYou = []
+        sources.becauseRows = []
+        sources.becauseSubtitles = [:]
+    }
+
     /// Another account, or none. Settings, where that happens, is another tab: Home doesn't see
     /// the token change, and a new token alone looks like a refresh.
     func reloadForAccountChange(signedIn: Bool) {
         hasAuthToken = signedIn
+        dropSuggestionRows()
         load()
     }
 
