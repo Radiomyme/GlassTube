@@ -106,10 +106,11 @@ struct VideoActionsMenu: View {
         return nil
     }
 
-    /// In Library › History, for a video this device's history holds (the account's own
-    /// history can't be changed from here).
+    /// In Library › History, signed out, for a video this device's history holds. Signed in,
+    /// History also lists the account's history, which can't be changed from here: the reload
+    /// after the removal would bring a video YouTube recorded straight back.
     private var removesFromHistory: Bool {
-        guard case .card(_, true) = context else { return false }
+        guard !auth.isSignedIn, case .card(_, true) = context else { return false }
         return profile.history.entries.contains { $0.video.id == video.id }
     }
 

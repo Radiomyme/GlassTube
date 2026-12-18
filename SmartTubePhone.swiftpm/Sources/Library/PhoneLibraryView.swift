@@ -126,8 +126,9 @@ struct PhoneLibraryView: View {
         } else {
             // The Current Queue is kept on the device: it shows signed out too.
             if showsQueueRow { currentQueueRow }
-            // So is Recap, from what this device measured.
-            if section == .history, let recap = RecapEntry.current(profile: profile) { recapRow(recap) }
+            // So is Recap, from what this device measured; Clear Watch History keeps it.
+            let recap = recapEntry
+            if let recap { recapRow(recap) }
             if !needsSignIn {
                 VideoFeed(
                     videos: vm.displayedVideos, menuContext: .card(removesFromHistory: section == .history),
@@ -140,6 +141,18 @@ struct PhoneLibraryView: View {
                     FeedStatus(isLoading: vm.isAwaitingContent, isEmpty: true, error: vm.error) { vm.reload() }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 24)
+                }
+                // So does the Recap row: History's own states, loading and errors show under it.
+                if recap != nil, vm.displayedVideos.isEmpty {
+                    Group {
+                        if let historyStatus {
+                            historyStatusView(historyStatus)
+                        } else {
+                            FeedStatus(isLoading: vm.isAwaitingContent, isEmpty: true, error: vm.error) { vm.reload() }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 24)
                 }
             }
         }
@@ -184,6 +197,11 @@ struct PhoneLibraryView: View {
         .buttonStyle(.plain)
     }
 
+    /// The Recap row's Recap, on History while one has enough data; nil elsewhere.
+    private var recapEntry: RecapEntry? {
+        section == .history ? RecapEntry.current(profile: profile) : nil
+    }
+
     /// The Current Queue row, on Playlists while the queue has videos. `queueCount` keeps its
     /// value in the other sections: they don't count it.
     private var showsQueueRow: Bool { section == .playlists && queueCount > 0 }
@@ -206,6 +224,9 @@ struct PhoneLibraryView: View {
             } actions: {
                 Button("Sign In") { showsSignIn = true }.buttonStyle(.borderedProminent)
             }
+        } else if section == .history, recapEntry != nil {
+            // The Recap row heads the page: History's states show under it, in `content`.
+            EmptyView()
         } else if section == .history, let historyStatus {
             historyStatusView(historyStatus)
         } else {
