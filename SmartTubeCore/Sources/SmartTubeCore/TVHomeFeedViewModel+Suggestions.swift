@@ -154,6 +154,20 @@ extension TVHomeFeedViewModel {
         return related
     }
 
+    /// What writes the subtitles changed ("Use Apple Intelligence" turned off, or the model came
+    /// or went): the lines written so far go, and the rows on screen are written again by the
+    /// current writer (with the templates, none).
+    public func forgetWrittenSubtitles() {
+        becauseSubtitleCache = [:]
+        if !sources.becauseSubtitles.isEmpty {
+            sources.becauseSubtitles = [:]
+            recompose()
+        }
+        guard !sources.becauseRows.isEmpty else { return }
+        let generation = loadGeneration
+        Task { await writeBecauseSubtitles(generation: generation) }
+    }
+
     /// Asks `becauseLineWriter` for the "Because you watch" rows without a subtitle yet, then
     /// shows every subtitle known, if no newer load started meanwhile.
     func writeBecauseSubtitles(generation: Int) async {

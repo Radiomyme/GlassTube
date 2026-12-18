@@ -106,6 +106,9 @@ extension View {
             .onChange(of: services.settings.settings.appleIntelligenceEnabled, initial: true) { _, enabled in
                 services.intelligence.update(enabled: enabled)
             }
+            // Lines the model wrote don't outlive it: turned off, Home's "Because you watch" rows
+            // lose them.
+            .onChange(of: services.intelligence.status) { services.home.forgetWrittenSubtitles() }
             .modifier(IntelligenceRefreshOnActive(intelligence: services.intelligence))
     }
 }
