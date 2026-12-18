@@ -162,8 +162,9 @@ public final class PlaybackViewModel {
     let likeDislike: LikeDislikeController
     public let comments: CommentsController
     public var likeStatus: LikeStatus { likeDislike.likeStatus }
-    public func like() { likeDislike.like(videoId: currentVideo?.id) }
-    public func dislike() { likeDislike.dislike(videoId: currentVideo?.id) }
+    /// Signed out, the vote is kept on this device only.
+    public func like() { likeDislike.like(video: playerInfo?.video ?? currentVideo, signedIn: hasAuthToken) }
+    public func dislike() { likeDislike.dislike(video: playerInfo?.video ?? currentVideo, signedIn: hasAuthToken) }
     /// The like count for the player's Like action; `nil` when unknown.
     public var voteCounts: VideoVoteCounts? { likeDislike.voteCounts }
     /// What the signed-in `/next` response said about subscribing to this video's channel.
@@ -369,7 +370,8 @@ public final class PlaybackViewModel {
         api: any InnerTubeAPIProtocol = InnerTubeAPI(),
         preloadCache: any PlaybackPreloadCache = VideoPreloadCache.shared,
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
-        settings: AppSettings = AppSettings()
+        settings: AppSettings = AppSettings(),
+        feedback: LocalFeedbackStore? = nil
     ) {
         self.api = api
         self.preloadCache = preloadCache
@@ -388,6 +390,7 @@ public final class PlaybackViewModel {
         self.audioManager = atm
         self.likeDislike = LikeDislikeController(
             api: api,
+            feedback: feedback ?? .shared,
             logError: { msg in playerLog.error("[likeDislike] \(msg)") }
         )
         self.comments = CommentsController(api: api)

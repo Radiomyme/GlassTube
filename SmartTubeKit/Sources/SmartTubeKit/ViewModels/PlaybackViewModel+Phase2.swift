@@ -113,9 +113,15 @@ extension PlaybackViewModel {
     }
 
     /// Shows the watch-next data: the user's vote and the like count, the published date,
-    /// title and description, the subscription state and the chapters.
-    private func apply(_ nextInfo: NextInfo?, to video: Video) {
-        if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
+    /// title and description, the subscription state and the chapters. Signed out, the vote is
+    /// the one kept on this device (the anonymous response always says `.none`).
+    func apply(_ nextInfo: NextInfo?, to video: Video) {
+        if hasAuthToken {
+            if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
+        } else {
+            // Before beginCounts: a vote kept here never reached YouTube, so its count stays as is.
+            likeDislike.seedLocalVote(videoId: video.id)
+        }
         likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
         publishedAt = nextInfo?.publishedAt
         nextTitle = nextInfo?.title

@@ -15,9 +15,8 @@ struct PlayerActions: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                if vm.hasAuthToken {
-                    likeButtons
-                }
+                // Signed out, a vote is kept on this device.
+                likeButtons
                 if vm.hasPrevious {
                     pill("Previous", AppSymbol.previousTrack) { vm.playPrevious() }
                 }

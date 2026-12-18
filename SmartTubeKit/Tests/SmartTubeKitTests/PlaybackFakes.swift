@@ -103,10 +103,16 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         segmentStart: TimeInterval, segmentEnd: TimeInterval, final: Bool
     ) {}
     private var voteError: (any Error)?
+    /// Each vote request, as "<like|dislike|removeLike> <video id>", failed ones too.
+    private(set) var voteRequests: [String] = []
     func failVotes() { voteError = APIError.unavailable("vote") }
-    func like(videoId: String) throws { if let voteError { throw voteError } }
-    func dislike(videoId: String) throws { if let voteError { throw voteError } }
-    func removeLike(videoId: String) throws { if let voteError { throw voteError } }
+    func like(videoId: String) throws { try vote("like \(videoId)") }
+    func dislike(videoId: String) throws { try vote("dislike \(videoId)") }
+    func removeLike(videoId: String) throws { try vote("removeLike \(videoId)") }
+    private func vote(_ request: String) throws {
+        voteRequests.append(request)
+        if let voteError { throw voteError }
+    }
     func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
     func fetchMoreComments(continuation: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
 
@@ -175,19 +181,28 @@ actor FakePreloadCache: PlaybackPreloadCache {
 
 @MainActor
 enum PlaybackFixtures {
-    /// A player on the fakes, with nothing that writes device state (history, SponsorBlock)
-    /// and the H.264 codec setting, so no VP9/AV1 path runs.
-    static func player(api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache()) -> PlaybackViewModel {
+    /// A player on the fakes, with nothing that writes device state (history, SponsorBlock, the
+    /// app's votes: `feedback` defaults to a scratch store) and the H.264 codec setting, so no
+    /// VP9/AV1 path runs.
+    static func player(
+        api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache(), feedback: LocalFeedbackStore? = nil
+    ) -> PlaybackViewModel {
         var settings = AppSettings()
         settings.historyState = .disabled
         settings.sponsorBlockEnabled = false
         settings.tvVideoCodec = .h264
-        let player = PlaybackViewModel(api: api, preloadCache: cache, settings: settings)
+        let player = PlaybackViewModel(
+            api: api, preloadCache: cache, settings: settings, feedback: feedback ?? scratchFeedbackStore())
         player.upNextCountdownSeconds = 0
         return player
     }
 
     static func video(_ id: String) -> Video { Video(id: id, title: "Title \(id)", channelTitle: "Channel") }
+
+    /// Votes kept in UserDefaults no other test uses.
+    static func scratchFeedbackStore() -> LocalFeedbackStore {
+        LocalFeedbackStore(defaults: scratchDefaults("LocalFeedbackStore"))
+    }
 
     /// A player answer from `client` for `videoId`, with no stream the player can try: the
     /// cascade passes over it, so a test can see which answer the player took.

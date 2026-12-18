@@ -3,12 +3,13 @@ import SmartTubeCore
 
 // MARK: - Like / Dislike
 //
-// Optimistic like/dislike updates with rollback for PlaybackViewModel. The video id
-// and error logging are supplied per call, so the controller needs no back-reference
-// to its owning view model.
+// Like/dislike for PlaybackViewModel. Signed in: an optimistic update, sent to YouTube, rolled
+// back on failure. Signed out: the vote is kept on this device only (`LocalFeedbackStore`), with
+// no request; it used to flip back after one round trip. The video and the sign-in state are
+// supplied per call, so the controller needs no back-reference to its owning view model.
 
-/// Toggles the like/dislike state for a video via InnerTubeAPI, with an
-/// optimistic update that rolls back on failure.
+/// Toggles the like/dislike state for a video: via InnerTubeAPI signed in, with an optimistic
+/// update that rolls back on failure; on this device only signed out.
 @MainActor
 @Observable
 public final class LikeDislikeController {
@@ -16,10 +17,12 @@ public final class LikeDislikeController {
     private(set) var likeStatus: LikeStatus = .none
 
     private let api: any InnerTubeAPIProtocol
+    private let feedback: LocalFeedbackStore
     private let logError: (String) -> Void
 
-    init(api: any InnerTubeAPIProtocol, logError: @escaping (String) -> Void) {
+    init(api: any InnerTubeAPIProtocol, feedback: LocalFeedbackStore, logError: @escaping (String) -> Void) {
         self.api = api
+        self.feedback = feedback
         self.logError = logError
     }
 
@@ -31,6 +34,12 @@ public final class LikeDislikeController {
     func setLikeStatus(_ status: LikeStatus) {
         likeStatus = status
         changes += 1
+    }
+
+    /// Signed out: the vote kept on this device for `videoId` (or none), before `beginCounts`
+    /// takes it as the baseline of the counts.
+    func seedLocalVote(videoId: String) {
+        setLikeStatus(feedback.vote(for: videoId) ?? .none)
     }
 
     // MARK: Counts
@@ -51,44 +60,43 @@ public final class LikeDislikeController {
         fetchedCounts = youTubeLikes.map { VideoVoteCounts(likes: $0) }
     }
 
-    /// Optimistic update; rolls back on failure.
+    /// Signed in: optimistic update, rolled back on failure. Signed out: kept on this device.
     @discardableResult
-    func like(videoId: String?) -> Task<Void, Never>? {
-        guard let videoId else { return nil }
-        let prev = likeStatus
-        setLikeStatus(prev == .like ? .none : .like)
-        let change = changes
-        return Task {
-            do {
-                if prev == .like {
-                    try await api.removeLike(videoId: videoId)
-                } else {
-                    try await api.like(videoId: videoId)
-                }
-            } catch {
-                if self.changes == change { self.setLikeStatus(prev) }
-                logError("like failed: \(String(describing: error))")
-            }
-        }
+    func like(video: Video?, signedIn: Bool) -> Task<Void, Never>? {
+        vote(.like, on: video, signedIn: signedIn)
     }
 
-    /// Optimistic update; rolls back on failure.
+    /// Signed in: optimistic update, rolled back on failure. Signed out: kept on this device.
     @discardableResult
-    func dislike(videoId: String?) -> Task<Void, Never>? {
-        guard let videoId else { return nil }
+    func dislike(video: Video?, signedIn: Bool) -> Task<Void, Never>? {
+        vote(.dislike, on: video, signedIn: signedIn)
+    }
+
+    /// Sets `status`, or clears it when it is already set.
+    private func vote(_ status: LikeStatus, on video: Video?, signedIn: Bool) -> Task<Void, Never>? {
+        guard let video else { return nil }
         let prev = likeStatus
-        setLikeStatus(prev == .dislike ? .none : .dislike)
+        let new: LikeStatus = prev == status ? .none : status
+        setLikeStatus(new)
+        guard signedIn else {
+            // The vote never reaches YouTube, so its like count is shown as it is.
+            countsBaseline = new
+            feedback.setVote(new, for: video)
+            return nil
+        }
         let change = changes
         return Task {
             do {
-                if prev == .dislike {
-                    try await api.removeLike(videoId: videoId)
-                } else {
-                    try await api.dislike(videoId: videoId)
+                switch new {
+                case .like: try await api.like(videoId: video.id)
+                case .dislike: try await api.dislike(videoId: video.id)
+                case .none: try await api.removeLike(videoId: video.id)
                 }
+                // Kept beside the account's vote, so the device's taste learns from it too.
+                feedback.setVote(new, for: video)
             } catch {
                 if self.changes == change { self.setLikeStatus(prev) }
-                logError("dislike failed: \(String(describing: error))")
+                logError("\(status == .like ? "like" : "dislike") failed: \(String(describing: error))")
             }
         }
     }
