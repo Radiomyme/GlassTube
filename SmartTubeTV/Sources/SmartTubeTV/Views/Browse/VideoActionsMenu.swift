@@ -75,7 +75,11 @@ struct VideoActionsMenu: View {
                 Label("Play Next", systemImage: AppSymbol.playNext)
             }
         }
-        if removesFromHistory, LocalWatchHistoryStore.shared.entries.contains(where: { $0.video.id == video.id }) {
+        // Signed out only: signed in, History merges in the account's history, which would bring
+        // the video straight back.
+        if removesFromHistory, !auth.isSignedIn,
+            LocalWatchHistoryStore.shared.entries.contains(where: { $0.video.id == video.id })
+        {
             Button(role: .destructive) {
                 LocalWatchHistoryStore.shared.remove(videoId: video.id)
             } label: {
