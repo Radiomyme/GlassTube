@@ -3,8 +3,9 @@ import Foundation
 // MARK: - RecapFacts
 //
 // The facts a Recap text may use, as "label: value" lines for the on-device model's prompt, plus
-// what the written text is checked against: every number in the facts. The labels are English
-// (only the model reads them); values are formatted in the user's locale, as the Recap shows them.
+// what the written text is checked against: every number in the facts' values. The labels are
+// English (only the model reads them) and hold no digits, so a rank never lets an invented "3
+// videos" through; values are formatted in the user's locale, as the Recap shows them.
 
 public struct RecapFacts: Sendable, Equatable {
     /// How many top channels and genres the facts list.
@@ -14,7 +15,8 @@ public struct RecapFacts: Sendable, Equatable {
 
     /// "label: value", most important first (the prompt drops lines from the end).
     public var lines: [String]
-    /// Every digit run in `lines`, without leading zeros: a written text may use only these.
+    /// Every digit run in the values of `lines` (after the first ": "), without leading zeros: a
+    /// written text may use only these. Labels don't count, so a digit in one is never allowed.
     public var allowedNumbers: Set<String>
     /// The top channels' names, as the facts give them.
     public var channelNames: [String]
@@ -22,7 +24,7 @@ public struct RecapFacts: Sendable, Equatable {
     public init(lines: [String], channelNames: [String] = []) {
         self.lines = lines
         self.channelNames = channelNames
-        allowedNumbers = Set(lines.flatMap(Self.numbers(in:)))
+        allowedNumbers = Set(lines.map(Self.value(of:)).flatMap(Self.numbers(in:)))
     }
 
     /// The facts of `stats`, with durations, hours and percentages formatted for `locale`.
@@ -43,11 +45,16 @@ public struct RecapFacts: Sendable, Equatable {
         }
         if stats.shortsSeconds > 0 { lines.append("Shorts: \(duration(stats.shortsSeconds, locale: locale))") }
         lines.append("Persona: \(stats.persona.displayName)")
-        for (rank, (channel, name)) in zip(channels, names).enumerated() {
-            lines.append("Top channel \(rank + 1): \(name), \(duration(channel.seconds, locale: locale))")
+        if !channels.isEmpty {
+            let listed = zip(channels, names).map { channel, name in
+                "\(name) (\(duration(channel.seconds, locale: locale)))"
+            }
+            lines.append("Top channels, most watched first: " + listed.joined(separator: "; "))
         }
-        for (rank, genre) in stats.topGenres.prefix(topCount).enumerated() where genre.genre != .other {
-            lines.append("Top genre \(rank + 1): \(genre.genre.displayName), \(percent(genre.share))")
+        let genres = stats.topGenres.filter { $0.genre != .other }.prefix(topCount)
+        if !genres.isEmpty {
+            let listed = genres.map { "\($0.genre.displayName) (\(percent($0.share)))" }
+            lines.append("Top genres, most watched first: " + listed.joined(separator: "; "))
         }
         if let hour = stats.peakHour { lines.append("Most active hour: \(formattedHour(hour, locale: locale))") }
         if stats.longestStreak >= 2 { lines.append("Longest streak: \(stats.longestStreak) days in a row") }
@@ -84,8 +91,14 @@ public struct RecapFacts: Sendable, Equatable {
         "\(Int((share * 100).rounded()))%"
     }
 
+    /// The part of a "label: value" line after its first ": " (the whole line when it has none).
+    static func value(of line: String) -> Substring {
+        guard let separator = line.range(of: ": ") else { return line[...] }
+        return line[separator.upperBound...]
+    }
+
     /// The digit runs of `text` without their leading zeros ("08:05" → "8", "5").
-    static func numbers(in text: String) -> [String] {
+    static func numbers(in text: some StringProtocol) -> [String] {
         var runs: [String] = []
         var current = ""
         for character in text {

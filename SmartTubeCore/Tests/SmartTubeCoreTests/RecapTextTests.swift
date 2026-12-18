@@ -128,8 +128,8 @@ struct RecapFactsTests {
         let facts = RecapFacts.make(stats: stats, locale: english)
         #expect(facts.lines.first == "Period: the month of December 2026")
         #expect(facts.lines.contains("Total time: 2 hr, 30 min"))
-        #expect(facts.lines.contains("Top channel 1: Alpha Channel, 1 hr"))
-        #expect(facts.lines.contains("Top genre 1: Music, 50%"))
+        #expect(facts.lines.contains("Top channels, most watched first: Alpha Channel (1 hr); Beta (30 min)"))
+        #expect(facts.lines.contains("Top genres, most watched first: Music (50%); Tech (25%)"))
         #expect(facts.lines.contains("Change vs last month: +25%"))
         #expect(facts.lines.contains("Longest streak: 4 days in a row"))
         #expect(facts.lines.contains("Persona: Music Fan"))
@@ -139,6 +139,29 @@ struct RecapFactsTests {
 
         let french = RecapFacts.make(stats: stats, locale: Locale(identifier: "fr_FR"))
         #expect(french.lines.contains("Total time: \(RecapFacts.duration(9_000, locale: Locale(identifier: "fr_FR")))"))
+    }
+
+    @Test("a number that is only in a label, such as a rank, is not allowed")
+    func labelNumbersNotAllowed() {
+        let channels = ["Alpha", "Beta", "Gamma"].enumerated().map { index, title in
+            RecapChannel(key: "UC\(index)", title: title, seconds: 3_600, plays: 1, share: 0.3)
+        }
+        let genres = [
+            RecapGenre(genre: .other, seconds: 3_600, share: 0.5),
+            RecapGenre(genre: .music, seconds: 1_800, share: 0.25),
+        ]
+        let stats = recapStatsFixture(channels: channels, genres: genres, channelCount: 4)
+        let facts = RecapFacts.make(stats: stats, locale: english)
+        #expect(facts.lines.allSatisfy { RecapFacts.numbers(in: $0.prefix { $0 != ":" }).isEmpty })
+        #expect(facts.lines.contains("Top genres, most watched first: Music (25%)"))
+        #expect(!facts.allowedNumbers.contains("3"))
+        let invented = RecapText(
+            headline: "Alpha all month", persona: nil, summary: "You watched 3 videos of Alpha.",
+            source: .appleIntelligence)
+        #expect(RecapTextGuard.validate(invented, facts: facts) == nil)
+
+        let labelled = RecapFacts(lines: ["Top 3 channel: Alpha", "Total time: 12 hr"])
+        #expect(labelled.allowedNumbers == ["12"])
     }
 
     @Test("numbers lose their leading zeros")
