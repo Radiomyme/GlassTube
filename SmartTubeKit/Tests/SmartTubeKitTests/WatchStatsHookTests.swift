@@ -66,8 +66,20 @@ private struct WatchStatsHarness {
     }
 
     /// The statistics as a fresh store reads them back from the defaults.
-    var savedWatchSeconds: Int {
-        WatchStatsStore(defaults: defaults, now: { Self.when }).months.values.map(\.watchSeconds).reduce(0, +)
+    var saved: RecapMonth {
+        WatchStatsStore(defaults: defaults, now: { Self.when }).months.values.reduce(into: RecapMonth()) { sum, month in
+            sum.watchSeconds += month.watchSeconds
+            sum.listenSeconds += month.listenSeconds
+        }
+    }
+
+    var savedWatchSeconds: Int { saved.watchSeconds }
+
+    /// The settings changed in the middle of playback, as a settings change hands them over.
+    func change(_ edit: (inout AppSettings) -> Void) {
+        var settings = vm.settings
+        edit(&settings)
+        vm.updateSettings(settings)
     }
 
     static func video(_ id: String, channelId: String = "UC1") -> Video {
@@ -109,7 +121,13 @@ struct WatchStatsHookTests {
     func backgroundAndPictureInPicture() {
         var harness = WatchStatsHarness()
         harness.vm.beginWatchSession(for: WatchStatsHarness.video("b1"))
+        harness.play(seconds: 5)
+
+        // What played on screen is handed over and written as watched before listening starts.
         harness.vm.continueInBackground()
+        #expect(harness.total.watchSeconds == 5)
+        #expect(harness.saved.watchSeconds == 5)
+        #expect(harness.saved.listenSeconds == 0)
 
         harness.play(seconds: 10)
         harness.vm.setPictureInPicture(true)
@@ -118,7 +136,7 @@ struct WatchStatsHookTests {
 
         #expect(harness.vm.watchMode == .watching)
         #expect(harness.total.listenSeconds == 10)
-        #expect(harness.total.watchSeconds == 6)
+        #expect(harness.total.watchSeconds == 11)
 
         harness.vm.setPictureInPicture(false)
         #expect(harness.vm.watchMode == .listening)
@@ -191,12 +209,61 @@ struct WatchStatsHookTests {
         harness.vm.beginWatchSession(for: WatchStatsHarness.video("g1"))
         harness.play(seconds: 4)
 
+        // The first slice is written; the next ones wait a minute (the store's clock stands still).
+        harness.vm.flushWatchStats()
+        harness.play(seconds: 2)
+        #expect(harness.savedWatchSeconds == 4)
+
         harness.vm.suspend()
-        #expect(harness.total.watchSeconds == 4)
+        #expect(harness.total.watchSeconds == 6)
+        #expect(harness.savedWatchSeconds == 6)
 
         harness.play(seconds: 3)
         harness.vm.handleBackground()
-        #expect(harness.total.watchSeconds == 7)
+        #expect(harness.total.watchSeconds == 9)
+        #expect(harness.savedWatchSeconds == 9)
+    }
+
+    @Test("The end of the video hands its seconds over")
+    func playbackEndFlushes() {
+        var harness = WatchStatsHarness()
+        // Looping: no autoplay task starts.
+        harness.change { $0.loopEnabled = true }
+        harness.vm.beginWatchSession(for: WatchStatsHarness.video("e1"))
+        harness.play(seconds: 9)
+        #expect(harness.total.watchSeconds == 0)
+
+        harness.vm.handlePlaybackEnd()
+
+        #expect(harness.total.watchSeconds == 9)
+    }
+
+    @Test("Turning Watch History off in the middle of a video stops the measuring")
+    func historyTurnedOffMidSession() {
+        var harness = WatchStatsHarness()
+        harness.vm.beginWatchSession(for: WatchStatsHarness.video("o1"))
+        harness.play(seconds: 5)
+        harness.vm.flushWatchStats()
+
+        harness.change { $0.historyState = .disabled }
+        harness.play(seconds: 40)
+        harness.vm.stop()
+
+        #expect(harness.total.watchSeconds == 5)
+    }
+
+    @Test("Turning Learn From What I Watch off in the middle of a video stops the measuring")
+    func personalizationTurnedOffMidSession() {
+        var harness = WatchStatsHarness()
+        harness.vm.beginWatchSession(for: WatchStatsHarness.video("o2"))
+        harness.play(seconds: 5)
+        harness.vm.flushWatchStats()
+
+        harness.change { $0.personalizationEnabled = false }
+        harness.play(seconds: 40)
+        harness.vm.stop()
+
+        #expect(harness.total.watchSeconds == 5)
     }
 
     @Test("Nothing is measured with Watch History off")
