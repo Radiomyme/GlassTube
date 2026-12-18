@@ -75,7 +75,7 @@ struct LocalWatchHistoryStoreTests {
         let mock = MockInnerTubeAPI()
         mock.historyResult = VideoGroup(title: "History", videos: [video("account")])
         let library = LibraryViewModel(api: mock, section: .history, localHistory: store)
-        library.loadIfNeeded()
+        await library.updateAuthToken("token")  // signed out, History has no account part
         await waitForTasks { library.videos.map(\.id) == ["device", "account"] }
 
         // The observer subscribes when its task starts: clear until Library has reloaded.

@@ -41,18 +41,18 @@ struct LibraryViewModelTests {
         #expect(vm.loadedAt != nil)
     }
 
-    @Test("History shows the account's history")
+    @Test("signed in, History shows the account's history")
     func history() async {
         let mock = MockInnerTubeAPI()
         mock.historyResult = VideoGroup(title: "History", videos: [video("histvid_AAAA")])
         let vm = LibraryViewModel(api: mock, section: .history, localHistory: emptyLocalHistory())
-        vm.loadIfNeeded()
+        await vm.updateAuthToken("token")
         await waitForTasks(until: { !vm.videos.isEmpty })
 
         #expect(vm.videos.map(\.id) == ["histvid_AAAA"])
     }
 
-    @Test("History: this device's history first, then the account's without repeats (#150)")
+    @Test("signed in, History: this device's history first, then the account's without repeats (#150)")
     func historyMergesLocalFirst() async {
         let mock = MockInnerTubeAPI()
         mock.historyResult = VideoGroup(title: "History", videos: [video("histvid_AAAA"), video("histvid_BBBB")])
@@ -60,13 +60,63 @@ struct LibraryViewModelTests {
         local.record(video("histvid_BBBB"))
         local.record(video("localonly_CCCC"))
         let vm = LibraryViewModel(api: mock, section: .history, localHistory: local)
-        vm.loadIfNeeded()
+        await vm.updateAuthToken("token")
         await waitForTasks(until: { vm.videos.count == 3 })
 
         #expect(vm.videos.map(\.id) == ["localonly_CCCC", "histvid_BBBB", "histvid_AAAA"])
     }
 
-    @Test("History: this device's history shows when the account's fails (#150)")
+    @Test("signed out, History lists this device's history and asks YouTube for nothing")
+    func historySignedOut() async {
+        let mock = MockInnerTubeAPI()
+        mock.historyResult = VideoGroup(title: "History", videos: [video("histvid_AAAA")], nextPageToken: "page2")
+        let local = emptyLocalHistory()
+        local.record(video("localonly_BBBB"))
+        local.record(video("localonly_CCCC"))
+        let vm = LibraryViewModel(api: mock, section: .history, localHistory: local)
+        vm.loadIfNeeded()
+        await vm.loadTask?.value
+        vm.loadMore()
+
+        #expect(vm.videos.map(\.id) == ["localonly_CCCC", "localonly_BBBB"])
+        #expect(vm.loadedAt != nil)
+        #expect(vm.error == nil)
+        #expect(!mock.calls.contains { $0.method == "fetchHistory" })
+    }
+
+    @Test("signed out with nothing watched, History loads empty without an error")
+    func historySignedOutEmpty() async {
+        let mock = MockInnerTubeAPI()
+        let vm = LibraryViewModel(api: mock, section: .history, localHistory: emptyLocalHistory())
+        vm.loadIfNeeded()
+        await vm.loadTask?.value
+
+        #expect(vm.videos.isEmpty)
+        #expect(!vm.isAwaitingContent)
+        #expect(vm.error == nil)
+        #expect(!mock.calls.contains { $0.method == "fetchHistory" })
+    }
+
+    @Test("signing out reloads History without the account's part")
+    func historySignOutDropsAccount() async {
+        let mock = MockInnerTubeAPI()
+        mock.historyResult = VideoGroup(title: "History", videos: [video("histvid_AAAA")])
+        let local = emptyLocalHistory()
+        local.record(video("localonly_BBBB"))
+        let vm = LibraryViewModel(api: mock, section: .history, localHistory: local)
+        await vm.updateAuthToken("token")
+        await vm.loadTask?.value
+        #expect(vm.videos.map(\.id) == ["localonly_BBBB", "histvid_AAAA"])
+        let historyFetches = mock.calls.filter { $0.method == "fetchHistory" }.count
+
+        await vm.updateAuthToken(nil)
+        await vm.loadTask?.value
+
+        #expect(vm.videos.map(\.id) == ["localonly_BBBB"])
+        #expect(mock.calls.filter { $0.method == "fetchHistory" }.count == historyFetches)
+    }
+
+    @Test("signed in, History: this device's history shows when the account's fails (#150)")
     func historyLocalOnly() async {
         struct Failure: Error {}
         let mock = MockInnerTubeAPI()
@@ -74,7 +124,7 @@ struct LibraryViewModelTests {
         let local = emptyLocalHistory()
         local.record(video("localonly_CCCC"))
         let vm = LibraryViewModel(api: mock, section: .history, localHistory: local)
-        vm.loadIfNeeded()
+        await vm.updateAuthToken("token")
         await waitForTasks(until: { !vm.videos.isEmpty })
 
         #expect(vm.videos.map(\.id) == ["localonly_CCCC"])

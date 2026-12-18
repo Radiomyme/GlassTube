@@ -111,7 +111,7 @@ public struct LibraryView: View {
                             navigate?(.channel(id: channel.id))
                         }
                     }
-                } else if !auth.isSignedIn && selectedSection != .subscriptions {
+                } else if !auth.isSignedIn && selectedSection != .subscriptions && selectedSection != .history {
                     segmentSignInPrompt
                 } else if vm.isAwaitingContent && vm.displayedVideos.isEmpty {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -231,7 +231,16 @@ public struct LibraryView: View {
     }
 
     @ViewBuilder private var emptyLibraryView: some View {
-        if !auth.isSignedIn && selectedSection == .subscriptions {
+        if selectedSection == .history, store.settings.historyState == .disabled {
+            ContentUnavailableView(
+                "Watch History Is Off", systemImage: AppSymbol.recentSearch,
+                description: Text("Turn it on in Settings › Home & Feeds."))
+        } else if selectedSection == .history, vm.error == nil, vm.videos.isEmpty {
+            // Signed in or out: this device's history comes first (#150).
+            ContentUnavailableView(
+                "Nothing Watched Yet", systemImage: AppSymbol.recentSearch,
+                description: Text("Videos you watch on this Apple TV appear here."))
+        } else if !auth.isSignedIn && selectedSection == .subscriptions {
             EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
                 Button("Search") {
                     NotificationCenter.default.post(name: .navigateToSearch, object: nil)

@@ -2,7 +2,8 @@ import SmartTubeKit
 import SwiftUI
 
 /// Library: Subscriptions, History, Playlists (with the Current Queue) and Channels, one at a
-/// time, as on Apple TV. Signed out, Subscriptions shows the channels followed on the device.
+/// time, as on Apple TV. Signed out, Subscriptions and Channels show the channels followed on
+/// the device, and History this device's history.
 struct PhoneLibraryView: View {
     enum Section: String, CaseIterable, Identifiable {
         case subscriptions, history, playlists, channels
@@ -157,8 +158,8 @@ struct PhoneLibraryView: View {
     /// value in the other sections: they don't count it.
     private var showsQueueRow: Bool { section == .playlists && queueCount > 0 }
 
-    /// History, Playlists and Channels are the account's; Subscriptions also works signed out.
-    private var needsSignIn: Bool { !auth.isSignedIn && section != .subscriptions && section != .channels }
+    /// Playlists are the account's; Subscriptions, History and Channels also work signed out.
+    private var needsSignIn: Bool { !auth.isSignedIn && ![.subscriptions, .channels, .history].contains(section) }
 
     @ViewBuilder private var status: some View {
         if needsSignIn {
@@ -175,9 +176,36 @@ struct PhoneLibraryView: View {
             } actions: {
                 Button("Sign In") { showsSignIn = true }.buttonStyle(.borderedProminent)
             }
+        } else if section == .history, let historyStatus {
+            historyStatusView(historyStatus)
         } else {
             let isEmpty = section == .channels ? vm.channels.isEmpty : vm.displayedVideos.isEmpty && !showsQueueRow
             FeedStatus(isLoading: vm.isAwaitingContent, isEmpty: isEmpty, error: vm.error) { vm.reload() }
+        }
+    }
+}
+
+extension PhoneLibraryView {
+    fileprivate enum HistoryStatus { case off, nothingWatched }
+
+    /// History's own states, signed in or out: off in Settings, or nothing watched yet. Nil
+    /// otherwise: loading, an error, or videos the filter hides all fall to `FeedStatus`.
+    fileprivate var historyStatus: HistoryStatus? {
+        if store.settings.historyState == .disabled { return .off }
+        guard !vm.isAwaitingContent, vm.error == nil, vm.videos.isEmpty else { return nil }
+        return .nothingWatched
+    }
+
+    @ViewBuilder fileprivate func historyStatusView(_ status: HistoryStatus) -> some View {
+        switch status {
+        case .off:
+            ContentUnavailableView(
+                "Watch History Is Off", systemImage: AppSymbol.recentSearch,
+                description: Text("Turn it on in Settings › Home & Feeds."))
+        case .nothingWatched:
+            ContentUnavailableView(
+                "Nothing Watched Yet", systemImage: AppSymbol.recentSearch,
+                description: Text("Videos you watch on this iPhone appear here."))
         }
     }
 }

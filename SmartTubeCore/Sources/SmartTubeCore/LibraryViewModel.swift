@@ -20,7 +20,8 @@ public enum LibraryError: LocalizedError {
 // MARK: - LibraryViewModel
 //
 // The Library tab: the account's (or, signed out, the followed channels') Subscriptions feed,
-// the watch history, the playlists and the subscribed channels. One section shows at a time.
+// the watch history (this device's, then the account's when signed in), the playlists and the
+// subscribed channels. One section shows at a time.
 //
 // Every load gets a generation: the answer of a load or page that a newer load replaced is
 // dropped, and only the newest load ends `isLoading`.
@@ -116,14 +117,15 @@ public final class LibraryViewModel {
     }
 
     /// Signs in or out. Signing in reloads; signing out reloads the sections whose content
-    /// depends on the account. A refreshed token for the same sign-in changes nothing.
+    /// depends on the account (History drops the account's part). A refreshed token for the
+    /// same sign-in changes nothing.
     public func updateAuthToken(_ token: String?) async {
         let wasSignedIn = hasAuthToken
         hasAuthToken = token != nil
         await api.setAuthToken(token)
         if hasAuthToken, !wasSignedIn {
             reload()
-        } else if wasSignedIn, !hasAuthToken, section == .subscriptions || section == .channels {
+        } else if wasSignedIn, !hasAuthToken, section != .playlists {
             reload()
         }
     }
@@ -205,8 +207,10 @@ public final class LibraryViewModel {
             guard historyEnabled else { return Content() }
             // #150: YouTube doesn't reliably credit watches to the account for device-code
             // sign-in, so this device's history comes first, then the account's (best effort).
+            // Signed out, this device's history alone: there is no account history to ask for.
             let local = localHistory.videos
-            let remote = try? await api.fetchHistory(continuationToken: nil)
+            var remote: VideoGroup?
+            if hasAuthToken { remote = try? await api.fetchHistory(continuationToken: nil) }
             var videos = local
             videos.appendNew(remote?.videos ?? [])
             return Content(videos: videos, nextPageToken: remote?.nextPageToken)
