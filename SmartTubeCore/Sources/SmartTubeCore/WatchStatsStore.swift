@@ -146,6 +146,17 @@ public final class WatchStatsStore: WatchSliceSink {
         hasUnsavedChanges = false
     }
 
+    /// Forgets one video's tally in every month (Remove from History), so its title leaves the
+    /// Most-Watched Videos. The months' totals, channels and rhythm keep its seconds.
+    public func forgetVideo(_ videoId: String) {
+        _ = pendingVideos.take(videoId)
+        let keys = months.filter { $0.value.videos[videoId] != nil }.map(\.key)
+        guard !keys.isEmpty else { return }
+        for key in keys { months[key]?.videos[videoId] = nil }
+        hasUnsavedChanges = true
+        persistNow()
+    }
+
     /// Forgets every month and the counting start, in memory and on disk.
     public func clear() {
         months = [:]

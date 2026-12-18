@@ -61,6 +61,8 @@ public final class LocalProfile: WatchSliceSink {
         self.channelGenres = channelGenres
         self.history = history
         self.followedChannelIDs = followedChannelIDs
+        // Remove from History reaches Recap's Most-Watched Videos; Clear Watch History keeps Recap.
+        history.didRemoveVideo = { [weak stats] videoId in stats?.forgetVideo(videoId) }
         self.defaults = defaults
         self.calendar = calendar
         self.now = now

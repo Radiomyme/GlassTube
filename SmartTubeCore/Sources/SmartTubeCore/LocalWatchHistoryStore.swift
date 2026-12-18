@@ -40,6 +40,10 @@ public final class LocalWatchHistoryStore {
     /// Most recent first, unique by video id.
     public private(set) var entries: [LocalWatchHistoryEntry] = []
 
+    /// Told the video's ID after `remove(videoId:)`: `LocalProfile` takes the video out of
+    /// Recap's Most-Watched Videos too.
+    @ObservationIgnored public var didRemoveVideo: (@MainActor (String) -> Void)?
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var lastPersist: Date?
@@ -117,11 +121,12 @@ public final class LocalWatchHistoryStore {
     }
 
     /// Forgets one video and posts `localWatchHistoryDidClear` with its ID in `userInfo`, so the
-    /// screens that copied the history drop it.
+    /// screens that copied the history drop it. `didRemoveVideo` hears of it first.
     public func remove(videoId: String) {
         guard entries.contains(where: { $0.video.id == videoId }) else { return }
         entries.removeAll { $0.video.id == videoId }
         persist()
+        didRemoveVideo?(videoId)
         NotificationCenter.default.post(
             name: .localWatchHistoryDidClear, object: self, userInfo: [Self.removedVideoIdKey: videoId])
     }

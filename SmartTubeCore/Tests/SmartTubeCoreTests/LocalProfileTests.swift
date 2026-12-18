@@ -132,6 +132,43 @@ struct LocalProfileTests {
         #expect(reloaded.months["2026-12"]?.watchSeconds == 60)
     }
 
+    @Test("Remove from History takes the video out of Recap's top videos; totals and channels stay")
+    func removeFromHistoryForgetsTopVideo() throws {
+        let fixture = makeProfile()
+        let profile = fixture.profile
+        let (removed, kept) = (video("a"), video("b"))
+        for watched in [removed, kept] {
+            profile.history.record(watched, at: fixture.clock.date)
+            profile.record(slice(watched, watch: 30, play: true, at: fixture.clock.date))
+        }
+        let before = try #require(profile.stats.months["2026-12"])
+
+        profile.history.remove(videoId: "a")
+
+        let month = try #require(profile.stats.months["2026-12"])
+        #expect(month.videos["a"] == nil)
+        #expect(month.videos["b"]?.title == "Title b")
+        #expect(month.watchSeconds == before.watchSeconds)
+        #expect(month.plays == before.plays)
+        #expect(month.channels == before.channels)
+        let reloaded = WatchStatsStore(defaults: fixture.defaults, calendar: calendar)
+        #expect(reloaded.months["2026-12"]?.videos["a"] == nil)
+        #expect(reloaded.months["2026-12"]?.watchSeconds == before.watchSeconds)
+    }
+
+    @Test("Clear Watch History keeps Recap's top videos")
+    func clearHistoryKeepsTopVideos() {
+        let fixture = makeProfile()
+        let profile = fixture.profile
+        let watched = video("a")
+        profile.history.record(watched, at: fixture.clock.date)
+        profile.record(slice(watched, watch: 30, play: true, at: fixture.clock.date))
+
+        profile.history.clear()
+
+        #expect(profile.stats.months["2026-12"]?.videos["a"]?.title == "Title a")
+    }
+
     @Test("noteGenre notes the channel's genre; an empty key is ignored")
     func noteGenre() {
         let profile = makeProfile().profile
