@@ -74,8 +74,8 @@ struct RecapRhythmCard: View {
     var body: some View {
         RecapCard(title: "Your Rhythm", symbol: AppSymbol.stats) {
             RecapRhythmChart(stats: stats).frame(height: 170)
-            if let peakHour = stats.peakHour {
-                Text("Most often around \(Self.hourText(peakHour))").font(.subheadline)
+            if let peakHour = stats.peakHour, let hour = Self.hourText(peakHour) {
+                Text("Most often around \(hour)").font(.subheadline)
             }
             if stats.longestStreak > 1 {
                 Text(AttributedString(localized: "Longest streak: ^[\(stats.longestStreak) day](inflect: true)"))
@@ -84,11 +84,15 @@ struct RecapRhythmCard: View {
         }
     }
 
-    /// "9 PM" or "21 h", in the user's locale.
-    static func hourText(_ hour: Int) -> String {
-        let calendar = Calendar.autoupdatingCurrent
-        let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
-        return date.formatted(Date.FormatStyle().hour())
+    /// "9 PM" or "21 h", in the user's locale; nil if the hour can't be built. Set on 1 January
+    /// 2001, a day with no daylight-saving change: on today's, a skipped hour (2 AM in Europe in
+    /// March) would print as the next one.
+    static func hourText(_ hour: Int) -> String? {
+        let calendar = RecapPeriod.gregorianCalendar(matching: .autoupdatingCurrent)
+        guard let date = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour)) else {
+            return nil
+        }
+        return date.formatted(Date.FormatStyle(timeZone: calendar.timeZone).hour())
     }
 }
 

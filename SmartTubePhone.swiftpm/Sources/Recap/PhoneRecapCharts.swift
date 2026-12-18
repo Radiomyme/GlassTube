@@ -129,9 +129,12 @@ struct RecapRhythmChart: View {
         isYear ? String(localized: "Month") : String(localized: "Day")
     }
 
-    /// "J", "F"…: a month's shortest name, in the user's language.
+    /// "J", "F"…: a month's shortest name, in the user's language. Recap's months are
+    /// Gregorian whatever calendar the iPhone uses, so its names are too.
     static func monthInitial(_ month: Int) -> String {
-        let symbols = Calendar.autoupdatingCurrent.veryShortStandaloneMonthSymbols
+        var calendar = RecapPeriod.gregorianCalendar(matching: .autoupdatingCurrent)
+        calendar.locale = .autoupdatingCurrent
+        let symbols = calendar.veryShortStandaloneMonthSymbols
         return symbols.indices.contains(month - 1) ? symbols[month - 1] : ""
     }
 }
