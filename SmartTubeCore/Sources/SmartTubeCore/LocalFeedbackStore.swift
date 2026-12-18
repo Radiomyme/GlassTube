@@ -25,8 +25,9 @@ public final class LocalFeedbackStore {
     #endif
 
     static let defaultsKey = "st_local_feedback"
-    /// A longer channel name is cut, so an entry's size has a bound.
-    static let maxChannelTitleLength = 60
+    /// A longer channel name is cut to this many UTF-8 bytes (the stored JSON writes non-ASCII
+    /// as raw UTF-8), so an entry's size has a bound whatever the script.
+    static let maxChannelTitleBytes = 60
 
     /// By video ID.
     public private(set) var entries: [String: LocalFeedback] = [:]
@@ -95,7 +96,7 @@ public final class LocalFeedbackStore {
         let at = Date(timeIntervalSinceReferenceDate: now().timeIntervalSinceReferenceDate.rounded())
         entries[video.id] = LocalFeedback(
             kind: kind, channelKey: video.channelKey,
-            channelTitle: String(video.channelTitle.prefix(Self.maxChannelTitleLength)), at: at)
+            channelTitle: Self.cut(video.channelTitle), at: at)
         if entries.count > capacity {
             // The oldest first; never the entry just stored, whatever the clock says.
             let oldest = entries.filter { $0.key != video.id }.sorted { $0.value.at < $1.value.at }
@@ -103,6 +104,19 @@ public final class LocalFeedbackStore {
             for (videoId, _) in oldest { entries[videoId] = nil }
         }
         changed(videoId: video.id)
+    }
+
+    /// `title`'s longest prefix of whole characters within `maxChannelTitleBytes` UTF-8 bytes.
+    static func cut(_ title: String) -> String {
+        guard title.utf8.count > maxChannelTitleBytes else { return title }
+        var bytes = 0
+        var end = title.startIndex
+        for character in title {
+            bytes += character.utf8.count
+            if bytes > maxChannelTitleBytes { break }
+            end = title.index(after: end)
+        }
+        return String(title[..<end])
     }
 
     private func changed(videoId: String) {

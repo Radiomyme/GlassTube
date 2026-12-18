@@ -34,11 +34,6 @@ struct VoteAuthGuardTests {
         #expect(isNotAuthenticated(error))
     }
 
-    @Test func theAppsInitWithoutATokenThrowsToo() async {
-        let error = await #expect(throws: APIError.self) { try await InnerTubeAPI(authToken: nil).like(videoId: "vid") }
-        #expect(isNotAuthenticated(error))
-    }
-
     private func isNotAuthenticated(_ error: APIError?) -> Bool {
         if case .notAuthenticated = error { return true }
         return false

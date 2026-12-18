@@ -130,29 +130,51 @@ struct LocalFeedbackStoreTests {
         #expect(makeStore(defaults).entries.isEmpty)
     }
 
-    /// About 107 bytes an entry with a 25-character channel name: ≈ 27 KB on Apple TV, ≈ 43 KB
-    /// on iPhone.
+    /// Channel names at the byte cap, in ASCII and in scripts of 3 and 4 UTF-8 bytes a
+    /// character: about 142 bytes an entry, ≈ 36 KB on Apple TV, ≈ 57 KB on iPhone.
     @Test(
         "a full store stays small in UserDefaults",
-        arguments: [(capacity: 250, maxBytes: 28_000), (capacity: 400, maxBytes: 45_000)])
-    func sizeBudget(capacity: Int, maxBytes: Int) throws {
+        arguments: [(capacity: 250, maxBytes: 37_000), (capacity: 400, maxBytes: 59_000)],
+        [String(repeating: "c", count: 70), String(repeating: "頻", count: 30), String(repeating: "🎸", count: 30)])
+    func sizeBudget(limits: (capacity: Int, maxBytes: Int), channelTitle: String) throws {
         let defaults = scratchDefaults("LocalFeedbackStoreTests")
-        let store = makeStore(defaults, capacity: capacity)
-        for i in 0..<capacity + 10 {
+        let store = makeStore(defaults, capacity: limits.capacity)
+        for i in 0..<limits.capacity + 10 {
             let channel = Video(
-                id: String(format: "vid%08d", i), title: "", channelTitle: String(repeating: "c", count: 25),
+                id: String(format: "vid%08d", i), title: "", channelTitle: channelTitle,
                 channelId: "UC" + String(repeating: "x", count: 22))
             store.setVote(.dislike, for: channel)
         }
-        #expect(store.entries.count == capacity)
+        #expect(store.entries.count == limits.capacity)
         let bytes = try #require(defaults.data(forKey: LocalFeedbackStore.defaultsKey)).count
-        #expect(bytes <= maxBytes)
+        #expect(bytes <= limits.maxBytes)
     }
 
     @Test("a very long channel name is cut")
     func longChannelTitleCut() {
         let store = makeStore()
         store.setVote(.like, for: Video(id: "a", title: "", channelTitle: String(repeating: "c", count: 500)))
-        #expect(store.entries["a"]?.channelTitle.count == LocalFeedbackStore.maxChannelTitleLength)
+        #expect(store.entries["a"]?.channelTitle.count == LocalFeedbackStore.maxChannelTitleBytes)
+    }
+
+    @Test(
+        "a long channel name is cut by UTF-8 bytes, on a character boundary",
+        arguments: [
+            ("頻", 20),  // 3 bytes each
+            ("🎸", 15),  // 4 bytes each
+            ("e\u{301}", 20),  // one character of 3 bytes
+            ("👩‍👩‍👧‍👦", 2),  // one character of 25 bytes
+        ])
+    func longChannelTitleCutByBytes(character: String, kept: Int) {
+        let store = makeStore()
+        store.setVote(.like, for: Video(id: "a", title: "", channelTitle: String(repeating: character, count: 100)))
+        let title = store.entries["a"]?.channelTitle ?? ""
+        #expect(title == String(repeating: character, count: kept))
+        #expect(title.utf8.count <= LocalFeedbackStore.maxChannelTitleBytes)
+    }
+
+    @Test("a short channel name is kept whole")
+    func shortChannelTitleKept() {
+        #expect(LocalFeedbackStore.cut("Chaîne 頻道 🎸") == "Chaîne 頻道 🎸")
     }
 }
