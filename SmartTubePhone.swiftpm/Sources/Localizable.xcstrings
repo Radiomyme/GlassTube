@@ -31,6 +31,16 @@
         }
       }
     },
+    "%@ Fan": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fan de %@"
+          }
+        }
+      }
+    },
     "%@ Replies": {
       "localizations": {
         "fr": {
@@ -41,12 +51,42 @@
         }
       }
     },
+    "%@ all the way": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ avant tout"
+          }
+        }
+      }
+    },
+    "%@ led the way with %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ arrive en tête avec %2$@."
+          }
+        }
+      }
+    },
     "%@ views": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ vues"
+          }
+        }
+      }
+    },
+    "%@ was your go-to channel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, votre chaîne incontournable"
           }
         }
       }
@@ -71,12 +111,32 @@
         }
       }
     },
+    "%lld channels and counting": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld chaînes et ce n’est pas fini"
+          }
+        }
+      }
+    },
     "%lld min": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld min"
+          }
+        }
+      }
+    },
+    "%lld%% vs last month": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% par rapport au mois dernier"
           }
         }
       }
@@ -151,12 +211,42 @@
         }
       }
     },
+    "A bit of everything": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un peu de tout"
+          }
+        }
+      }
+    },
+    "A month of late nights": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un mois de soirées tardives"
+          }
+        }
+      }
+    },
     "A video goes on playing, sound only, when you leave the app or lock the iPhone.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "La vidéo continue, en son seul, quand vous quittez l’app ou verrouillez l’iPhone."
+          }
+        }
+      }
+    },
+    "A year of late nights": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une année de soirées tardives"
           }
         }
       }
@@ -211,6 +301,26 @@
         }
       }
     },
+    "All ears": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ouïe"
+          }
+        }
+      }
+    },
+    "Always back to %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toujours de retour sur %@"
+          }
+        }
+      }
+    },
     "Any Time": {
       "localizations": {
         "fr": {
@@ -251,6 +361,16 @@
         }
       }
     },
+    "Apple Intelligence is getting ready.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence est en cours de préparation."
+          }
+        }
+      }
+    },
     "Audio Language": {
       "localizations": {
         "fr": {
@@ -281,12 +401,52 @@
         }
       }
     },
+    "Background Listener": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auditeur en fond"
+          }
+        }
+      }
+    },
+    "Balanced Viewer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spectateur éclectique"
+          }
+        }
+      }
+    },
     "Based on SmartTube": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Basé sur SmartTube"
+          }
+        }
+      }
+    },
+    "Because You Watch": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parce que vous regardez"
+          }
+        }
+      }
+    },
+    "Because you watch %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parce que vous regardez %@"
           }
         }
       }
@@ -337,6 +497,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sous-titres"
+          }
+        }
+      }
+    },
+    "Cars": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
           }
         }
       }
@@ -467,6 +637,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fermer"
+          }
+        }
+      }
+    },
+    "Come back after a few videos.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenez après quelques vidéos."
+          }
+        }
+      }
+    },
+    "Comedy": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Humour"
           }
         }
       }
@@ -631,6 +821,16 @@
         }
       }
     },
+    "Counting since %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décompte depuis le %@"
+          }
+        }
+      }
+    },
     "Current Queue": {
       "localizations": {
         "fr": {
@@ -651,6 +851,16 @@
         }
       }
     },
+    "Day": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jour"
+          }
+        }
+      }
+    },
     "DeArrow": {
       "localizations": {
         "fr": {
@@ -667,6 +877,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Miniatures DeArrow"
+          }
+        }
+      }
+    },
+    "Deep into %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passion : %@"
           }
         }
       }
@@ -751,6 +971,16 @@
         }
       }
     },
+    "Education": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éducation"
+          }
+        }
+      }
+    },
     "Enable DeArrow": {
       "localizations": {
         "fr": {
@@ -781,6 +1011,46 @@
         }
       }
     },
+    "Entertainment": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Divertissement"
+          }
+        }
+      }
+    },
+    "Erase": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer"
+          }
+        }
+      }
+    },
+    "Erase Recap and Taste Data": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer le récap et les goûts"
+          }
+        }
+      }
+    },
+    "Everything stays on this device. Nothing is sent to YouTube or Apple.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout reste sur cet appareil. Rien n’est envoyé à YouTube ni à Apple."
+          }
+        }
+      }
+    },
     "Excluded Channels": {
       "localizations": {
         "fr": {
@@ -801,6 +1071,26 @@
         }
       }
     },
+    "Explorer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explorateur"
+          }
+        }
+      }
+    },
+    "Explorer of %lld channels": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explorateur de %lld chaînes"
+          }
+        }
+      }
+    },
     "Filler Tangent": {
       "localizations": {
         "fr": {
@@ -811,12 +1101,32 @@
         }
       }
     },
+    "Film & Animation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Films et animation"
+          }
+        }
+      }
+    },
     "Filters": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Filtres"
+          }
+        }
+      }
+    },
+    "Fitness": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forme"
           }
         }
       }
@@ -847,6 +1157,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suivie"
+          }
+        }
+      }
+    },
+    "Food": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuisine"
+          }
+        }
+      }
+    },
+    "For You": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour vous"
+          }
+        }
+      }
+    },
+    "From what you watch on this Apple TV": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D’après ce que vous regardez sur cette Apple TV"
+          }
+        }
+      }
+    },
+    "From what you watch on this iPhone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D’après ce que vous regardez sur cet iPhone"
+          }
+        }
+      }
+    },
+    "Gaming": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeux vidéo"
           }
         }
       }
@@ -981,6 +1341,16 @@
         }
       }
     },
+    "How-To & DIY": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutoriels et bricolage"
+          }
+        }
+      }
+    },
     "Indigo": {
       "localizations": {
         "fr": {
@@ -1031,6 +1401,16 @@
         }
       }
     },
+    "Kids": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enfants"
+          }
+        }
+      }
+    },
     "LIVE": {
       "localizations": {
         "fr": {
@@ -1051,12 +1431,32 @@
         }
       }
     },
+    "Learn From What I Watch": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apprendre de ce que je regarde"
+          }
+        }
+      }
+    },
     "Library": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Bibliothèque"
+          }
+        }
+      }
+    },
+    "Lifestyle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Style de vie"
           }
         }
       }
@@ -1071,6 +1471,16 @@
         }
       }
     },
+    "Lights low, videos on": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumière tamisée, vidéos allumées"
+          }
+        }
+      }
+    },
     "Like": {
       "localizations": {
         "fr": {
@@ -1081,12 +1491,52 @@
         }
       }
     },
+    "Listening": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écoute"
+          }
+        }
+      }
+    },
+    "Listening Time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temps d’écoute"
+          }
+        }
+      }
+    },
+    "Longest streak: ^[%lld day](inflect: true)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus longue série : ^[%lld jour](inflect: true)"
+          }
+        }
+      }
+    },
     "Loop Video": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Répéter la vidéo"
+          }
+        }
+      }
+    },
+    "Loyal to %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fidèle à %@"
           }
         }
       }
@@ -1111,6 +1561,36 @@
         }
       }
     },
+    "Month": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mois"
+          }
+        }
+      }
+    },
+    "Most often around %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le plus souvent vers %@"
+          }
+        }
+      }
+    },
+    "Most-Watched Videos": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidéos les plus regardées"
+          }
+        }
+      }
+    },
     "Move to Playlist": {
       "localizations": {
         "fr": {
@@ -1127,6 +1607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Film"
+          }
+        }
+      }
+    },
+    "Music": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musique"
           }
         }
       }
@@ -1151,12 +1641,32 @@
         }
       }
     },
+    "News": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualités"
+          }
+        }
+      }
+    },
     "Next": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Suivante"
+          }
+        }
+      }
+    },
+    "Night Owl": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oiseau de nuit"
           }
         }
       }
@@ -1261,6 +1771,26 @@
         }
       }
     },
+    "Not available in your language.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponible dans votre langue."
+          }
+        }
+      }
+    },
+    "Not available on this device.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponible sur cet appareil."
+          }
+        }
+      }
+    },
     "Not signed in": {
       "localizations": {
         "fr": {
@@ -1281,6 +1811,16 @@
         }
       }
     },
+    "Nothing Watched Yet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien de regardé pour l’instant"
+          }
+        }
+      }
+    },
     "Nothing here yet": {
       "localizations": {
         "fr": {
@@ -1291,12 +1831,42 @@
         }
       }
     },
+    "Nothing learned yet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n’a encore été appris."
+          }
+        }
+      }
+    },
     "Off": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Désactivé"
+          }
+        }
+      }
+    },
+    "On Apple TV, Recap texts are written from templates.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur Apple TV, les textes du récap sont rédigés à partir de modèles."
+          }
+        }
+      }
+    },
+    "One more Short": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encore un Short"
           }
         }
       }
@@ -1361,6 +1931,16 @@
         }
       }
     },
+    "Other": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres"
+          }
+        }
+      }
+    },
     "Outro/Credits": {
       "localizations": {
         "fr": {
@@ -1377,6 +1957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plus de 20 minutes"
+          }
+        }
+      }
+    },
+    "Personalization": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personnalisation"
           }
         }
       }
@@ -1471,6 +2061,16 @@
         }
       }
     },
+    "Podcasts & Talk": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podcasts et discussions"
+          }
+        }
+      }
+    },
     "Preferred Audio Language": {
       "localizations": {
         "fr": {
@@ -1531,12 +2131,32 @@
         }
       }
     },
+    "Quick and curious": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapide et curieux"
+          }
+        }
+      }
+    },
     "Rating": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Note"
+          }
+        }
+      }
+    },
+    "Recap": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récap"
           }
         }
       }
@@ -1607,6 +2227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Supprimer"
+          }
+        }
+      }
+    },
+    "Remove from History": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer de l’historique"
           }
         }
       }
@@ -1721,6 +2351,16 @@
         }
       }
     },
+    "Science": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sciences"
+          }
+        }
+      }
+    },
     "Search": {
       "localizations": {
         "fr": {
@@ -1737,6 +2377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rechercher sur YouTube"
+          }
+        }
+      }
+    },
+    "See Your Recap": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir votre récap"
           }
         }
       }
@@ -1777,6 +2427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shorts"
+          }
+        }
+      }
+    },
+    "Shorts Surfer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accro aux Shorts"
           }
         }
       }
@@ -1831,6 +2491,16 @@
         }
       }
     },
+    "Sign in to add your YouTube subscriptions and playlists.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectez-vous pour ajouter vos abonnements et playlists YouTube."
+          }
+        }
+      }
+    },
     "Sign in to see your %@": {
       "localizations": {
         "fr": {
@@ -1867,6 +2537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Échec de la connexion"
+          }
+        }
+      }
+    },
+    "Signed in, Home and Library add your YouTube subscriptions and playlists. History, suggestions and Recap work without an account.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecté, l’accueil et la bibliothèque ajoutent vos abonnements et playlists YouTube. L’historique, les suggestions et le récap fonctionnent sans compte."
           }
         }
       }
@@ -1941,12 +2621,32 @@
         }
       }
     },
+    "Something for every mood": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une vidéo pour chaque humeur"
+          }
+        }
+      }
+    },
     "Sort by": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Trier par"
+          }
+        }
+      }
+    },
+    "Sound on, screen off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le son allumé, l’écran éteint"
           }
         }
       }
@@ -1977,6 +2677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "SponsorBlock et DeArrow"
+          }
+        }
+      }
+    },
+    "Sports": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sport"
           }
         }
       }
@@ -2071,6 +2781,26 @@
         }
       }
     },
+    "Tech": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tech"
+          }
+        }
+      }
+    },
+    "Texts are written on this iPhone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les textes sont rédigés sur cet iPhone."
+          }
+        }
+      }
+    },
     "Theme": {
       "localizations": {
         "fr": {
@@ -2081,12 +2811,42 @@
         }
       }
     },
+    "This Month": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mois-ci"
+          }
+        }
+      }
+    },
+    "This Year": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette année"
+          }
+        }
+      }
+    },
     "This also removes your lists of excluded and blocked channels.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Cela supprime aussi vos listes de chaînes exclues et bloquées."
+          }
+        }
+      }
+    },
+    "This erases your Recap statistics, local likes and dislikes, Not Interested choices and learned genres on this device. Watch history is kept.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela efface les statistiques du récap, les « J’aime » et « Je n’aime pas » locaux, les choix « Pas intéressé » et les genres appris sur cet appareil. L’historique est conservé."
           }
         }
       }
@@ -2141,12 +2901,72 @@
         }
       }
     },
+    "Top Channels": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaînes préférées"
+          }
+        }
+      }
+    },
+    "Top Genres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genres préférés"
+          }
+        }
+      }
+    },
+    "Travel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voyage"
+          }
+        }
+      }
+    },
     "Try Again": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Réessayer"
+          }
+        }
+      }
+    },
+    "Turn it on in Settings › Home & Feeds.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez-le dans Réglages › Accueil et flux."
+          }
+        }
+      }
+    },
+    "Turn on Apple Intelligence in Settings to get written summaries.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez Apple Intelligence dans Réglages pour obtenir des résumés rédigés."
+          }
+        }
+      }
+    },
+    "Turn on Watch History to use this.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez l’historique pour utiliser cette option."
           }
         }
       }
@@ -2241,6 +3061,16 @@
         }
       }
     },
+    "Use Apple Intelligence": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser Apple Intelligence"
+          }
+        }
+      }
+    },
     "Version": {
       "localizations": {
         "fr": {
@@ -2267,6 +3097,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vidéos"
+          }
+        }
+      }
+    },
+    "Videos you watch on this Apple TV appear here.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les vidéos que vous regardez sur cette Apple TV apparaissent ici."
+          }
+        }
+      }
+    },
+    "Videos you watch on this iPhone appear here.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les vidéos que vous regardez sur cet iPhone apparaissent ici."
           }
         }
       }
@@ -2301,6 +3151,26 @@
         }
       }
     },
+    "Watch History Is Off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’historique est désactivé"
+          }
+        }
+      }
+    },
+    "Watch Time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temps de visionnage"
+          }
+        }
+      }
+    },
     "Watch history is saved on this device. GlassTube also tries to report watches to your YouTube account, but YouTube may not always record them.": {
       "localizations": {
         "fr": {
@@ -2311,12 +3181,52 @@
         }
       }
     },
+    "Watching": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visionnage"
+          }
+        }
+      }
+    },
+    "Written on this iPhone by Apple Intelligence": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rédigé sur cet iPhone par Apple Intelligence"
+          }
+        }
+      }
+    },
     "Yellow": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Jaune"
+          }
+        }
+      }
+    },
+    "You listened for %@, often with the screen off.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez écouté pendant %@, souvent écran éteint."
+          }
+        }
+      }
+    },
+    "You spent %@ on GlassTube.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez passé %@ sur GlassTube."
           }
         }
       }
@@ -2341,12 +3251,112 @@
         }
       }
     },
+    "Your %@ Recap": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre récap : %@"
+          }
+        }
+      }
+    },
+    "Your Recap and taste are kept; erase them in Personalization.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre récap et vos goûts sont conservés ; effacez-les dans Personnalisation."
+          }
+        }
+      }
+    },
+    "Your Recap fills in as you watch.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre récap se remplit au fil de vos vidéos."
+          }
+        }
+      }
+    },
+    "Your Rhythm": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre rythme"
+          }
+        }
+      }
+    },
+    "Your Taste": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos goûts"
+          }
+        }
+      }
+    },
+    "Your favourite genre was %@ (%lld%%).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre genre préféré : %1$@ (%2$lld %%)."
+          }
+        }
+      }
+    },
+    "Your longest streak: ^[%lld day](inflect: true).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre plus longue série : ^[%lld jour](inflect: true)."
+          }
+        }
+      }
+    },
+    "Your month so far": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre mois jusqu’ici"
+          }
+        }
+      }
+    },
+    "^[%lld play](inflect: true)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "^[%lld lecture](inflect: true)"
+          }
+        }
+      }
+    },
     "^[%lld video](inflect: true)": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "^[%lld vidéo](inflect: true)"
+          }
+        }
+      }
+    },
+    "and %lld other channels": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "et %lld autres chaînes"
           }
         }
       }

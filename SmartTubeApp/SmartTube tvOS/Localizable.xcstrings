@@ -482,6 +482,39 @@
         }
       }
     },
+    "%@ all the way" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ avant tout"
+          }
+        }
+      }
+    },
+    "%@ Fan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fan de %@"
+          }
+        }
+      }
+    },
+    "%@ led the way with %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ arrive en tête avec %2$@."
+          }
+        }
+      }
+    },
     "%@ likes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -668,6 +701,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 次观看"
+          }
+        }
+      }
+    },
+    "%@ was your go-to channel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, votre chaîne incontournable"
           }
         }
       }
@@ -864,6 +908,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld / %lld"
+          }
+        }
+      }
+    },
+    "%lld channels and counting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld chaînes et ce n’est pas fini"
           }
         }
       }
@@ -1255,6 +1310,17 @@
         }
       }
     },
+    "%lld%% vs last month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %% par rapport au mois dernier"
+          }
+        }
+      }
+    },
     "%llds" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1346,6 +1412,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 秒"
+          }
+        }
+      }
+    },
+    "^[%lld play](inflect: true)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "^[%lld lecture](inflect: true)"
           }
         }
       }
@@ -1588,6 +1665,39 @@
     "192.168.1.5" : {
       "extractionState" : "manual",
       "shouldTranslate" : false
+    },
+    "A bit of everything" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un peu de tout"
+          }
+        }
+      }
+    },
+    "A month of late nights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mois de soirées tardives"
+          }
+        }
+      }
+    },
+    "A year of late nights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une année de soirées tardives"
+          }
+        }
+      }
     },
     "About" : {
       "comment" : "Settings section header",
@@ -2162,6 +2272,17 @@
         }
       }
     },
+    "All ears" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ouïe"
+          }
+        }
+      }
+    },
     "Already running it? On a Mac or PC, click its menu bar or tray icon, turn on “Allow LAN Access” under Settings, restart it, then search again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2253,6 +2374,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已经在运行？请在 Mac 或 PC 上点按其菜单栏或托盘图标，在设置中打开“Allow LAN Access”，重新启动后再次搜索。"
+          }
+        }
+      }
+    },
+    "Always back to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours de retour sur %@"
+          }
+        }
+      }
+    },
+    "and %lld other channels" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et %lld autres chaînes"
           }
         }
       }
@@ -2552,6 +2695,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "任意时间"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is getting ready." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence est en cours de préparation."
           }
         }
       }
@@ -3509,6 +3663,17 @@
         }
       }
     },
+    "Background Listener" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditeur en fond"
+          }
+        }
+      }
+    },
     "Backup Streams" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3604,6 +3769,17 @@
         }
       }
     },
+    "Balanced Viewer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spectateur éclectique"
+          }
+        }
+      }
+    },
     "Based on SmartTube" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3611,6 +3787,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Basé sur SmartTube"
+          }
+        }
+      }
+    },
+    "Because You Watch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parce que vous regardez"
+          }
+        }
+      }
+    },
+    "Because you watch %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parce que vous regardez %@"
           }
         }
       }
@@ -4373,6 +4571,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字幕"
+          }
+        }
+      }
+    },
+    "Cars" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
           }
         }
       }
@@ -5930,6 +6139,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "验证码将在 %d:%02d 后过期"
+          }
+        }
+      }
+    },
+    "Come back after a few videos." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenez après quelques vidéos."
+          }
+        }
+      }
+    },
+    "Comedy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Humour"
           }
         }
       }
@@ -7573,6 +7804,17 @@
         }
       }
     },
+    "Counting since %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décompte depuis le %@"
+          }
+        }
+      }
+    },
     "Current Queue" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7664,6 +7906,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前队列"
+          }
+        }
+      }
+    },
+    "Day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jour"
           }
         }
       }
@@ -7854,6 +8107,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DeArrow 缩略图"
+          }
+        }
+      }
+    },
+    "Deep into %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passion : %@"
           }
         }
       }
@@ -9002,6 +9266,17 @@
         }
       }
     },
+    "Education" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éducation"
+          }
+        }
+      }
+    },
     "Enable DeArrow" : {
       "comment" : "Settings toggle to enable DeArrow",
       "extractionState" : "manual",
@@ -9765,6 +10040,39 @@
         }
       }
     },
+    "Entertainment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Divertissement"
+          }
+        }
+      }
+    },
+    "Erase" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer"
+          }
+        }
+      }
+    },
+    "Erase Recap and Taste Data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer le récap et les goûts"
+          }
+        }
+      }
+    },
     "Error" : {
       "comment" : "Generic error alert title",
       "extractionState" : "manual",
@@ -9857,6 +10165,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误"
+          }
+        }
+      }
+    },
+    "Everything stays on this device. Nothing is sent to YouTube or Apple." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout reste sur cet appareil. Rien n’est envoyé à YouTube ni à Apple."
           }
         }
       }
@@ -10053,6 +10372,28 @@
         }
       }
     },
+    "Explorer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explorateur"
+          }
+        }
+      }
+    },
+    "Explorer of %lld channels" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explorateur de %lld chaînes"
+          }
+        }
+      }
+    },
     "Fast enough for 4K." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10244,6 +10585,17 @@
         }
       }
     },
+    "Film & Animation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et animation"
+          }
+        }
+      }
+    },
     "Filters" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10335,6 +10687,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "筛选"
+          }
+        }
+      }
+    },
+    "Fitness" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forme"
           }
         }
       }
@@ -10529,6 +10892,28 @@
         }
       }
     },
+    "Food" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuisine"
+          }
+        }
+      }
+    },
+    "For You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour vous"
+          }
+        }
+      }
+    },
     "French" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10715,6 +11100,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创作者推荐"
+          }
+        }
+      }
+    },
+    "From what you watch on this Apple TV" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’après ce que vous regardez sur cette Apple TV"
+          }
+        }
+      }
+    },
+    "From what you watch on this iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’après ce que vous regardez sur cet iPhone"
+          }
+        }
+      }
+    },
+    "Gaming" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeux vidéo"
           }
         }
       }
@@ -12352,6 +12770,17 @@
         }
       }
     },
+    "How-To & DIY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutoriels et bricolage"
+          }
+        }
+      }
+    },
     "If you keep watching, the update is installed when you close SmartTube." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13411,6 +13840,17 @@
         }
       }
     },
+    "Kids" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enfants"
+          }
+        }
+      }
+    },
     "Korean" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13697,6 +14137,17 @@
         }
       }
     },
+    "Learn From What I Watch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apprendre de ce que je regarde"
+          }
+        }
+      }
+    },
     "Library" : {
       "comment" : "Root tab bar label",
       "extractionState" : "manual",
@@ -13789,6 +14240,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "资料库"
+          }
+        }
+      }
+    },
+    "Lifestyle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Style de vie"
+          }
+        }
+      }
+    },
+    "Lights low, videos on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lumière tamisée, vidéos allumées"
           }
         }
       }
@@ -13979,6 +14452,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已喜欢"
+          }
+        }
+      }
+    },
+    "Listening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écoute"
+          }
+        }
+      }
+    },
+    "Listening Time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps d’écoute"
           }
         }
       }
@@ -14281,6 +14776,17 @@
         }
       }
     },
+    "Longest streak: ^[%lld day](inflect: true)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus longue série : ^[%lld jour](inflect: true)"
+          }
+        }
+      }
+    },
     "Looking for atvloadly…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14468,6 +14974,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "循环播放"
+          }
+        }
+      }
+    },
+    "Loyal to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fidèle à %@"
           }
         }
       }
@@ -14853,6 +15370,17 @@
         }
       }
     },
+    "Month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mois"
+          }
+        }
+      }
+    },
     "More" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14944,6 +15472,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多"
+          }
+        }
+      }
+    },
+    "Most often around %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le plus souvent vers %@"
+          }
+        }
+      }
+    },
+    "Most-Watched Videos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidéos les plus regardées"
           }
         }
       }
@@ -15135,6 +15685,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "电影"
+          }
+        }
+      }
+    },
+    "Music" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Musique"
           }
         }
       }
@@ -15352,6 +15913,17 @@
         }
       }
     },
+    "News" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualités"
+          }
+        }
+      }
+    },
     "Next Chapter" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15538,6 +16110,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个视频"
+          }
+        }
+      }
+    },
+    "Night Owl" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oiseau de nuit"
           }
         }
       }
@@ -16780,6 +17363,28 @@
         }
       }
     },
+    "Not available in your language." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indisponible dans votre langue."
+          }
+        }
+      }
+    },
+    "Not available on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indisponible sur cet appareil."
+          }
+        }
+      }
+    },
     "Not checked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17542,6 +18147,28 @@
         }
       }
     },
+    "Nothing learned yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a encore été appris."
+          }
+        }
+      }
+    },
+    "Nothing Watched Yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de regardé pour l’instant"
+          }
+        }
+      }
+    },
     "Off" : {
       "comment" : "Sleep timer / SponsorBlock min-segment picker — disabled option",
       "extractionState" : "manual",
@@ -17826,6 +18453,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在任意设备上打开下面的链接并输入验证码。"
+          }
+        }
+      }
+    },
+    "On Apple TV, Recap texts are written from templates." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur Apple TV, les textes du récap sont rédigés à partir de modèles."
+          }
+        }
+      }
+    },
+    "One more Short" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encore un Short"
           }
         }
       }
@@ -18306,6 +18955,17 @@
         }
       }
     },
+    "Other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres"
+          }
+        }
+      }
+    },
     "Outro/Credits" : {
       "comment" : "SponsorBlock category display name",
       "extractionState" : "manual",
@@ -18589,6 +19249,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "家长控制"
+          }
+        }
+      }
+    },
+    "Personalization" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnalisation"
           }
         }
       }
@@ -19452,6 +20123,17 @@
         }
       }
     },
+    "Podcasts & Talk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcasts et discussions"
+          }
+        }
+      }
+    },
     "Portuguese (Brazil)" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -20309,6 +20991,17 @@
         }
       }
     },
+    "Quick and curious" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapide et curieux"
+          }
+        }
+      }
+    },
     "Rating" : {
       "comment" : "Search sort order option",
       "extractionState" : "manual",
@@ -20401,6 +21094,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "评分"
+          }
+        }
+      }
+    },
+    "Recap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récap"
           }
         }
       }
@@ -21270,6 +21974,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按频道记住播放速度"
+          }
+        }
+      }
+    },
+    "Remove from History" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de l’historique"
           }
         }
       }
@@ -22938,6 +23653,17 @@
         }
       }
     },
+    "Science" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sciences"
+          }
+        }
+      }
+    },
     "Search" : {
       "comment" : "Root tab bar label",
       "extractionState" : "manual",
@@ -23514,6 +24240,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看全部"
+          }
+        }
+      }
+    },
+    "See Your Recap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir votre récap"
           }
         }
       }
@@ -24186,6 +24923,17 @@
         }
       }
     },
+    "Shorts Surfer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accro aux Shorts"
+          }
+        }
+      }
+    },
     "Show Skip Button" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24755,6 +25503,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录"
+          }
+        }
+      }
+    },
+    "Sign in to add your YouTube subscriptions and playlists." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous pour ajouter vos abonnements et playlists YouTube."
           }
         }
       }
@@ -25709,6 +26468,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录后的视频流"
+          }
+        }
+      }
+    },
+    "Signed in, Home and Library add your YouTube subscriptions and playlists. History, suggestions and Recap work without an account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté, l’accueil et la bibliothèque ajoutent vos abonnements et playlists YouTube. L’historique, les suggestions et le récap fonctionnent sans compte."
           }
         }
       }
@@ -26952,6 +27722,17 @@
         }
       }
     },
+    "Something for every mood" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une vidéo pour chaque humeur"
+          }
+        }
+      }
+    },
     "Sort" : {
       "comment" : "Search filter picker hidden label",
       "extractionState" : "manual",
@@ -27140,6 +27921,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "排序方式"
+          }
+        }
+      }
+    },
+    "Sound on, screen off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le son allumé, l’écran éteint"
           }
         }
       }
@@ -27521,6 +28313,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SponsorBlock 与 DeArrow"
+          }
+        }
+      }
+    },
+    "Sports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport"
           }
         }
       }
@@ -28666,6 +29469,28 @@
         }
       }
     },
+    "Tech" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tech"
+          }
+        }
+      }
+    },
+    "Texts are written on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les textes sont rédigés sur cet iPhone."
+          }
+        }
+      }
+    },
     "The Apple TV can't reach YouTube." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29142,6 +29967,17 @@
         }
       }
     },
+    "This erases your Recap statistics, local likes and dislikes, Not Interested choices and learned genres on this device. Watch history is kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela efface les statistiques du récap, les « J’aime » et « Je n’aime pas » locaux, les choix « Pas intéressé » et les genres appris sur cet appareil. L’historique est conservé."
+          }
+        }
+      }
+    },
     "This month" : {
       "comment" : "Upload date search filter option",
       "extractionState" : "manual",
@@ -29234,6 +30070,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本月"
+          }
+        }
+      }
+    },
+    "This Month" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce mois-ci"
           }
         }
       }
@@ -29437,6 +30285,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今年"
+          }
+        }
+      }
+    },
+    "This Year" : {
+      "extractionState" : "manual",
+      "generatesSymbol" : false,
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette année"
           }
         }
       }
@@ -29727,6 +30587,39 @@
         }
       }
     },
+    "Top Channels" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaînes préférées"
+          }
+        }
+      }
+    },
+    "Top Genres" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genres préférés"
+          }
+        }
+      }
+    },
+    "Travel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voyage"
+          }
+        }
+      }
+    },
     "Try Again" : {
       "comment" : "Sign-in failure alert retry button",
       "extractionState" : "manual",
@@ -29819,6 +30712,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试"
+          }
+        }
+      }
+    },
+    "Turn it on in Settings › Home & Feeds." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez-le dans Réglages › Accueil et flux."
+          }
+        }
+      }
+    },
+    "Turn on Apple Intelligence in Settings to get written summaries." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez Apple Intelligence dans Réglages pour obtenir des résumés rédigés."
+          }
+        }
+      }
+    },
+    "Turn on Watch History to use this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez l’historique pour utiliser cette option."
           }
         }
       }
@@ -31252,6 +32178,17 @@
         }
       }
     },
+    "Use Apple Intelligence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser Apple Intelligence"
+          }
+        }
+      }
+    },
     "Version" : {
       "comment" : "Settings about section app version label",
       "extractionState" : "manual",
@@ -31919,6 +32856,28 @@
         }
       }
     },
+    "Videos you watch on this Apple TV appear here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les vidéos que vous regardez sur cette Apple TV apparaissent ici."
+          }
+        }
+      }
+    },
+    "Videos you watch on this iPhone appear here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les vidéos que vous regardez sur cet iPhone apparaissent ici."
+          }
+        }
+      }
+    },
     "View count" : {
       "comment" : "Search sort order option",
       "extractionState" : "manual",
@@ -32398,6 +33357,17 @@
         }
       }
     },
+    "Watch History Is Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’historique est désactivé"
+          }
+        }
+      }
+    },
     "Watch history is saved on this device. GlassTube also tries to report watches to your YouTube account, but YouTube may not always record them." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -32500,6 +33470,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plus tard"
+          }
+        }
+      }
+    },
+    "Watch Time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps de visionnage"
+          }
+        }
+      }
+    },
+    "Watching" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visionnage"
           }
         }
       }
@@ -32789,6 +33781,17 @@
         }
       }
     },
+    "Written on this iPhone by Apple Intelligence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédigé sur cet iPhone par Apple Intelligence"
+          }
+        }
+      }
+    },
     "Yellow" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32975,6 +33978,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前版本：%@"
+          }
+        }
+      }
+    },
+    "You listened for %@, often with the screen off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez écouté pendant %@, souvent écran éteint."
+          }
+        }
+      }
+    },
+    "You spent %@ on GlassTube." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez passé %@ sur GlassTube."
+          }
+        }
+      }
+    },
+    "Your %@ Recap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre récap : %@"
+          }
+        }
+      }
+    },
+    "Your favourite genre was %@ (%lld%%)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre genre préféré : %1$@ (%2$lld %%)."
+          }
+        }
+      }
+    },
+    "Your longest streak: ^[%lld day](inflect: true)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre plus longue série : ^[%lld jour](inflect: true)."
+          }
+        }
+      }
+    },
+    "Your month so far" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre mois jusqu’ici"
+          }
+        }
+      }
+    },
+    "Your Recap and taste are kept; erase them in Personalization." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre récap et vos goûts sont conservés ; effacez-les dans Personnalisation."
+          }
+        }
+      }
+    },
+    "Your Recap fills in as you watch." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre récap se remplit au fil de vos vidéos."
+          }
+        }
+      }
+    },
+    "Your Rhythm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre rythme"
+          }
+        }
+      }
+    },
+    "Your Taste" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos goûts"
           }
         }
       }
