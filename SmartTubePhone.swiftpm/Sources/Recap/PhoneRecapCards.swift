@@ -145,7 +145,7 @@ struct RecapTopChannelsCard: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Text(channel.share, format: .percent.precision(.fractionLength(0)))
+            Text(recapPercent(channel.share))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
         }

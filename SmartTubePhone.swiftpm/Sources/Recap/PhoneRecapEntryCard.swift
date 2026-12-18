@@ -89,3 +89,8 @@ struct PhoneRecapEntryCard: View {
 func recapDuration(_ seconds: Int) -> String {
     Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(.appLanguage))
 }
+
+/// "42 %": a share, in the app's language (`Text(_:format:)` would take the device's locale).
+func recapPercent(_ share: Double) -> String {
+    share.formatted(.percent.precision(.fractionLength(0)).locale(.appLanguage))
+}

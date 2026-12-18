@@ -154,7 +154,7 @@ struct RecapGenreChart: View {
             .foregroundStyle(.tint)
             .cornerRadius(4)
             .annotation(position: .trailing, alignment: .leading) {
-                Text(genre.share, format: .percent.precision(.fractionLength(0)))
+                Text(recapPercent(genre.share))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
