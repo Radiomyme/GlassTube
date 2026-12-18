@@ -79,9 +79,19 @@ public final class LocalFeedbackStore {
         store(.notInterested, for: video)
     }
 
-    /// Videos kept out of Home's rows: the Not Interested and the disliked ones.
+    /// Videos kept out of the device's suggestions: the Not Interested and the disliked ones.
     public var hiddenVideoIDs: Set<String> {
         Set(entries.lazy.filter { $0.value.kind != .like }.map(\.key))
+    }
+
+    /// Videos marked Not Interested: Home leaves them out of every row but Continue Watching.
+    public var notInterestedVideoIDs: Set<String> { videoIDs(of: .notInterested) }
+
+    /// Disliked videos: Home leaves them out of its suggestions only.
+    public var dislikedVideoIDs: Set<String> { videoIDs(of: .dislike) }
+
+    private func videoIDs(of kind: LocalFeedback.Kind) -> Set<String> {
+        Set(entries.lazy.filter { $0.value.kind == kind }.map(\.key))
     }
 
     /// Forgets every entry.

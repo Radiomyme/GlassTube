@@ -55,10 +55,11 @@ extension TVHomeFeedViewModel {
             })
     }
 
-    /// A vote or Not Interested on this device: a video now hidden leaves Home at once.
+    /// A vote or Not Interested on this device: a video now hidden leaves the rows the composer
+    /// hides it from at once (a dislike only the suggestions, `HomeFeedInput.dislikedVideoIDs`).
     func localFeedbackDidChange(videoId: String) {
         guard profile.feedback.hiddenVideoIDs.contains(videoId) else { return }
-        remove { $0.id == videoId }
+        recompose()
     }
 
     /// The taste data was erased (or personalization turned off): For You and the "Because you

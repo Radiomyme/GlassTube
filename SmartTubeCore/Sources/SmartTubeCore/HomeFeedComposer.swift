@@ -123,8 +123,13 @@ public struct HomeFeedInput: Sendable {
     public var becauseRows: [BecauseRow]
     /// A "Because you watch" row's subtitle by row ID (`BecauseRow.rowID`).
     public var becauseSubtitles: [String: String]
-    /// Not Interested and disliked on this device: left out everywhere, like blocked channels.
-    public var hiddenVideoIDs: Set<String>
+    /// Not Interested on this device: left out of every row but Continue Watching (a video
+    /// started here stays there to finish).
+    public var notInterestedVideoIDs: Set<String>
+    /// Disliked on this device: left out of the suggestions alone (For You, "Because you watch",
+    /// Recommended and the featured videos). Subscriptions and Continue Watching keep them: a
+    /// signed-in dislike is the account's vote, not a wish to hide the video.
+    public var dislikedVideoIDs: Set<String>
 
     public init(
         subscriptions: [Video] = [],
@@ -141,7 +146,8 @@ public struct HomeFeedInput: Sendable {
         forYou: [Video] = [],
         becauseRows: [BecauseRow] = [],
         becauseSubtitles: [String: String] = [:],
-        hiddenVideoIDs: Set<String> = []
+        notInterestedVideoIDs: Set<String> = [],
+        dislikedVideoIDs: Set<String> = []
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
@@ -157,7 +163,8 @@ public struct HomeFeedInput: Sendable {
         self.forYou = forYou
         self.becauseRows = becauseRows
         self.becauseSubtitles = becauseSubtitles
-        self.hiddenVideoIDs = hiddenVideoIDs
+        self.notInterestedVideoIDs = notInterestedVideoIDs
+        self.dislikedVideoIDs = dislikedVideoIDs
     }
 }
 
@@ -215,6 +222,7 @@ public enum HomeFeedComposer {
         // the other's slots when it runs short.
         var newUploads = subscriptionVideos.filter {
             ($0.watchProgress ?? 0) < continueWatchingRange.lowerBound && !isInProgress($0)
+                && !input.dislikedVideoIDs.contains($0.id)
         }[...]
         var picks = recommendedVideos.filter { !input.historyPickIDs.contains($0.id) }[...]
         var featured: [FeaturedVideo] = []
@@ -285,22 +293,24 @@ public enum HomeFeedComposer {
         return HomeFeed(featured: featured, rows: rows)
     }
 
-    /// The input without blocked channels' videos and without hidden videos, in every list.
+    /// The input without blocked channels' videos in every list, without Not Interested videos
+    /// but in Continue Watching, and without disliked videos in the suggestions.
     private static func removingHidden(_ input: HomeFeedInput) -> HomeFeedInput {
         var input = input
         let blocked = input.blockedChannelIDs
-        let hidden = input.hiddenVideoIDs
-        func kept(_ videos: [Video]) -> [Video] {
+        let notInterested = input.notInterestedVideoIDs
+        let unsuggested = notInterested.union(input.dislikedVideoIDs)
+        func kept(_ videos: [Video], hiding hidden: Set<String>) -> [Video] {
             let visible = videos.excludingChannels(blocked)
             return hidden.isEmpty ? visible : visible.filter { !hidden.contains($0.id) }
         }
-        input.subscriptions = kept(input.subscriptions)
-        input.recommendations = kept(input.recommendations)
-        input.history = kept(input.history)
-        input.shorts = kept(input.shorts)
-        input.forYou = kept(input.forYou)
+        input.subscriptions = kept(input.subscriptions, hiding: notInterested)
+        input.recommendations = kept(input.recommendations, hiding: unsuggested)
+        input.history = kept(input.history, hiding: [])
+        input.shorts = kept(input.shorts, hiding: notInterested)
+        input.forYou = kept(input.forYou, hiding: unsuggested)
         for index in input.becauseRows.indices {
-            input.becauseRows[index].videos = kept(input.becauseRows[index].videos)
+            input.becauseRows[index].videos = kept(input.becauseRows[index].videos, hiding: unsuggested)
         }
         return input
     }

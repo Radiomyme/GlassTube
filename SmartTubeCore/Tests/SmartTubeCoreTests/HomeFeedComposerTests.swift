@@ -289,13 +289,14 @@ struct HomeFeedComposerTests {
 
     private func suggestionsInput(
         forYou: [Video], becauseRows: [BecauseRow], recommendations: [Video] = [],
-        subtitles: [String: String] = [:], hidden: Set<String> = []
+        subtitles: [String: String] = [:], notInterested: Set<String> = [], disliked: Set<String> = []
     ) -> HomeFeedInput {
         HomeFeedInput(
             subscriptions: [video("s1", channel: "sub")], recommendations: recommendations,
             history: [video("h1", progress: 0.5)], shorts: [video("x1", short: true)],
             playlists: [PlaylistInfo(id: "WL", title: "Watch Later")], isSignedIn: true, featuredCount: 0,
-            forYou: forYou, becauseRows: becauseRows, becauseSubtitles: subtitles, hiddenVideoIDs: hidden)
+            forYou: forYou, becauseRows: becauseRows, becauseSubtitles: subtitles,
+            notInterestedVideoIDs: notInterested, dislikedVideoIDs: disliked)
     }
 
     @Test("For You and the Because rows take their places, with because.<channel> IDs and their reason")
@@ -348,18 +349,58 @@ struct HomeFeedComposerTests {
         #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["a3"])
     }
 
-    @Test("Hidden videos leave every row and the featured ones")
-    func hiddenRemovedEverywhere() {
+    @Test("Not Interested videos leave every row and the featured ones, but Continue Watching")
+    func notInterestedRemovedButContinueWatching() {
+        let hidden: Set<String> = ["gone", "s1", "h1", "x1", "r1"]
         var input = suggestionsInput(
             forYou: [video("f1"), video("gone")],
             becauseRows: [because("A", ["a1", "a2", "a3", "a4", "gone"])],
-            recommendations: (1...6).map { video("r\($0)") } + [video("gone")],
-            hidden: ["gone", "s1", "h1", "x1", "r1"])
+            recommendations: (1...6).map { video("r\($0)") } + [video("gone")], notInterested: hidden)
         input.featuredCount = HomeFeedComposer.maxFeaturedCount
         let feed = HomeFeedComposer.compose(input)
-        let ids = feed.featured.map(\.video.id) + feed.rows.flatMap(\.videos).map(\.id)
-        #expect(ids.allSatisfy { !input.hiddenVideoIDs.contains($0) })
+        #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["h1"])
+        let ids =
+            feed.featured.map(\.video.id)
+            + feed.rows.filter { $0.kind != .continueWatching }.flatMap(\.videos).map(\.id)
+        #expect(ids.allSatisfy { !hidden.contains($0) })
         #expect(row(.becauseYouWatch, in: feed)?.videos.map(\.id) == ["a1", "a2", "a3", "a4"])
+    }
+
+    @Test("Signed in, a disliked video leaves the suggestions but stays in Subscriptions and Continue Watching")
+    func signedInDislike() {
+        let input = suggestionsInput(
+            forYou: [video("f1"), video("d1")], becauseRows: [because("A", ["a1", "a2", "a3", "a4", "d2"])],
+            recommendations: [video("r1"), video("d3")], disliked: ["s1", "h1", "d1", "d2", "d3"])
+        let feed = HomeFeedComposer.compose(input)
+        #expect(row(.subscriptions, in: feed)?.videos.map(\.id) == ["s1"])
+        #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["h1"])
+        #expect(row(.forYou, in: feed)?.videos.map(\.id) == ["f1"])
+        #expect(row(.becauseYouWatch, in: feed)?.videos.map(\.id) == ["a1", "a2", "a3", "a4"])
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r1"])
+    }
+
+    @Test("Signed out, a disliked video leaves the suggestions and the featured ones but stays in Continue Watching")
+    func signedOutDislike() {
+        var input = suggestionsInput(
+            forYou: [video("f1"), video("d1")], becauseRows: [],
+            recommendations: [video("d1"), video("r1"), video("r2")], disliked: ["d1", "h1"])
+        input.isSignedIn = false
+        input.featuredCount = 1
+        let feed = HomeFeedComposer.compose(input)
+        #expect(feed.featured.map(\.video.id) == ["r1"])
+        #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["h1"])
+        #expect(row(.forYou, in: feed)?.videos.map(\.id) == ["f1"])
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r2"])
+    }
+
+    @Test("A disliked new upload isn't featured")
+    func dislikedUploadNotFeatured() {
+        var input = suggestionsInput(
+            forYou: [], becauseRows: [], recommendations: [video("r1")], disliked: ["s1"])
+        input.featuredCount = 1
+        let feed = HomeFeedComposer.compose(input)
+        #expect(feed.featured.map(\.video.id) == ["r1"])
+        #expect(row(.subscriptions, in: feed)?.videos.map(\.id) == ["s1"])
     }
 
     @Test("Turning For You and Because You Watch off removes their rows")

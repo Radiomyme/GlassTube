@@ -86,6 +86,8 @@ struct LocalFeedbackStoreTests {
         store.setVote(.dislike, for: video("disliked"))
         store.markNotInterested(video("dismissed"))
         #expect(store.hiddenVideoIDs == ["disliked", "dismissed"])
+        #expect(store.dislikedVideoIDs == ["disliked"])
+        #expect(store.notInterestedVideoIDs == ["dismissed"])
     }
 
     @Test("an entry another release wrote differently is skipped, the rest load")

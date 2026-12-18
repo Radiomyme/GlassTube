@@ -444,7 +444,8 @@ public final class TVHomeFeedViewModel {
                 forYou: sources.forYou,
                 becauseRows: sources.becauseRows,
                 becauseSubtitles: sources.becauseSubtitles,
-                hiddenVideoIDs: profile.feedback.hiddenVideoIDs))
+                notInterestedVideoIDs: profile.feedback.notInterestedVideoIDs,
+                dislikedVideoIDs: profile.feedback.dislikedVideoIDs))
     }
 
     /// Adds new videos (no Shorts, nothing already watched or there) to Recommended, a watch
