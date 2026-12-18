@@ -6,11 +6,15 @@ import Foundation
 // builds both from the raw feeds in one pure function, so every rule (dedup, the featured mix)
 // lives in one place and is unit-tested.
 
-/// The rows of the tvOS Home screen, in display order.
+/// The rows of the tvOS Home screen, in display order (Settings lists them in this order too).
 public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
     case continueWatching
     case subscriptions
+    /// Suggestions from what the user watches on this device (`SuggestionRanker`).
+    case forYou
     case shorts
+    /// "Because you watch <channel>": up to two rows, one per seed channel.
+    case becauseYouWatch
     case playlists
     /// Last: an endless grid that loads more as it scrolls.
     case recommended
@@ -20,17 +24,20 @@ public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
         switch self {
         case .continueWatching: return "Continue Watching"
         case .subscriptions: return "New from Subscriptions"
-        case .recommended: return "Recommended for You"
+        case .forYou: return "For You"
         case .shorts: return "Shorts"
+        case .becauseYouWatch: return "Because You Watch"
         case .playlists: return "Playlists"
+        case .recommended: return "Recommended for You"
         }
     }
 
-    /// Rows that need a signed-in account.
+    /// Rows that need a signed-in account. Continue Watching doesn't: this device keeps its own
+    /// progress.
     var isPersonal: Bool {
         switch self {
-        case .continueWatching, .subscriptions, .playlists: return true
-        case .recommended, .shorts: return false
+        case .subscriptions, .playlists: return true
+        case .continueWatching, .forYou, .shorts, .becauseYouWatch, .recommended: return false
         }
     }
 }
@@ -53,18 +60,32 @@ public struct FeaturedVideo: Hashable, Sendable {
 public struct HomeRow: Identifiable, Equatable, Sendable {
     public let id: String
     public let kind: HomeRowKind
+    /// The kind's title, not localized (`displayTitle` is).
     public let title: String
+    /// The channel of a "Because you watch" row.
+    public var titleArgument: String?
+    /// A line under the title (a "Because you watch" row's reason, when one was written).
+    public var subtitle: String?
     public var videos: [Video]
     public var playlists: [PlaylistInfo]
 
     public init(
-        id: String, kind: HomeRowKind, title: String, videos: [Video] = [], playlists: [PlaylistInfo] = []
+        id: String, kind: HomeRowKind, title: String, titleArgument: String? = nil, subtitle: String? = nil,
+        videos: [Video] = [], playlists: [PlaylistInfo] = []
     ) {
         self.id = id
         self.kind = kind
         self.title = title
+        self.titleArgument = titleArgument
+        self.subtitle = subtitle
         self.videos = videos
         self.playlists = playlists
+    }
+
+    /// The row's header, localized: "Because you watch %@" with the channel, else the kind's title.
+    public var displayTitle: String {
+        if let titleArgument { return String(localized: "Because you watch \(titleArgument)") }
+        return String(localized: String.LocalizationValue(title))
     }
 }
 
@@ -97,6 +118,13 @@ public struct HomeFeedInput: Sendable {
     /// How many featured videos Home shows (the iPhone has room for one). Videos not featured
     /// stay in their rows.
     public var featuredCount: Int
+    /// `SuggestionRanker`'s rows.
+    public var forYou: [Video]
+    public var becauseRows: [BecauseRow]
+    /// A "Because you watch" row's subtitle by row ID (`BecauseRow.rowID`).
+    public var becauseSubtitles: [String: String]
+    /// Not Interested and disliked on this device: left out everywhere, like blocked channels.
+    public var hiddenVideoIDs: Set<String>
 
     public init(
         subscriptions: [Video] = [],
@@ -109,7 +137,11 @@ public struct HomeFeedInput: Sendable {
         enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
         recommendedAge: RecommendedAge = .anyTime,
         blockedChannelIDs: Set<String> = [],
-        featuredCount: Int = HomeFeedComposer.maxFeaturedCount
+        featuredCount: Int = HomeFeedComposer.maxFeaturedCount,
+        forYou: [Video] = [],
+        becauseRows: [BecauseRow] = [],
+        becauseSubtitles: [String: String] = [:],
+        hiddenVideoIDs: Set<String> = []
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
@@ -122,6 +154,10 @@ public struct HomeFeedInput: Sendable {
         self.recommendedAge = recommendedAge
         self.blockedChannelIDs = blockedChannelIDs
         self.featuredCount = featuredCount
+        self.forYou = forYou
+        self.becauseRows = becauseRows
+        self.becauseSubtitles = becauseSubtitles
+        self.hiddenVideoIDs = hiddenVideoIDs
     }
 }
 
@@ -137,6 +173,8 @@ public enum HomeFeedComposer {
     /// This much of a long video counts as started even under 5 % (5 % of a 3-hour video is
     /// 9 minutes).
     static let continueWatchingMinimumTime: TimeInterval = 60
+    /// A "Because you watch" row left with fewer videos (the others show in rows above) is dropped.
+    static let becauseMinimumShown = 4
 
     /// Started and not finished: 5–95 % watched, or at least `continueWatchingMinimumTime` of
     /// a long video.
@@ -149,15 +187,13 @@ public enum HomeFeedComposer {
     public static let watchLaterPlaylistID = "WL"
 
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
-        var input = input
-        let blocked = input.blockedChannelIDs
-        input.subscriptions = input.subscriptions.excludingChannels(blocked)
-        input.recommendations = input.recommendations.excludingChannels(blocked)
-        input.history = input.history.excludingChannels(blocked)
-        input.shorts = input.shorts.excludingChannels(blocked)
+        let input = removingHidden(input)
         var seen = Set<String>()
-        /// The videos not shown yet.
-        func take(_ videos: [Video]) -> [Video] { videos.filter { seen.insert($0.id).inserted } }
+        /// The videos not shown yet, each once.
+        func unseen(_ videos: [Video]) -> [Video] {
+            var shown = seen
+            return videos.filter { shown.insert($0.id).inserted }
+        }
 
         let signedIn = input.isSignedIn
         // Newest first, like Library › Subscriptions: YouTube's TV feed mixes ages
@@ -198,11 +234,20 @@ public enum HomeFeedComposer {
         }
 
         var rows: [HomeRow] = []
-        func add(_ kind: HomeRowKind, title: String, videos: [Video], evenIfEmpty: Bool = false) {
+        /// Adds the row with the videos not shown yet, when at least `minimum` are left.
+        func add(
+            _ kind: HomeRowKind, title: String, videos: [Video], evenIfEmpty: Bool = false,
+            because: BecauseRow? = nil, minimum: Int = 1
+        ) {
             guard input.enabledRows.contains(kind), signedIn || !kind.isPersonal else { return }
-            let kept = take(videos)
-            guard evenIfEmpty || !kept.isEmpty else { return }
-            rows.append(HomeRow(id: kind.rawValue, kind: kind, title: title, videos: kept))
+            let kept = unseen(videos)
+            guard evenIfEmpty || kept.count >= minimum else { return }
+            seen.formUnion(kept.map(\.id))
+            let id = because?.rowID ?? kind.rawValue
+            rows.append(
+                HomeRow(
+                    id: id, kind: kind, title: title, titleArgument: because?.channelTitle,
+                    subtitle: because.flatMap { input.becauseSubtitles[$0.rowID] }, videos: kept))
         }
 
         add(
@@ -211,9 +256,15 @@ public enum HomeFeedComposer {
                 !$0.isShort && isInProgress($0)
             })
         add(.subscriptions, title: HomeRowKind.subscriptions.settingsTitle, videos: subscriptionVideos)
+        add(.forYou, title: HomeRowKind.forYou.settingsTitle, videos: input.forYou.filter { !$0.isShort })
         add(
             .shorts, title: HomeRowKind.shorts.settingsTitle,
             videos: input.shorts + input.subscriptions.filter(\.isShort))
+        for row in input.becauseRows {
+            add(
+                .becauseYouWatch, title: HomeRowKind.becauseYouWatch.settingsTitle,
+                videos: row.videos.filter { !$0.isShort }, because: row, minimum: becauseMinimumShown)
+        }
 
         if input.enabledRows.contains(.playlists), signedIn, !input.playlists.isEmpty {
             let playlists =
@@ -232,6 +283,26 @@ public enum HomeFeedComposer {
             evenIfEmpty: input.recommendedAge != .anyTime && !recommendedVideos.isEmpty)
 
         return HomeFeed(featured: featured, rows: rows)
+    }
+
+    /// The input without blocked channels' videos and without hidden videos, in every list.
+    private static func removingHidden(_ input: HomeFeedInput) -> HomeFeedInput {
+        var input = input
+        let blocked = input.blockedChannelIDs
+        let hidden = input.hiddenVideoIDs
+        func kept(_ videos: [Video]) -> [Video] {
+            let visible = videos.excludingChannels(blocked)
+            return hidden.isEmpty ? visible : visible.filter { !hidden.contains($0.id) }
+        }
+        input.subscriptions = kept(input.subscriptions)
+        input.recommendations = kept(input.recommendations)
+        input.history = kept(input.history)
+        input.shorts = kept(input.shorts)
+        input.forYou = kept(input.forYou)
+        for index in input.becauseRows.indices {
+            input.becauseRows[index].videos = kept(input.becauseRows[index].videos)
+        }
+        return input
     }
 
     /// The lists' videos taking turns (the first of each, then the second of each, …), each

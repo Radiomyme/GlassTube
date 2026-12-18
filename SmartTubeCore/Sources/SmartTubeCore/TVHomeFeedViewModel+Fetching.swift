@@ -83,27 +83,4 @@ extension TVHomeFeedViewModel {
             return nil
         }
     }
-
-    /// Related videos of the most recently watched videos (one per channel), taking turns.
-    nonisolated static func historyPicks(
-        _ api: any InnerTubeAPIProtocol, history: [Video]
-    ) async -> [Video] {
-        // By title: a channel's ID is missing or an @handle in some feeds.
-        var channels = Set<String>()
-        let seeds = history.filter {
-            !$0.isShort && channels.insert($0.channelTitle.isEmpty ? $0.id : $0.channelTitle).inserted
-        }
-        .prefix(relatedSourceCount)
-        return await withTaskGroup(of: (Int, [Video]).self) { group in
-            for (index, seed) in seeds.enumerated() {
-                group.addTask {
-                    let videos = (try? await api.fetchNextInfo(videoId: seed.id).relatedVideos) ?? []
-                    return (index, videos.filter { !$0.isShort })
-                }
-            }
-            var lists = Array(repeating: [Video](), count: seeds.count)
-            for await (index, videos) in group { lists[index] = videos }
-            return HomeFeedComposer.interleaved(lists)
-        }
-    }
 }

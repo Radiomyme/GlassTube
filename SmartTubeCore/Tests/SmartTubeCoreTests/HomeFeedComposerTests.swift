@@ -263,7 +263,7 @@ struct HomeFeedComposerTests {
 
     // MARK: - Signed out
 
-    @Test("Signed out: no personal rows, recommendations unfiltered")
+    @Test("Signed out: no account rows; Continue Watching from this device's progress; recommendations unfiltered")
     func signedOut() {
         let feed = HomeFeedComposer.compose(
             input(
@@ -274,7 +274,102 @@ struct HomeFeedComposerTests {
                 playlists: [PlaylistInfo(id: "WL", title: "Watch Later")],
                 isSignedIn: false))
         #expect(feed.featured.map(\.video.id) == ["r1", "r2", "r3", "r4", "r5"])
-        #expect(feed.rows.map(\.kind) == [.shorts, .recommended])
+        #expect(feed.rows.map(\.kind) == [.continueWatching, .shorts, .recommended])
+        #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["h1"])
         #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r6", "r7"])
+    }
+
+    // MARK: - For You and "Because you watch"
+
+    private func because(_ channel: String, _ ids: [String]) -> BecauseRow {
+        BecauseRow(
+            seed: video("seed-\(channel)", channel: channel), channelTitle: "Name \(channel)",
+            videos: ids.map { video($0, channel: "c-\($0)") })
+    }
+
+    private func suggestionsInput(
+        forYou: [Video], becauseRows: [BecauseRow], recommendations: [Video] = [],
+        subtitles: [String: String] = [:], hidden: Set<String> = []
+    ) -> HomeFeedInput {
+        HomeFeedInput(
+            subscriptions: [video("s1", channel: "sub")], recommendations: recommendations,
+            history: [video("h1", progress: 0.5)], shorts: [video("x1", short: true)],
+            playlists: [PlaylistInfo(id: "WL", title: "Watch Later")], isSignedIn: true, featuredCount: 0,
+            forYou: forYou, becauseRows: becauseRows, becauseSubtitles: subtitles, hiddenVideoIDs: hidden)
+    }
+
+    @Test("For You and the Because rows take their places, with because.<channel> IDs and their reason")
+    func suggestionRowsOrder() {
+        let feed = HomeFeedComposer.compose(
+            suggestionsInput(
+                forYou: (1...3).map { video("f\($0)") },
+                becauseRows: [because("A", ["a1", "a2", "a3", "a4"]), because("B", ["b1", "b2", "b3", "b4"])],
+                recommendations: [video("r1")], subtitles: ["because.A": "Long reads"]))
+        #expect(
+            feed.rows.map(\.kind) == [
+                .continueWatching, .subscriptions, .forYou, .shorts, .becauseYouWatch, .becauseYouWatch, .playlists,
+                .recommended,
+            ])
+        #expect(
+            feed.rows.map(\.id) == [
+                "continueWatching", "subscriptions", "forYou", "shorts", "because.A", "because.B", "playlists",
+                "recommended",
+            ])
+        let rowA = feed.rows.first { $0.id == "because.A" }
+        #expect(rowA?.titleArgument == "Name A")
+        #expect(rowA?.subtitle == "Long reads")
+        #expect(feed.rows.first { $0.id == "because.B" }?.subtitle == nil)
+        #expect(rowA?.displayTitle == "Because you watch Name A")
+        #expect(row(.forYou, in: feed)?.displayTitle == "For You")
+    }
+
+    @Test("A video shows in one row only: For You wins over the Because rows and Recommended")
+    func suggestionsNoDuplicates() {
+        let feed = HomeFeedComposer.compose(
+            suggestionsInput(
+                forYou: [video("f1"), video("a1")],
+                becauseRows: [because("A", ["a1", "a2", "a3", "a4", "a5"])],
+                recommendations: [video("f1"), video("a2"), video("r1")]))
+        let ids = feed.rows.flatMap(\.videos).map(\.id)
+        #expect(ids.count == Set(ids).count)
+        #expect(row(.forYou, in: feed)?.videos.map(\.id) == ["f1", "a1"])
+        #expect(row(.becauseYouWatch, in: feed)?.videos.map(\.id) == ["a2", "a3", "a4", "a5"])
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r1"])
+    }
+
+    @Test("A Because row left with fewer than 4 videos is dropped, and its videos stay for Recommended")
+    func shortBecauseRowDropped() {
+        let feed = HomeFeedComposer.compose(
+            suggestionsInput(
+                forYou: [video("a1"), video("a2")],
+                becauseRows: [because("A", ["a1", "a2", "a3", "a4", "a5"])],
+                recommendations: [video("a3")]))
+        #expect(!feed.rows.contains { $0.kind == .becauseYouWatch })
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["a3"])
+    }
+
+    @Test("Hidden videos leave every row and the featured ones")
+    func hiddenRemovedEverywhere() {
+        var input = suggestionsInput(
+            forYou: [video("f1"), video("gone")],
+            becauseRows: [because("A", ["a1", "a2", "a3", "a4", "gone"])],
+            recommendations: (1...6).map { video("r\($0)") } + [video("gone")],
+            hidden: ["gone", "s1", "h1", "x1", "r1"])
+        input.featuredCount = HomeFeedComposer.maxFeaturedCount
+        let feed = HomeFeedComposer.compose(input)
+        let ids = feed.featured.map(\.video.id) + feed.rows.flatMap(\.videos).map(\.id)
+        #expect(ids.allSatisfy { !input.hiddenVideoIDs.contains($0) })
+        #expect(row(.becauseYouWatch, in: feed)?.videos.map(\.id) == ["a1", "a2", "a3", "a4"])
+    }
+
+    @Test("Turning For You and Because You Watch off removes their rows")
+    func suggestionRowsDisabled() {
+        var input = suggestionsInput(
+            forYou: [video("f1")], becauseRows: [because("A", ["a1", "a2", "a3", "a4"])],
+            recommendations: [video("r1")])
+        input.enabledRows.subtract([.forYou, .becauseYouWatch])
+        let feed = HomeFeedComposer.compose(input)
+        #expect(!feed.rows.contains { $0.kind == .forYou || $0.kind == .becauseYouWatch })
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r1"])
     }
 }

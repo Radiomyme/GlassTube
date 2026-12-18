@@ -66,7 +66,7 @@ struct TVHomeFeedReloadTests {
             "a-p2": page(["stale1", "stale2"], next: "stale-p3"),
         ]
         router.holding = ["fetchHomeRows a-p2"]
-        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        let vm = makeHomeViewModel(api: mock)
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { router.held["fetchHomeRows a-p2"] != nil }
@@ -95,7 +95,7 @@ struct TVHomeFeedReloadTests {
         let router = FeedRouter()
         router.install(on: mock)
         mock.subscriptionsResult = VideoGroup(title: "Subs", videos: [video("subA", channel: "A")])
-        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        let vm = makeHomeViewModel(api: mock)
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.loadedAt != nil && !vm.isLoading }
@@ -121,7 +121,7 @@ struct TVHomeFeedReloadTests {
         let router = FeedRouter()
         router.install(on: mock)
         mock.historyResult = VideoGroup(title: "History", videos: [video("histA", progress: 0.5)])
-        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        let vm = makeHomeViewModel(api: mock)
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.loadedAt != nil && !vm.isLoading }

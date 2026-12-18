@@ -26,7 +26,7 @@ struct TVHomeFeedFailedRowTests {
     func shortsFailThenRetry() async {
         let mock = MockInnerTubeAPI()
         mock.shortsError = URLError(.notConnectedToInternet)
-        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        let vm = makeHomeViewModel(api: mock)
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
         await settle { vm.failedRows.contains(.shorts) }
@@ -46,7 +46,7 @@ struct TVHomeFeedFailedRowTests {
     func retryFailsAgain() async {
         let mock = MockInnerTubeAPI()
         mock.shortsError = URLError(.timedOut)
-        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        let vm = makeHomeViewModel(api: mock)
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
         await settle { vm.failedRows.contains(.shorts) }
@@ -60,7 +60,7 @@ struct TVHomeFeedFailedRowTests {
     func nothingFailed() async {
         let mock = MockInnerTubeAPI()
         mock.shortsResult = shorts(["s1"])
-        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        let vm = makeHomeViewModel(api: mock)
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
         await settle { vm.feed.rows.contains { $0.kind == .shorts } }

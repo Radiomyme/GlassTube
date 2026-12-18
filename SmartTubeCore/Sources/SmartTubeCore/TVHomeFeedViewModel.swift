@@ -8,8 +8,10 @@ private let tvHomeLog = Logger(subsystem: appSubsystem, category: "TVHome")
 //
 // Loads the feeds behind the tvOS Home screen and publishes the composed `HomeFeed`.
 // Subscriptions, YouTube's recommendations and the watch history come first (first paint);
-// Shorts, playlists and the recommendations based on the watch history follow. The
-// previous feed stays on screen during a refresh until the new first paint is ready.
+// Shorts, playlists and the suggestions from the watch history (For You, "Because you watch",
+// and picks mixed into Recommended: `+Suggestions.swift`) follow. The previous feed stays on
+// screen during a refresh until the new first paint is ready. Hiding and other notifications:
+// `+Hiding.swift`.
 
 @MainActor
 @Observable
@@ -58,15 +60,12 @@ public final class TVHomeFeedViewModel {
     /// lines), at most `maxFetchesPerLoad` requests.
     static let loadMoreTarget = 8
     static let maxFetchesPerLoad = 10
-    /// How many recently watched videos (each of another channel) Recommended mixes in related
-    /// videos of.
-    nonisolated static let relatedSourceCount = 10
     /// Popular this week (YouTube has no Trending page any more): each topic is searched,
     /// sorted by views. Signed out with no feed, Recommended starts with these; otherwise they are
     /// only used once related videos of the recommendations run out.
     nonisolated static let trendingTopics = ["music", "gaming", "news", "sports", "comedy", "movies", "science"]
 
-    private struct Sources {
+    struct Sources {
         var subscriptions: [Video] = []
         /// What Recommended shows, only ever added to at the end so cards don't move.
         var recommendations: [Video] = []
@@ -80,18 +79,41 @@ public final class TVHomeFeedViewModel {
         var accountHistory: [Video] = []
         var shorts: [Video] = []
         var playlists: [PlaylistInfo] = []
+        /// `SuggestionRanker`'s rows, and the "Because you watch" subtitles by row ID.
+        var forYou: [Video] = []
+        var becauseRows: [BecauseRow] = []
+        var becauseSubtitles: [String: String] = [:]
     }
 
-    private let api: any InnerTubeAPIProtocol
+    /// Learn from what is watched on this device: For You and "Because you watch" rows
+    /// (`AppSettings.personalizationEnabled`). Off, Recommended mixes in related videos of the
+    /// latest watched videos only.
+    public var usesLocalProfile = true {
+        didSet { if usesLocalProfile != oldValue { forgetSuggestions() } }
+    }
+    /// Writes the "Because you watch" subtitles (on-device intelligence), by row ID
+    /// (`BecauseRow.rowID`). Rows without one show none.
+    @ObservationIgnored public var becauseLineWriter: (@MainActor ([BecauseRow]) async -> [String: String])?
+
+    let api: any InnerTubeAPIProtocol
+    /// The device's taste, history seconds and votes.
+    @ObservationIgnored let profile: LocalProfile
+    /// Related videos already at hand (the player's preload cache), before any request.
+    @ObservationIgnored let relatedLookup: @Sendable (String) async -> [Video]?
+    @ObservationIgnored let now: () -> Date
+    /// Related videos fetched per seed video ID, and when: reused for `relatedMemoLifetime`.
+    @ObservationIgnored var relatedMemo: [String: (fetchedAt: Date, videos: [Video])] = [:]
+    /// The "Because you watch" subtitles written so far, by row ID, for the app's lifetime.
+    @ObservationIgnored var becauseSubtitleCache: [String: String] = [:]
     /// Videos started on this device, newest first, with their progress here. YouTube doesn't
     /// reliably credit the app's playback to the account's history, so Continue Watching
     /// starts with these.
     private let localHistory: @MainActor () async -> [Video]
-    private var hasAuthToken = false
+    var hasAuthToken = false
     private var authToken: String?
     /// The last load's signed-in requests failed (e.g. an expired token after the TV slept).
     private var lastLoadFailed = false
-    private var sources = Sources()
+    var sources = Sources()
     private var recommendationsToken: String?
     /// Videos whose related videos already went into Recommended. YouTube's TV feed ends after
     /// a page or two; Recommended then continues with the remaining `historyPicks`, then with
@@ -104,8 +126,8 @@ public final class TVHomeFeedViewModel {
     /// Bumped by every `load()`. Work started for an earlier load (a Recommended page, Continue
     /// Watching, a subscription refetch) checks it after each request and drops its answer:
     /// it may carry an old continuation token or the previous account's videos.
-    private var loadGeneration = 0
-    private var observerTasks: [Task<Void, Never>] = []
+    private(set) var loadGeneration = 0
+    var observerTasks: [Task<Void, Never>] = []
     /// `refresh()` calls waiting for the next first paint.
     private var firstPaintWaiters: [CheckedContinuation<Void, Never>] = []
     /// This device's history was cleared during a load, which may have read it before: the
@@ -116,10 +138,16 @@ public final class TVHomeFeedViewModel {
         api: any InnerTubeAPIProtocol,
         enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
         hideShorts: Bool = false,
-        localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory
+        localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory,
+        profile: LocalProfile? = nil,
+        relatedLookup: @escaping @Sendable (String) async -> [Video]? = TVHomeFeedViewModel.preloadedRelated,
+        now: @escaping () -> Date = Date.init
     ) {
         self.api = api
         self.localHistory = localHistory
+        self.profile = profile ?? .shared
+        self.relatedLookup = relatedLookup
+        self.now = now
         self.enabledRows = enabledRows
         self.hideShorts = hideShorts
         observeFeedHideNotifications()
@@ -213,20 +241,22 @@ public final class TVHomeFeedViewModel {
             if shortsResult == nil { failedRows.insert(.shorts) }
             recompose()
 
-            if signedIn {
-                async let playlists = Self.playlists(api)
-                let picks = await Self.historyPicks(api, history: sources.history)
-                let userPlaylists = await playlists
-                guard !Task.isCancelled else { return }
-                // Mixed into what is already there, once: from here on cards stay put.
-                let shown = sources.recommendations
-                sources.recommendations = []
-                sources.historyPicks = picks[...]
-                appendRecommendations(shown)
-                sources.playlists = userPlaylists ?? []
-                if userPlaylists == nil { failedRows.insert(.playlists) }
-                recompose()
-            }
+            async let playlists: [PlaylistInfo]? = signedIn ? Self.playlists(api) : nil
+            let suggestions = await buildSuggestions(generation: generation)
+            let userPlaylists = await playlists
+            guard !Task.isCancelled, generation == loadGeneration else { return }
+            // Mixed into what is already there, once: from here on cards stay put.
+            let shown = sources.recommendations
+            sources.recommendations = []
+            sources.historyPicks = suggestions.leftovers[...]
+            sources.forYou = suggestions.forYou
+            sources.becauseRows = suggestions.because
+            appendRecommendations(shown)
+            sources.playlists = userPlaylists ?? []
+            if signedIn, userPlaylists == nil { failedRows.insert(.playlists) }
+            recompose()
+            // Written text may take seconds (on-device intelligence): Recommended doesn't wait.
+            Task { await writeBecauseSubtitles(generation: generation) }
             await fillRecommendations()
         }
     }
@@ -267,7 +297,7 @@ public final class TVHomeFeedViewModel {
                     sources.playlists = lists
                     succeeded = true
                 }
-            case .recommended:
+            case .recommended, .forYou, .becauseYouWatch:
                 break
             }
             guard generation == loadGeneration else { return }
@@ -379,7 +409,7 @@ public final class TVHomeFeedViewModel {
 
     // MARK: - Composition
 
-    private func recompose() {
+    func recompose() {
         var rows = enabledRows
         if hideShorts { rows.remove(.shorts) }
         feed = HomeFeedComposer.compose(
@@ -394,12 +424,16 @@ public final class TVHomeFeedViewModel {
                 enabledRows: rows,
                 recommendedAge: recommendedAge,
                 blockedChannelIDs: blockedChannelIDs,
-                featuredCount: featuredCount))
+                featuredCount: featuredCount,
+                forYou: sources.forYou,
+                becauseRows: sources.becauseRows,
+                becauseSubtitles: sources.becauseSubtitles,
+                hiddenVideoIDs: profile.feedback.hiddenVideoIDs))
     }
 
     /// Adds new videos (no Shorts, nothing already watched or there) to Recommended, a watch
     /// history pick after each.
-    private func appendRecommendations(_ videos: [Video]) {
+    func appendRecommendations(_ videos: [Video]) {
         var known = Set((sources.recommendations + sources.history).map(\.id))
         for video in videos.filter({ !$0.isShort && known.insert($0.id).inserted }) {
             sources.recommendations.append(video)
@@ -488,69 +522,5 @@ public final class TVHomeFeedViewModel {
             )
             if visibleRecommendedCount >= before + Self.loadMoreTarget { break }
         }
-    }
-
-    // MARK: - Feed hiding ("Not interested", "Don't recommend channel")
-
-    private func observeFeedHideNotifications() {
-        observerTasks.append(
-            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
-                guard let id = note.userInfo?["videoId"] as? String else { return }
-                owner.remove { $0.id == id }
-            })
-        observerTasks.append(
-            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
-                guard let id = note.userInfo?["channelId"] as? String else { return }
-                owner.remove { $0.channelId == id }
-            })
-        observerTasks.append(
-            observeNotifications(named: .subscriptionsDidChange, for: self) { owner, note in
-                guard let id = note.userInfo?["channelId"] as? String else { return }
-                let subscribed = note.userInfo?["subscribed"] as? Bool ?? false
-                owner.applySubscriptionChange(channelId: id, subscribed: subscribed)
-            })
-        observerTasks.append(
-            observeNotifications(named: .accountDidChange, for: self) { owner, note in
-                owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
-            })
-        observerTasks.append(
-            observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, _ in
-                owner.localHistoryDidClear()
-            })
-    }
-
-    /// Another account, or none. Settings, where that happens, is another tab: Home doesn't see
-    /// the token change, and a new token alone looks like a refresh.
-    func reloadForAccountChange(signedIn: Bool) {
-        hasAuthToken = signedIn
-        load()
-    }
-
-    /// A subscribe/unsubscribe made in this app: an unsubscribed channel's videos leave the
-    /// Subscriptions row at once; after a subscribe the row is fetched again.
-    func applySubscriptionChange(channelId: String, subscribed: Bool) {
-        guard hasAuthToken, loadedAt != nil else { return }
-        guard subscribed else {
-            sources.subscriptions.removeAll { $0.channelId == channelId }
-            recompose()
-            return
-        }
-        let api = self.api
-        let generation = loadGeneration
-        Task {
-            guard let subscriptions = await Self.subscriptions(api), generation == loadGeneration else { return }
-            sources.subscriptions = subscriptions
-            recompose()
-        }
-    }
-
-    private func remove(where shouldRemove: (Video) -> Bool) {
-        sources.subscriptions.removeAll(where: shouldRemove)
-        sources.recommendations.removeAll(where: shouldRemove)
-        sources.history.removeAll(where: shouldRemove)
-        sources.accountHistory.removeAll(where: shouldRemove)
-        sources.shorts.removeAll(where: shouldRemove)
-        sources.historyPicks.removeAll(where: shouldRemove)
-        recompose()
     }
 }
