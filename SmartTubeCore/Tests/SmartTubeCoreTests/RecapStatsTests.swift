@@ -244,18 +244,39 @@ struct RecapStatsTests {
 
     // MARK: Change and threshold
 
-    @Test("change needs a previous month with at least 10 minutes")
+    @Test("a past month's change needs a previous month with at least 10 minutes")
     func changeNeedsBase() {
         let current = month(watch: 900)
-        #expect(stats(.month(year: 2026, month: 12), ["2026-12": current, "2026-11": month(watch: 599)]).change == nil)
-        #expect(stats(.month(year: 2026, month: 12), ["2026-12": current]).change == nil)
-        let up = stats(.month(year: 2026, month: 12), ["2026-12": current, "2026-11": month(watch: 500, shorts: 100)])
+        let later = date(2027, 1, 5)  // December 2026 is over
+        let december = RecapPeriod.month(year: 2026, month: 12)
+        #expect(stats(december, ["2026-12": current, "2026-11": month(watch: 599)], now: later).change == nil)
+        #expect(stats(december, ["2026-12": current], now: later).change == nil)
+        let up = stats(december, ["2026-12": current, "2026-11": month(watch: 500, shorts: 100)], now: later)
         #expect(up.change == 0.5)
         let january = stats(
             .month(year: 2026, month: 1), ["2026-01": month(watch: 300), "2025-12": month(listen: 600)],
-            now: date(2026, 1, 15))
+            now: date(2026, 2, 1))
         #expect(january.change == -0.5)
-        #expect(stats(.year(2026), ["2026-12": current, "2026-11": month(watch: 600)]).change == nil)
+        #expect(stats(.year(2026), ["2026-12": current, "2026-11": month(watch: 600)], now: later).change == nil)
+    }
+
+    @Test("the current month is compared with the same days of the previous month")
+    func changeLikeForLike() {
+        let december = RecapPeriod.month(year: 2026, month: 12)
+        let current = month(watch: 1800, days: [1: 900, 2: 900])
+        // 2 December: a heavy November counts only its 1st and 2nd.
+        let november = month(watch: 31200, days: [1: 600, 2: 600, 20: 30000])
+        let early = stats(december, ["2026-12": current, "2026-11": november], now: date(2026, 12, 2))
+        #expect(early.change == 0.5)
+        // The 10 min rule applies to those same days, however big the whole month was.
+        let thin = month(watch: 30599, days: [1: 300, 2: 299, 20: 30000])
+        #expect(stats(december, ["2026-12": current, "2026-11": thin], now: date(2026, 12, 2)).change == nil)
+        // 31 March against a 28-day February: all of February.
+        let march = stats(
+            .month(year: 2026, month: 3),
+            ["2026-03": month(watch: 900), "2026-02": month(watch: 600, days: [28: 600])],
+            now: date(2026, 3, 31))
+        #expect(march.change == 0.5)
     }
 
     @Test("hasEnoughData starts at 10 minutes, Shorts included")

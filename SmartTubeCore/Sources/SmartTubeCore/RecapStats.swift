@@ -76,7 +76,8 @@ public struct RecapStats: Sendable, Equatable {
     public static let minimumSeconds = 600
     /// A day counts as active (and in a streak) from 5 min.
     public static let activeDaySeconds = 300
-    /// The previous month needs 10 min for a "vs last month" figure.
+    /// The previous month (its same days, for the current month) needs 10 min for a "vs last
+    /// month" figure.
     public static let changeBaseSeconds = 600
     /// How many channels, genres and videos the top lists hold.
     public static let topCount = 5
@@ -109,8 +110,10 @@ public struct RecapStats: Sendable, Equatable {
     /// From channel seconds × each channel's genre; channels without a genre count as `.other`.
     public let topGenres: [RecapGenre]
     public let topVideos: [RecapVideo]
-    /// A month only: the total's change versus the previous month (0.25 = +25 %), when that month
-    /// has at least `changeBaseSeconds`.
+    /// A month only: the total's change versus the previous month (0.25 = +25 %), when the
+    /// compared part of that month has at least `changeBaseSeconds`. The current month is compared
+    /// with the same days of the previous month (1–18 December against 1–18 November); a past
+    /// month with the whole previous month.
     public let change: Double?
     public let persona: RecapPersona
     /// Other personas that match, in rule order, at most `traitCount`.
@@ -161,7 +164,7 @@ public struct RecapStats: Sendable, Equatable {
             channelCount: channelCount, topChannels: topChannels,
             topGenres: Array(genres.prefix(topCount)),
             topVideos: rankedVideos(periodMonths),
-            change: change(of: period, total: total, months: months),
+            change: change(of: period, total: total, months: months, now: now, calendar: calendar),
             persona: personas.first ?? .balanced,
             traits: Array(personas.dropFirst().prefix(traitCount)))
     }
@@ -229,11 +232,24 @@ public struct RecapStats: Sendable, Equatable {
         return hours.firstIndex(of: best)
     }
 
-    private static func change(of period: RecapPeriod, total: Int, months: [String: RecapMonth]) -> Double? {
-        guard let previous = period.previous(), let key = previous.monthKeys().first,
-            let month = months[key]
+    /// The total versus the previous month. For the current month it is like for like: the month
+    /// so far against the previous month's same first days (to the 2nd against 1–2 November, not
+    /// all of November), so early in a month it doesn't always show a drop. A past month is
+    /// compared whole with the whole previous month.
+    private static func change(
+        of period: RecapPeriod, total: Int, months: [String: RecapMonth], now: Date, calendar: Calendar
+    ) -> Double? {
+        guard case .month(let year, let monthNumber) = period, let previous = period.previous(),
+            let key = previous.monthKeys().first, let month = months[key]
         else { return nil }
-        let base = month.watchSeconds + month.listenSeconds + month.shortsSeconds
+        let today = calendar.dateComponents([.year, .month, .day], from: now)
+        let base: Int
+        if today.year == year, today.month == monthNumber, let day = today.day {
+            // Days past the previous month's length are 0 in its padded `daySeconds`.
+            base = month.daySeconds.prefix(max(day, 0)).reduce(0, +)
+        } else {
+            base = month.watchSeconds + month.listenSeconds + month.shortsSeconds
+        }
         guard base >= changeBaseSeconds else { return nil }
         return Double(total - base) / Double(base)
     }
