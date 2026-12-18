@@ -43,6 +43,8 @@ public final class AppServices {
         self.intelligence = intelligence
         home = TVHomeFeedViewModel(api: api, profile: profile)
         home.becauseLineWriter = { [intelligence] rows in
+            // Cheap, and the model may have finished downloading since the last check.
+            intelligence.refresh()
             let queries = rows.map {
                 BecauseQuery(rowID: $0.rowID, channelTitle: $0.channelTitle, candidateTitles: $0.videos.map(\.title))
             }
@@ -53,10 +55,14 @@ public final class AppServices {
     /// Refines the channel genres with the on-device model, at most once a day (Home's and
     /// Recap's `.task`). Nothing is learned with Watch History or "Learn From What I Watch" off.
     public func refineGenresIfDue() async {
-        let current = settings.settings
-        guard current.historyState == .enabled, current.personalizationEnabled else { return }
+        guard Self.learnsGenres(settings.settings) else { return }
         intelligence.refresh()
         await ChannelGenreRefiner.refineIfDue(profile: profile, intelligence: intelligence.active)
+    }
+
+    /// Genres are learned only with Watch History on and "Learn From What I Watch" on.
+    static func learnsGenres(_ settings: AppSettings) -> Bool {
+        settings.historyState == .enabled && settings.personalizationEnabled
     }
 
     /// The signed-in account changed (or its token was refreshed).
@@ -100,5 +106,19 @@ extension View {
             .onChange(of: services.settings.settings.appleIntelligenceEnabled, initial: true) { _, enabled in
                 services.intelligence.update(enabled: enabled)
             }
+            .modifier(IntelligenceRefreshOnActive(intelligence: services.intelligence))
+    }
+}
+
+/// Rechecks Apple Intelligence each time the app comes to the foreground: it may have been
+/// turned on in Settings, or its model downloaded, while the app was away.
+private struct IntelligenceRefreshOnActive: ViewModifier {
+    let intelligence: TasteIntelligenceProvider
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.onChange(of: scenePhase) { _, phase in
+            if phase == .active { intelligence.refresh() }
+        }
     }
 }

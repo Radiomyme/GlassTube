@@ -146,4 +146,21 @@ struct ChannelGenreRefinerTests {
         #expect(profile.channelGenres.genres.isEmpty)
         #expect(profile.channelGenres.lastRefinedAt == Self.start.addingTimeInterval(60))
     }
+
+    @Test("genres are learned only with Watch History and Learn From What I Watch on")
+    func learnsOnlyWithHistoryAndPersonalization() {
+        var settings = AppSettings()
+        settings.historyState = .enabled
+        settings.personalizationEnabled = true
+        #expect(AppServices.learnsGenres(settings))
+
+        settings.personalizationEnabled = false
+        #expect(!AppServices.learnsGenres(settings))
+
+        settings.personalizationEnabled = true
+        for state in AppSettings.HistoryState.allCases where state != .enabled {
+            settings.historyState = state
+            #expect(!AppServices.learnsGenres(settings))
+        }
+    }
 }
