@@ -52,13 +52,13 @@ struct RecapPeriodTests {
                 == WatchStatsStore.recapCalendar(matching: buddhist))
     }
 
-    @Test("titles are formatted in the calendar's locale")
+    @Test("titles are formatted in the calendar's locale, capitalized as headings")
     func titles() {
         #expect(RecapPeriod.month(year: 2026, month: 12).title(calendar: calendar) == "December 2026")
         #expect(RecapPeriod.year(2026).title(calendar: calendar) == "2026")
         var french = calendar
         french.locale = Locale(identifier: "fr_FR")
-        #expect(RecapPeriod.month(year: 2026, month: 3).title(calendar: french) == "mars 2026")
+        #expect(RecapPeriod.month(year: 2026, month: 3).title(calendar: french) == "Mars 2026")
     }
 }
 

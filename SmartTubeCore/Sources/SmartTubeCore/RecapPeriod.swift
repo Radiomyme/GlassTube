@@ -45,13 +45,15 @@ public enum RecapPeriod: Hashable, Codable, Sendable {
     }
 
     /// "December 2026" or "2026", in `calendar`'s locale (the system's when it has none). Formatted
-    /// by Foundation, so it needs no string catalog key.
+    /// by Foundation, so it needs no string catalog key. Capitalized as a heading ("Mars 2026" in
+    /// French, where months are lowercase mid-sentence).
     public func title(calendar: Calendar) -> String {
         var gregorian = Self.gregorianCalendar(matching: calendar)
         gregorian.locale = calendar.locale ?? .autoupdatingCurrent
         var style = Date.FormatStyle(
             date: .omitted, time: .omitted, locale: gregorian.locale ?? .autoupdatingCurrent,
             calendar: gregorian, timeZone: gregorian.timeZone)
+        style.capitalizationContext = .beginningOfSentence
         let parts: DateComponents
         switch self {
         case .month(let year, let month):
