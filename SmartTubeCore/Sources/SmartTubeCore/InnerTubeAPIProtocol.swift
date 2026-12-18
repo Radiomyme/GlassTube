@@ -41,6 +41,9 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
 
     // MARK: Watch next
     func fetchNextInfo(videoId: String) async throws -> NextInfo
+    /// The video's related videos alone (Home's suggestions). The default asks `fetchNextInfo`;
+    /// `InnerTubeAPI` sends only the anonymous WEB `/next`, signed in or out.
+    func fetchRelatedVideos(videoId: String) async throws -> [Video]
 
     // MARK: Channel
     func fetchChannelThumbnailURL(channelId: String) async throws -> URL?
@@ -100,6 +103,10 @@ public extension InnerTubeAPIProtocol {
     /// Searches using default filter and no continuation.
     func search(query: String) async throws -> VideoGroup {
         try await search(query: query, continuationToken: nil, filter: .default)
+    }
+
+    func fetchRelatedVideos(videoId: String) async throws -> [Video] {
+        try await fetchNextInfo(videoId: videoId).relatedVideos
     }
 }
 

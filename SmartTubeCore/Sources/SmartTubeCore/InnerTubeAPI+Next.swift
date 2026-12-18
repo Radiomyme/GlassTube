@@ -69,6 +69,14 @@ extension InnerTubeAPI {
             commentsContinuation: parts.commentsContinuation, description: parts.description, title: parts.title)
     }
 
+    /// The related videos of `videoId` from the anonymous WEB `/next` alone: one request, signed
+    /// in or out (the signed-in TV `/next` adds nothing Home's suggestions use).
+    public func fetchRelatedVideos(videoId: String) async throws -> [Video] {
+        let related = try await fetchWebNextParts(videoId: videoId).relatedVideos
+        tubeLog.notice("fetchRelatedVideos → related=\(related.count, privacy: .public)")
+        return related
+    }
+
     /// The WEB `/next` for `videoId`, parsed off the actor. Keeps its comments token for
     /// `fetchComments`.
     private func fetchWebNextParts(videoId: String) async throws -> WebNextParts {
