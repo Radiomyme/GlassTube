@@ -110,6 +110,9 @@ public final class TVHomeFeedViewModel {
     @ObservationIgnored var relatedMemo: [String: (fetchedAt: Date, videos: [Video])] = [:]
     /// The "Because you watch" subtitles written so far, by row ID, for the app's lifetime.
     @ObservationIgnored var becauseSubtitleCache: [String: String] = [:]
+    /// Bumped each time the written subtitles are forgotten: a write still running then keeps
+    /// none of its lines (`writeBecauseSubtitles`).
+    @ObservationIgnored var subtitleWriterEpoch = 0
     /// Bumped when this device's history is cleared: suggestions built from it meanwhile drop
     /// their "Because you watch" rows.
     @ObservationIgnored var historyClears = 0

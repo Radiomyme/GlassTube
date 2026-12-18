@@ -6,7 +6,7 @@ import Testing
 // MARK: - TVHomeFeedSubtitleTests
 //
 // The "Because you watch" lines a writer gave don't outlive it: "Use Apple Intelligence" turned
-// off, Home forgets them (`forgetWrittenSubtitles`).
+// off, Home forgets them (`forgetWrittenSubtitles`), and a write still running then keeps none.
 
 @Suite("tvOS Home feed: written subtitles")
 @MainActor
@@ -18,6 +18,27 @@ struct TVHomeFeedSubtitleTests {
         func lines(_ rows: [BecauseRow]) -> [String: String] {
             guard let prefix else { return [:] }
             return Dictionary(uniqueKeysWithValues: rows.map { ($0.rowID, "\(prefix) \($0.channelTitle)") })
+        }
+    }
+
+    /// The model's writer, holding its answer until `release()`; turned off, it writes nothing.
+    @MainActor
+    private final class SlowWriter {
+        var turnedOff = false
+        private var held: [CheckedContinuation<Void, Never>] = []
+        private(set) var answered = false
+        var isHolding: Bool { !held.isEmpty }
+
+        func lines(_ rows: [BecauseRow]) async -> [String: String] {
+            guard !turnedOff else { return [:] }
+            await withCheckedContinuation { held.append($0) }
+            answered = true
+            return Dictionary(uniqueKeysWithValues: rows.map { ($0.rowID, "Model \($0.channelTitle)") })
+        }
+
+        func release() {
+            held.forEach { $0.resume() }
+            held = []
         }
     }
 
@@ -48,5 +69,27 @@ struct TVHomeFeedSubtitleTests {
         vm.forgetWrittenSubtitles()
         await waitForTasks { subtitles(vm) == ["Again c2", "Again c3"] }
         #expect(subtitles(vm) == ["Again c2", "Again c3"])
+    }
+
+    @Test("Lines a writer gives after it was turned off are dropped")
+    func forgetWhileWriting() async {
+        let (profile, history) = seededHomeProfile(10)
+        let vm = makeHomeViewModel(
+            api: homeSuggestionsMock(history), localHistory: { profile.history.videos }, profile: profile)
+        let writer = SlowWriter()
+        vm.becauseLineWriter = { await writer.lines($0) }
+        defer { vm.cancel() }
+        await vm.updateAuthToken(nil)
+        await waitForTasks { writer.isHolding }
+
+        // Turned off while the model is still writing; then its answer comes.
+        writer.turnedOff = true
+        vm.forgetWrittenSubtitles()
+        writer.release()
+        await waitForTasks { writer.answered }
+
+        #expect(!subtitles(vm).isEmpty)
+        #expect(subtitles(vm).allSatisfy { $0 == nil })
+        #expect(vm.becauseSubtitleCache.isEmpty)
     }
 }

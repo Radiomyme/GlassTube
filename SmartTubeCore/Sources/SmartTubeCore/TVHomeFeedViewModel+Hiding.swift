@@ -70,6 +70,7 @@ extension TVHomeFeedViewModel {
         sources.becauseSubtitles = [:]
         relatedMemo = [:]
         becauseSubtitleCache = [:]
+        subtitleWriterEpoch += 1
         recompose()
     }
 
