@@ -33,6 +33,9 @@ final class PhonePlayerSession {
     /// Hosts the captions and spinner in the controller's content overlay view (kept here: it is
     /// no child of the controller, see `addContentOverlay`).
     @ObservationIgnored private var contentOverlay: UIViewController?
+    /// Hands the view model every settings change, also while Picture in Picture plays on after
+    /// Close with no player screen left to do it (Watch History turned off must stop Recap).
+    @ObservationIgnored private var settingsStore: SettingsStore?
 
     init(vm: PlaybackViewModel) {
         self.vm = vm
@@ -50,8 +53,36 @@ final class PhonePlayerSession {
         pipLog.notice("Picture in Picture supported: \(supported, privacy: .public)")
     }
 
+    /// Gives the view model `store`'s settings now (before a load: history, SponsorBlock and the
+    /// requests need them), then each time they change, until the session ends or is gone.
+    func followSettings(of store: SettingsStore) {
+        let isFollowing = settingsStore != nil
+        settingsStore = store
+        if isFollowing { apply(store.settings) } else { trackSettings() }
+    }
+
+    /// Applies the settings and asks to hear of their next change (Observation tells only once).
+    private func trackSettings() {
+        guard let settingsStore else { return }
+        let settings = withObservationTracking {
+            settingsStore.settings
+        } onChange: { [weak self] in
+            // Told before the change is stored: read it once it is, on the main actor.
+            Task { @MainActor in self?.trackSettings() }
+        }
+        apply(settings)
+    }
+
+    private func apply(_ settings: AppSettings) {
+        vm.updateSettings(settings)
+        // Settings › Player › Play in Background: AVPlayer otherwise pauses a video whose app
+        // leaves the screen.
+        vm.player.audiovisualBackgroundPlaybackPolicy = settings.playsInBackground ? .continuesIfPossible : .pauses
+    }
+
     /// Ends the session for good: the view model closes and the controller lets go of the player.
     func end() {
+        settingsStore = nil
         finishRestore(false)
         vm.close()
         controller.player = nil

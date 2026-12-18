@@ -66,19 +66,14 @@ struct PhonePlayerView: View {
             // Back from full screen, or opened again from Picture in Picture: already playing.
             guard !session.hasStarted else { return }
             session.hasStarted = true
-            // Before loading: history, SponsorBlock and the requests need them.
-            vm.updateSettings(store.settings)
-            applyBackgroundPolicy(store.settings)
+            // Now, before loading, and on every change, also in Picture in Picture after Close.
+            session.followSettings(of: store)
             vm.updateAuthToken(auth.accessToken)
             // A caption or speed picked in the player is kept for the next videos, as on Apple TV.
             vm.persistCaptionLanguage = { store.settings.preferredCaptionLanguage = $0 }
             vm.saveChannelPlaybackSpeeds = { store.settings.channelPlaybackSpeeds = $0 }
             vm.load(video: vm.currentVideo ?? video)
             vm.setPlaybackSpeed(vm.effectivePlaybackSpeed)
-        }
-        .onChange(of: store.settings) { _, settings in
-            vm.updateSettings(settings)
-            applyBackgroundPolicy(settings)
         }
         .onChange(of: auth.accessToken) { _, token in vm.updateAuthToken(token) }
         .onChange(of: scenePhase) { _, phase in
@@ -129,12 +124,6 @@ struct PhonePlayerView: View {
             }
             .padding()
         }
-    }
-
-    /// Settings › Player › Play in Background: AVPlayer otherwise pauses a video whose app
-    /// leaves the screen.
-    private func applyBackgroundPolicy(_ settings: AppSettings) {
-        vm.player.audiovisualBackgroundPlaybackPolicy = settings.playsInBackground ? .continuesIfPossible : .pauses
     }
 }
 
