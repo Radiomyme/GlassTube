@@ -1,7 +1,8 @@
 import SmartTubeKit
 import SwiftUI
 
-/// A channel: its banner and header (subscribe or follow, and whether to skip its sponsors),
+/// A channel: its banner and header (subscribe, or add to favorites signed out, and whether to
+/// skip its sponsors),
 /// then its Videos or Shorts.
 struct PhoneChannelView: View {
     let channelId: String
@@ -16,7 +17,6 @@ struct PhoneChannelView: View {
     @Environment(NoticeCenter.self) private var notices
     @State private var model = LazyModel<ChannelViewModel>()
     @State private var tab: Tab = .videos
-    @State private var isFollowedLocally = false
 
     private var vm: ChannelViewModel { model { ChannelViewModel(api: api) } }
     private var showsShorts: Bool { !vm.shorts.isEmpty && !store.settings.hideShorts }
@@ -64,9 +64,8 @@ struct PhoneChannelView: View {
             vm.filter = filter
         }
         .task(id: vm.channel?.id) {
-            guard let id = vm.channel?.id else { return }
-            isFollowedLocally = await LocalSubscriptionStore.shared.isFollowing(id)
-            if auth.isSignedIn { await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
+            guard vm.channel != nil, auth.isSignedIn else { return }
+            await SubscriptionStateStore.shared.loadListIfNeeded(api: api)
         }
     }
 
@@ -97,7 +96,7 @@ struct PhoneChannelView: View {
         .padding(.horizontal)
     }
 
-    /// Signed in, the account's subscription; signed out, a follow kept on the device.
+    /// Signed in, the account's subscription; signed out, a favorite kept on the device.
     @ViewBuilder private func subscribeButton(_ channel: Channel) -> some View {
         if auth.isSignedIn {
             if let subscribed = SubscriptionStateStore.shared.isSubscribed(to: channel.id) {
@@ -114,15 +113,8 @@ struct PhoneChannelView: View {
                 .disabled(SubscriptionStateStore.shared.pending.contains(channel.id))
             }
         } else {
-            Button {
-                Task { await toggleFollow(channel) }
-            } label: {
-                Label(
-                    isFollowedLocally ? "Following" : "Follow",
-                    systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(isFollowedLocally ? Color(.systemGray4) : accent)
+            FavoriteChannelButton(
+                channel: LocalChannel(id: channel.id, title: channel.title, thumbnailURL: channel.thumbnailURL))
         }
     }
 
@@ -138,7 +130,8 @@ struct PhoneChannelView: View {
         } label: {
             Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.glass)
+        .tint(.primary)
     }
 
     /// The store shows the new state at once and puts it back when the request fails: say so,
@@ -152,15 +145,5 @@ struct PhoneChannelView: View {
                 subscribe ? String(localized: "Could Not Subscribe") : String(localized: "Could Not Unsubscribe")
             notices.notify(title, detail: channel.title, isError: true)
         }
-    }
-
-    private func toggleFollow(_ channel: Channel) async {
-        if isFollowedLocally {
-            await LocalSubscriptionStore.shared.unfollow(channelId: channel.id)
-        } else {
-            await LocalSubscriptionStore.shared.follow(
-                LocalChannel(id: channel.id, title: channel.title, thumbnailURL: channel.thumbnailURL))
-        }
-        isFollowedLocally.toggle()
     }
 }

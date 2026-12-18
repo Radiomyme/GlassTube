@@ -1986,6 +1986,16 @@
         }
       }
     },
+    "Add to Favorites" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter aux favoris"
+          }
+        }
+      }
+    },
     "Add to Queue" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -21974,6 +21984,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按频道记住播放速度"
+          }
+        }
+      }
+    },
+    "Remove from Favorites" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer des favoris"
           }
         }
       }

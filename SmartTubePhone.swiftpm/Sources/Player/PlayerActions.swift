@@ -1,9 +1,9 @@
 import SmartTubeKit
 import SwiftUI
 
-/// The actions under the video, scrolling sideways: Like and Dislike, Previous and Next,
-/// Save, Share, Comments, and the player's settings (quality, captions, audio, sleep timer).
-/// Speed is in Apple's player, as on Apple TV.
+/// The actions under the video, scrolling sideways: Like and Dislike (signed out, the likes
+/// count only), Previous and Next, Save, Share, Comments, and the player's settings (quality,
+/// captions, audio, sleep timer). Speed is in Apple's player, as on Apple TV.
 struct PlayerActions: View {
     let vm: PlaybackViewModel
     let video: Video
@@ -15,8 +15,20 @@ struct PlayerActions: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                // Signed out, a vote is kept on this device.
-                likeButtons
+                // Voting needs an account: signed out, the likes count alone.
+                if auth.isSignedIn {
+                    likeButtons
+                } else if let likes = vm.voteCounts?.likes {
+                    Label {
+                        Text(likes, format: .number.notation(.compactName))
+                    } icon: {
+                        Image(systemName: AppSymbol.thumbsUp)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .accessibilityLabel(Text("\(likes) likes"))
+                }
                 if vm.hasPrevious {
                     pill("Previous", AppSymbol.previousTrack) { vm.playPrevious() }
                 }
@@ -28,13 +40,17 @@ struct PlayerActions: View {
                     ShareLink(item: url, subject: Text(video.title)) {
                         Label("Share", systemImage: AppSymbol.share)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.glass)
                     .buttonBorderShape(.capsule)
                 }
                 pill("Comments", AppSymbol.comments, action: showComments)
                 PlaybackSettingsMenu(vm: vm)
             }
             .controlSize(.small)
+            // White on glass: the accent color stays for progress and the selected tab.
+            .foregroundStyle(.primary)
+            .tint(.primary)
+            .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
     }
@@ -59,7 +75,7 @@ struct PlayerActions: View {
                 .labelStyle(.iconOnly)
                 .symbolVariant(vm.likeStatus == .dislike ? .fill : .none)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
     }
 
@@ -77,13 +93,13 @@ struct PlayerActions: View {
         } label: {
             Label("Save", systemImage: inWatchLater ? AppSymbol.watchLaterPlaylist : AppSymbol.addToPlaylist)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
     }
 
     private func pill(_ title: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(title, systemImage: symbol, action: action)
-            .buttonStyle(.bordered)
+            .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
     }
 
@@ -157,7 +173,7 @@ private struct PlaybackSettingsMenu: View {
         } label: {
             Label("Settings", systemImage: AppSymbol.playbackSettings)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
     }
 

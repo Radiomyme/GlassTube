@@ -33,7 +33,7 @@ struct VideoDescription: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(Duration.seconds(chapter.startTime), format: .time(pattern: .minuteSecond))
                                             .font(.caption.monospacedDigit())
-                                            .foregroundStyle(.tint)
+                                            .foregroundStyle(.secondary)
                                         Text(chapter.title).font(.caption.weight(.medium)).lineLimit(2)
                                             .multilineTextAlignment(.leading)
                                     }

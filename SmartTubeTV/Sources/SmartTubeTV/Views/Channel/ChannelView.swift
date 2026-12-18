@@ -199,8 +199,8 @@ private struct ChannelPage: View {
                     Task { await toggleFollow(channel) }
                 } label: {
                     Label(
-                        isFollowedLocally ? "Unfollow" : "Follow",
-                        systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
+                        isFollowedLocally ? "Remove from Favorites" : "Add to Favorites",
+                        systemImage: isFollowedLocally ? AppSymbol.favorited : AppSymbol.favorite
                     )
                 }
                 .secondaryActionButtonStyle()

@@ -2,17 +2,19 @@ import SmartTubeKit
 import SwiftUI
 
 /// Library: Subscriptions, History, Playlists (with the Current Queue) and Channels, one at a
-/// time, as on Apple TV. Signed out, Subscriptions and Channels show the channels followed on
-/// the device, and History this device's history.
+/// time, as on Apple TV. Signed out, Favorites (in place of Subscriptions) and Channels show the
+/// channels starred on the device, and History this device's history.
 struct PhoneLibraryView: View {
     enum Section: String, CaseIterable, Identifiable {
         case subscriptions, history, playlists, channels
 
         var id: Self { self }
 
-        var title: String {
+        /// Signed out, Subscriptions are this device's favorites.
+        func title(signedIn: Bool) -> String {
             switch self {
-            case .subscriptions: String(localized: "Subscriptions")
+            case .subscriptions where signedIn: String(localized: "Subscriptions")
+            case .subscriptions: String(localized: "Favorites")
             case .history: String(localized: "History")
             case .playlists: String(localized: "Playlists")
             case .channels: String(localized: "Channels")
@@ -47,9 +49,6 @@ struct PhoneLibraryView: View {
     @State private var showsSignIn = false
 
     private var vm: LibraryViewModel { model { LibraryViewModel(api: api, section: section.model) } }
-
-    /// Settings › Interface › Accent Color, which the selected chip shows.
-    private var accent: Color { store.settings.accentColor.color ?? PhoneTheme.accent }
 
     var body: some View {
         ScrollView {
@@ -89,13 +88,15 @@ struct PhoneLibraryView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(Section.allCases) { chip in
-                        Button(chip.title) {
+                        Button(chip.title(signedIn: auth.isSignedIn)) {
                             if section == chip { vm.reload() } else { section = chip }
                         }
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.capsule)
-                        .tint(section == chip ? accent : Color(.systemGray5))
-                        .foregroundStyle(section == chip ? .white : .primary)
+                        // The selected chip in white, as in Apple Music: red text and fills
+                        // stay for progress and the selected tab.
+                        .tint(section == chip ? Color.primary : Color(.systemGray5))
+                        .foregroundStyle(section == chip ? Color(.systemBackground) : .primary)
                         .accessibilityAddTraits(section == chip ? .isSelected : [])
                         .id(chip)
                     }
@@ -182,15 +183,17 @@ struct PhoneLibraryView: View {
     @ViewBuilder private var status: some View {
         if needsSignIn {
             ContentUnavailableView {
-                Label("Sign in to see your \(section.title.lowercased())", systemImage: AppSymbol.personCircleQuestion)
+                Label(
+                    "Sign in to see your \(section.title(signedIn: false).lowercased())",
+                    systemImage: AppSymbol.personCircleQuestion)
             } actions: {
                 Button("Sign In") { showsSignIn = true }.buttonStyle(.borderedProminent)
             }
         } else if !auth.isSignedIn, section == .subscriptions, !vm.isAwaitingContent, vm.displayedVideos.isEmpty {
             ContentUnavailableView {
-                Label("Follow channels to see their latest videos here", systemImage: AppSymbol.followChannels)
+                Label("Your favorite channels' latest videos show here", systemImage: AppSymbol.favorite)
             } description: {
-                Text("Open a channel and tap Follow, or sign in.")
+                Text("Open a channel and tap Add to Favorites, or sign in.")
             } actions: {
                 Button("Sign In") { showsSignIn = true }.buttonStyle(.borderedProminent)
             }

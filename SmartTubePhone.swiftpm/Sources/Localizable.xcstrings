@@ -121,6 +121,16 @@
         }
       }
     },
+    "%lld likes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld J'aime"
+          }
+        }
+      }
+    },
     "%lld min": {
       "localizations": {
         "fr": {
@@ -277,6 +287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compte"
+          }
+        }
+      }
+    },
+    "Add to Favorites": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter aux favoris"
           }
         }
       }
@@ -1091,6 +1111,16 @@
         }
       }
     },
+    "Favorites": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoris"
+          }
+        }
+      }
+    },
     "Filler Tangent": {
       "localizations": {
         "fr": {
@@ -1347,6 +1377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tutoriels et bricolage"
+          }
+        }
+      }
+    },
+    "In Favorites": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans vos favoris"
           }
         }
       }
@@ -1897,6 +1937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrez une chaîne et sélectionnez « Passer les sponsors : oui » pour l’ajouter ici."
+          }
+        }
+      }
+    },
+    "Open a channel and tap Add to Favorites, or sign in.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez une chaîne et touchez Ajouter aux favoris, ou connectez-vous."
           }
         }
       }
@@ -3297,6 +3347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vos goûts"
+          }
+        }
+      }
+    },
+    "Your favorite channels' latest videos show here": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les dernières vidéos de vos chaînes favorites s'affichent ici"
           }
         }
       }

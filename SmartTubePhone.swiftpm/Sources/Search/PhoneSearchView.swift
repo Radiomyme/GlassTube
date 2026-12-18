@@ -142,8 +142,9 @@ struct PhoneSearchView: View {
                         Label(LocalizedStringKey(filter.label), systemImage: AppSymbol.xmark)
                             .font(.footnote.weight(.medium))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.glass)
                     .buttonBorderShape(.capsule)
+                    .tint(.primary)
                 }
             }
             .padding(.horizontal)

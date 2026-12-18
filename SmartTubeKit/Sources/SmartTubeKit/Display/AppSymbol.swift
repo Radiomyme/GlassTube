@@ -52,6 +52,9 @@ public enum AppSymbol {
     public static let notInterested = "hand.raised"
     public static let follow = "bell"
     public static let unfollow = "bell.slash"
+    /// A channel in this device's favorites (followed without an account), and one to add.
+    public static let favorite = "star"
+    public static let favorited = "star.fill"
 
     // MARK: - Status / info
     public static let warning = "exclamationmark.triangle.fill"

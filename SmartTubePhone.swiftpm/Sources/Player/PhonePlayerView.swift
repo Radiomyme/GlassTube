@@ -35,6 +35,7 @@ struct PhonePlayerView: View {
                         Button("Close", systemImage: AppSymbol.closePlayer) { dismiss() }
                             .labelStyle(.iconOnly)
                             .font(.title3.weight(.semibold))
+                            .tint(.primary)
                             .padding()
                         Spacer()
                     }
@@ -127,13 +128,14 @@ struct PhonePlayerView: View {
     }
 }
 
-/// The title, channel (with Subscribe), views and age of the playing video, and why it
-/// doesn't play.
+/// The title, channel (with Subscribe, or the favorites star signed out), views and age of the
+/// playing video, and why it doesn't play.
 private struct VideoDetails: View {
     let video: Video
     let vm: PlaybackViewModel
     @Environment(\.navigate) private var navigate
     @Environment(SettingsStore.self) private var store
+    @Environment(AuthService.self) private var auth
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -150,7 +152,10 @@ private struct VideoDetails: View {
                 .buttonStyle(.plain)
                 .disabled(vm.currentChannelId == nil)
                 Spacer()
-                if let subscribed = vm.subscribedToCurrentChannel {
+                if !auth.isSignedIn, let channelId = vm.currentChannelId {
+                    FavoriteChannelButton(
+                        channel: LocalChannel(id: channelId, title: video.channelTitle), isCompact: true)
+                } else if let subscribed = vm.subscribedToCurrentChannel {
                     // Subscribe takes the accent color picked in Settings, as the root's tint.
                     Button(subscribed ? "Subscribed" : "Subscribe") { vm.toggleSubscription() }
                         .buttonStyle(.borderedProminent)

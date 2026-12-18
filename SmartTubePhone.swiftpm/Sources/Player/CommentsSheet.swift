@@ -59,7 +59,7 @@ private struct CommentThread: View {
                     if showsReplies { replies.load() }
                 }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.tint)
+                .foregroundStyle(.secondary)
                 .buttonStyle(.plain)
                 .padding(.leading, 44)
                 if showsReplies {
