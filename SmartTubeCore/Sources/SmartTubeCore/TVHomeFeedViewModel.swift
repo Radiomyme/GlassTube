@@ -228,7 +228,8 @@ public final class TVHomeFeedViewModel {
             defer { if generation == loadGeneration { isFillingRecommended = false } }
             // First paint: subscriptions, recommendations, watch history (what was watched
             // isn't recommended).
-            async let subscriptions = signedIn ? Self.subscriptions(api) : []
+            // Signed out, the channels starred on this device stand in for subscriptions.
+            async let subscriptions = signedIn ? Self.subscriptions(api) : Self.favorites(api)
             async let accountHistory = signedIn ? Self.history(api) : [Video]?.some([])
             async let recommendations = Self.recommendations(api, token: nil, trendingTopic: Self.trendingTopics[0])
             async let shorts = Self.shorts(api)

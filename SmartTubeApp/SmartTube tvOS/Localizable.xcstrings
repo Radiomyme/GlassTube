@@ -15912,6 +15912,16 @@
         }
       }
     },
+    "New from Favorites" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveautés de vos favoris"
+          }
+        }
+      }
+    },
     "New from Subscriptions" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -30646,7 +30656,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Top 10 en %@"
+            "value" : "Top 10 · %@"
           }
         }
       }

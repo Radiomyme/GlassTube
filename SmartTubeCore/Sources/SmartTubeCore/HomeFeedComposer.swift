@@ -42,8 +42,10 @@ public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
     /// progress.
     var isPersonal: Bool {
         switch self {
-        case .subscriptions, .playlists: return true
-        case .continueWatching, .topTen, .forYou, .trendingMusic, .shorts, .becauseYouWatch, .recommended:
+        case .playlists: return true
+        // Signed out, the newest videos of this device's favorite channels.
+        case .continueWatching, .subscriptions, .topTen, .forYou, .trendingMusic, .shorts, .becauseYouWatch,
+            .recommended:
             return false
         }
     }
@@ -232,15 +234,13 @@ public enum HomeFeedComposer {
         let signedIn = input.isSignedIn
         // Newest first, like Library › Subscriptions: YouTube's TV feed mixes ages
         // ("4 hours ago, 3 days ago, 1 day ago"). Undated videos keep their place at the end.
-        let subscriptionVideos =
-            signedIn
-            ? input.subscriptions.filter { !$0.isShort }.enumerated()
-                .sorted { a, b in
-                    let (da, db) = (a.element.publishedAt ?? .distantPast, b.element.publishedAt ?? .distantPast)
-                    return da != db ? da > db : a.offset < b.offset
-                }
-                .map(\.element)
-            : []
+        // Signed out, the subscriptions are this device's favorite channels.
+        let subscriptionVideos = input.subscriptions.filter { !$0.isShort }.enumerated()
+            .sorted { a, b in
+                let (da, db) = (a.element.publishedAt ?? .distantPast, b.element.publishedAt ?? .distantPast)
+                return da != db ? da > db : a.offset < b.offset
+            }
+            .map(\.element)
         // Like YouTube's home: subscribed channels too (Subscriptions has the newest uploads;
         // `take` keeps a video in one row only). Finished videos aren't recommended again.
         let recommendedVideos = input.recommendations.filter { !$0.isShort && !$0.isFinishedRemotely }
@@ -297,7 +297,9 @@ public enum HomeFeedComposer {
             videos: Array(uniqued(input.topChart.filter { !$0.isShort }).prefix(MusicCharts.topCount)), ranked: true,
             titleArgument: input.chartRegionName,
             subtitle: String(localized: "Today's most-played music videos on YouTube"))
-        add(.subscriptions, title: HomeRowKind.subscriptions.settingsTitle, videos: subscriptionVideos)
+        add(
+            .subscriptions, title: signedIn ? HomeRowKind.subscriptions.settingsTitle : "New from Favorites",
+            videos: subscriptionVideos)
         add(.forYou, title: HomeRowKind.forYou.settingsTitle, videos: input.forYou.filter { !$0.isShort })
         add(
             .trendingMusic, title: HomeRowKind.trendingMusic.settingsTitle,

@@ -10,6 +10,11 @@ private let tvHomeLog = Logger(subsystem: appSubsystem, category: "TVHome")
 extension TVHomeFeedViewModel {
 
     /// `nil` when the request failed.
+    /// Signed out, the newest videos of the channels in this device's favorites.
+    nonisolated static func favorites(_ api: any InnerTubeAPIProtocol) async -> [Video] {
+        await LocalSubscriptionFeedService.shared.fetchFeed(api: api)
+    }
+
     nonisolated static func subscriptions(_ api: any InnerTubeAPIProtocol) async -> [Video]? {
         do { return try await api.fetchSubscriptions().videos } catch {
             tvHomeLog.error("subscriptions failed: \(error.localizedDescription)")

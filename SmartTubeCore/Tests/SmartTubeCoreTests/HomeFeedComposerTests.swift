@@ -267,7 +267,7 @@ struct HomeFeedComposerTests {
     func signedOut() {
         let feed = HomeFeedComposer.compose(
             input(
-                subscriptions: [video("s1", channel: "sub")],
+                subscriptions: [],
                 recommendations: (1...7).map { video("r\($0)", channel: "sub") },
                 history: [video("h1", progress: 0.5)],
                 shorts: [video("x1", short: true)],
@@ -277,6 +277,19 @@ struct HomeFeedComposerTests {
         #expect(feed.rows.map(\.kind) == [.continueWatching, .shorts, .recommended])
         #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["h1"])
         #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r6", "r7"])
+    }
+
+    @Test("Signed out, the favorite channels' videos fill New from Favorites")
+    func signedOutFavorites() {
+        var favoritesInput = input(
+            subscriptions: [video("s1", channel: "fav"), video("x2", short: true)],
+            recommendations: (1...3).map { video("r\($0)") }, isSignedIn: false)
+        favoritesInput.featuredCount = 0
+        let feed = HomeFeedComposer.compose(favoritesInput)
+        let favorites = row(.subscriptions, in: feed)
+        #expect(favorites?.title == "New from Favorites")
+        #expect(favorites?.videos.map(\.id) == ["s1"])
+        #expect(row(.playlists, in: feed) == nil)
     }
 
     // MARK: - For You and "Because you watch"
@@ -385,6 +398,7 @@ struct HomeFeedComposerTests {
             forYou: [video("f1"), video("d1")], becauseRows: [],
             recommendations: [video("d1"), video("r1"), video("r2")], disliked: ["d1", "h1"])
         input.isSignedIn = false
+        input.subscriptions = []
         input.featuredCount = 1
         let feed = HomeFeedComposer.compose(input)
         #expect(feed.featured.map(\.video.id) == ["r1"])
