@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: December 17, 2026
+Last updated: December 18, 2026
 
 This policy covers **GlassTube** ("the app"), an open-source fork of
 [SmartTube for Apple TV](https://github.com/Lacrowx/smarttube-tvos), published at
@@ -12,13 +12,35 @@ The project does not collect, receive, or store any data about you. The app has 
 crash reporting, no advertising identifiers and no tracking of any kind. There is no server run by
 this project.
 
-## What stays on your Apple TV
+## What stays on your device
 
-Your settings, watch positions and other app data are stored on the device only. Deleting the app deletes them.
+Your settings, watch positions and other app data are stored on your Apple TV or iPhone only.
+This includes, whether or not you sign in:
+
+- your watch history on this device;
+- the watch and listening time statistics behind Recap;
+- your likes and dislikes as kept on the device (signed out, they are kept only there) and your
+  Not Interested choices;
+- the genres the app learns for the channels you watch, from which it builds your suggestions.
+
+None of this is ever sent anywhere: not to this project, not to YouTube or Google, not to Apple.
+Each device keeps its own copy; nothing is synced between devices. To fill the "For You" and
+"Because you watch" rows, the app asks YouTube for the videos related to a few videos you watched,
+the same request it makes when you open a video; the ranking happens on the device.
+
+On an iPhone with Apple Intelligence, the Recap texts, the "Because you watch" lines and the
+channel genres are written by Apple's on-device model. They are generated on the iPhone itself,
+never in the cloud. You can turn this off in Settings › Personalization. Apple TV writes these
+texts from built-in templates.
+
+When Watch History is off, nothing is added to the watch history, Recap or your taste. "Erase Recap and Taste
+Data" in Settings › Personalization deletes the Recap statistics, local likes and dislikes, Not
+Interested choices and learned genres. "Clear Watch History on This Device" deletes the watch
+history only. Deleting the app deletes all of it.
 
 ## Services the app talks to directly
 
-To work, the app connects from your Apple TV straight to these third-party services. Their own
+To work, the app connects from your device straight to these third-party services. Their own
 privacy policies apply to those connections:
 
 - **YouTube / Google** (youtube.com, youtubei.googleapis.com, googlevideo.com, ytimg.com and
