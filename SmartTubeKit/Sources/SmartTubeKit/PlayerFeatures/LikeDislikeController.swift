@@ -72,19 +72,30 @@ public final class LikeDislikeController {
         vote(.dislike, on: video, signedIn: signedIn)
     }
 
+    /// Numbers every vote; `latestVote` holds the newest one per video ID while its request is
+    /// out. Two quick taps send two requests that can finish out of order: only the newest vote
+    /// for a video may reach the device's store. (`changes` can't tell: the next video bumps it
+    /// too, and a finished vote must still be kept then.)
+    private var voteSerial = 0
+    private var latestVote: [String: Int] = [:]
+
     /// Sets `status`, or clears it when it is already set.
     private func vote(_ status: LikeStatus, on video: Video?, signedIn: Bool) -> Task<Void, Never>? {
         guard let video else { return nil }
         let prev = likeStatus
         let new: LikeStatus = prev == status ? .none : status
         setLikeStatus(new)
+        voteSerial += 1
+        let serial = voteSerial
         guard signedIn else {
             // The vote never reaches YouTube, so its like count is shown as it is.
             countsBaseline = new
+            latestVote[video.id] = nil
             feedback.setVote(new, for: video)
             return nil
         }
         let change = changes
+        latestVote[video.id] = serial
         return Task {
             do {
                 switch new {
@@ -92,9 +103,13 @@ public final class LikeDislikeController {
                 case .dislike: try await api.dislike(videoId: video.id)
                 case .none: try await api.removeLike(videoId: video.id)
                 }
-                // Kept beside the account's vote, so the device's taste learns from it too.
+                // Kept beside the account's vote, so the device's taste learns from it too;
+                // a newer vote for this video (still out, or kept signed out) wins.
+                guard latestVote[video.id] == serial else { return }
+                latestVote[video.id] = nil
                 feedback.setVote(new, for: video)
             } catch {
+                if latestVote[video.id] == serial { latestVote[video.id] = nil }
                 if self.changes == change { self.setLikeStatus(prev) }
                 logError("\(status == .like ? "like" : "dislike") failed: \(String(describing: error))")
             }

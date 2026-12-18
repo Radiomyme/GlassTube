@@ -102,6 +102,56 @@ struct VoteCountsTests {
         #expect(await api.voteRequests == ["like A", "removeLike A"])
     }
 
+    @MainActor
+    @Test func onlyTheNewestVoteIsKeptWhenRepliesCrossOver() async {
+        let api = FakePlaybackAPI()
+        await api.hold("like A")
+        await api.hold("removeLike A")
+        let feedback = PlaybackFixtures.scratchFeedbackStore()
+        let votes = LikeDislikeController(api: api, feedback: feedback, logError: { _ in })
+        let video = PlaybackFixtures.video("A")
+        let likeRequest = votes.like(video: video, signedIn: true)
+        let removeRequest = votes.like(video: video, signedIn: true)  // a second tap takes it back
+        await api.requestArrived("like A")
+        await api.requestArrived("removeLike A")
+        // The second tap's reply comes first.
+        await api.release("removeLike A")
+        await removeRequest?.value
+        await api.release("like A")
+        await likeRequest?.value
+        #expect(votes.likeStatus == .none)
+        #expect(feedback.entries["A"] == nil)
+    }
+
+    @MainActor
+    @Test func aVoteKeptSignedOutWinsOverAnOlderReply() async {
+        let api = FakePlaybackAPI()
+        await api.hold("like A")
+        let feedback = PlaybackFixtures.scratchFeedbackStore()
+        let votes = LikeDislikeController(api: api, feedback: feedback, logError: { _ in })
+        let video = PlaybackFixtures.video("A")
+        let likeRequest = votes.like(video: video, signedIn: true)
+        await api.requestArrived("like A")
+        votes.dislike(video: video, signedIn: false)  // signed out meanwhile
+        await api.release("like A")
+        await likeRequest?.value
+        #expect(feedback.vote(for: "A") == .dislike)
+    }
+
+    @MainActor
+    @Test func aFinishedVoteIsKeptAfterTheNextVideoStarts() async {
+        let api = FakePlaybackAPI()
+        await api.hold("like A")
+        let feedback = PlaybackFixtures.scratchFeedbackStore()
+        let votes = LikeDislikeController(api: api, feedback: feedback, logError: { _ in })
+        let likeRequest = votes.like(video: PlaybackFixtures.video("A"), signedIn: true)
+        await api.requestArrived("like A")
+        votes.setLikeStatus(.none)  // the next video's own state arrives
+        await api.release("like A")
+        await likeRequest?.value
+        #expect(feedback.vote(for: "A") == .like)
+    }
+
     // MARK: Signed out
 
     @MainActor

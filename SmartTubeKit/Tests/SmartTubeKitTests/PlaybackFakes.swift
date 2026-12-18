@@ -106,11 +106,13 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     /// Each vote request, as "<like|dislike|removeLike> <video id>", failed ones too.
     private(set) var voteRequests: [String] = []
     func failVotes() { voteError = APIError.unavailable("vote") }
-    func like(videoId: String) throws { try vote("like \(videoId)") }
-    func dislike(videoId: String) throws { try vote("dislike \(videoId)") }
-    func removeLike(videoId: String) throws { try vote("removeLike \(videoId)") }
-    private func vote(_ request: String) throws {
+    func like(videoId: String) async throws { try await vote("like \(videoId)") }
+    func dislike(videoId: String) async throws { try await vote("dislike \(videoId)") }
+    func removeLike(videoId: String) async throws { try await vote("removeLike \(videoId)") }
+    /// Also recorded in `requests`, so `hold`, `release` and `requestArrived` work for votes.
+    private func vote(_ request: String) async throws {
         voteRequests.append(request)
+        await record(request)
         if let voteError { throw voteError }
     }
     func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
