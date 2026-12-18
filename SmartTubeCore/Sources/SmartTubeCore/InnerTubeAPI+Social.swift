@@ -9,22 +9,26 @@ extension InnerTubeAPI {
 
     // MARK: - Like / Dislike
 
-    /// Requires authentication.
+    /// Requires authentication: signed out, throws `notAuthenticated` without a request (the
+    /// player keeps the vote on the device instead).
     public func like(videoId: String) async throws {
+        guard authToken != nil else { throw APIError.notAuthenticated }
         var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
         _ = try await send(profile: .tv, endpoint: "like/like", body: body)
     }
 
-    /// Requires authentication.
+    /// Requires authentication: signed out, throws `notAuthenticated` without a request.
     public func dislike(videoId: String) async throws {
+        guard authToken != nil else { throw APIError.notAuthenticated }
         var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
         _ = try await send(profile: .tv, endpoint: "like/dislike", body: body)
     }
 
-    /// Requires authentication.
+    /// Requires authentication: signed out, throws `notAuthenticated` without a request.
     public func removeLike(videoId: String) async throws {
+        guard authToken != nil else { throw APIError.notAuthenticated }
         var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
         _ = try await send(profile: .tv, endpoint: "like/removelike", body: body)
