@@ -41,9 +41,12 @@ struct HomeAndFeedsSettings: View {
                     }
                 }
             } footer: {
-                Text(
-                    "Watch history is saved on this device. GlassTube also tries to report watches to your YouTube account, but YouTube may not always record them."
-                )
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        "Watch history is saved on this device. GlassTube also tries to report watches to your YouTube account, but YouTube may not always record them."
+                    )
+                    Text("Your Recap and taste are kept; erase them in Personalization.")
+                }
             }
         }
         .navigationTitle("Home & Feeds")

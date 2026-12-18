@@ -1,8 +1,8 @@
 import SmartTubeKit
 import SwiftUI
 
-/// Settings, in the same pages as on Apple TV: Account, Home & Feeds, Player, SponsorBlock &
-/// DeArrow, Interface, Playback Check and About. The TV-only ones (display mode, video codec,
+/// Settings, in the same pages as on Apple TV: Account, Home & Feeds, Personalization, Player,
+/// SponsorBlock & DeArrow, Interface, Playback Check and About. The TV-only ones (display mode, video codec,
 /// end cards, the remote's Up button, the Settings PIN) are left out.
 struct PhoneSettingsView: View {
     @Environment(AuthService.self) private var auth
@@ -32,6 +32,11 @@ struct PhoneSettingsView: View {
                     HomeAndFeedsSettings()
                 } label: {
                     Label("Home & Feeds", systemImage: AppSymbol.home)
+                }
+                NavigationLink {
+                    PersonalizationSettings()
+                } label: {
+                    Label("Personalization", systemImage: AppSymbol.sparkles)
                 }
                 NavigationLink {
                     PlayerSettings()
@@ -101,7 +106,9 @@ private struct AccountSettings: View {
                 Section {
                     Button("Sign in with Google") { showsSignIn = true }
                 } footer: {
-                    Text("Signed in, Home and Library show your subscriptions, history and playlists.")
+                    Text(
+                        "Signed in, Home and Library add your YouTube subscriptions and playlists. History, suggestions and Recap work without an account."
+                    )
                 }
             }
         }
