@@ -12,7 +12,7 @@ struct TVHomeRowsSettingsView: View {
         Form {
             Section {
                 ForEach(HomeRowKind.allCases, id: \.self) { kind in
-                    Toggle(kind.settingsTitle, isOn: binding(for: kind))
+                    Toggle(LocalizedStringKey(kind.settingsTitle), isOn: binding(for: kind))
                         .accessibilityIdentifier(AccessibilityID.settingsHomeRow(kind.rawValue))
                 }
             }
