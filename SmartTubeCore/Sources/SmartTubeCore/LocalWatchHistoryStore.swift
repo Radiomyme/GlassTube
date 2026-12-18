@@ -32,7 +32,7 @@ public final class LocalWatchHistoryStore {
     public static let maxEntries = 300
     private static let defaultsKey = "com.smarttube.localWatchHistory"
     /// `localWatchHistoryDidClear`'s `userInfo` key for the one video `remove(videoId:)` removed.
-    public nonisolated static let removedVideoIdKey = "videoId"
+    nonisolated public static let removedVideoIdKey = "videoId"
     /// The shortest time between two writes caused by `addWatchTime` (a slice comes every 30 s
     /// of playback, and each write re-encodes the whole history).
     static let watchTimePersistInterval: TimeInterval = 60
