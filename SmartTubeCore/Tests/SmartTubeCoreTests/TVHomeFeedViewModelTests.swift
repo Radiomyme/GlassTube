@@ -361,43 +361,14 @@ struct TVHomeFeedViewModelTests {
 
     // MARK: - Suggestions from this device's history
 
-    /// `count` history videos of distinct channels, each watched 5 minutes, newest first.
-    private func seededProfile(_ count: Int, now: @escaping () -> Date = Date.init) -> (LocalProfile, [Video]) {
-        let profile = scratchHomeProfile(now: now)
-        let history = (1...count).map {
-            Video(id: "seed\($0)", title: "seed\($0)", channelTitle: "c\($0)", channelId: "c\($0)", duration: 600)
-        }
-        for video in history.reversed() { profile.history.record(video) }
-        for video in history { profile.history.addWatchTime(videoId: video.id, seconds: 300) }
-        return (profile, history)
-    }
-
-    /// Signed out: YouTube's feed, Shorts, and 12 related videos of distinct channels per seed.
-    private func suggestionsMock(_ seeds: [Video]) -> MockInnerTubeAPI {
-        let mock = MockInnerTubeAPI()
-        mock.homeRowsResult = [VideoGroup(title: "Home", videos: (1...8).map { video("r\($0)") })]
-        mock.shortsResult = VideoGroup(title: "Shorts", videos: [video("x1", short: true)])
-        for (index, seed) in seeds.enumerated() {
-            mock.relatedResults[seed.id] = (1...12).map {
-                video("rel\(index + 1)-\($0)", channel: "rc\(index + 1)-\($0)")
-            }
-        }
-        return mock
-    }
-
-    private func seedLookups(_ mock: MockInnerTubeAPI, _ seeds: [Video]) -> [String] {
-        let ids = Set(seeds.map(\.id))
-        return mock.calls.filter { $0.method == "fetchNextInfo" }.compactMap(\.args.first).filter(ids.contains)
-    }
-
     private func hasRow(_ vm: TVHomeFeedViewModel, _ kind: HomeRowKind) -> Bool {
         vm.feed.rows.contains { $0.kind == kind }
     }
 
     @Test("Signed out with enough watched videos: For You and Because rows, at most 8 related lookups")
     func signedOutSuggestions() async {
-        let (profile, history) = seededProfile(10)
-        let mock = suggestionsMock(history)
+        let (profile, history) = seededHomeProfile(10)
+        let mock = homeSuggestionsMock(history)
         let vm = makeHomeViewModel(api: mock, localHistory: { profile.history.videos }, profile: profile)
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
@@ -411,17 +382,37 @@ struct TVHomeFeedViewModelTests {
         let becauseRows = vm.feed.rows.filter { $0.kind == .becauseYouWatch }
         #expect(becauseRows.map(\.id) == ["because.c2", "because.c3"])
         #expect(becauseRows.map(\.titleArgument) == ["c2", "c3"])
-        let lookups = seedLookups(mock, history)
+        let lookups = homeSeedLookups(mock, history)
         #expect(lookups.count == SeedPicker.maxSeeds)
         #expect(Set(lookups).count == lookups.count)
         let shown = vm.feed.rows.flatMap(\.videos).map(\.id)
         #expect(shown.count == Set(shown).count)
     }
 
+    @Test("Videos watched long ago (past Continue Watching's 50) or finished here are never suggested")
+    func olderHistoryExcluded() async {
+        let (profile, history) = seededHomeProfile(60)
+        let mock = homeSuggestionsMock(history)
+        let old = history[59]
+        let finished = Video(id: "finished-\(UUID().uuidString)", title: "f", channelTitle: "fc", channelId: "fc")
+        await VideoStateStore.shared.save(videoId: finished.id, position: 600, duration: 600)
+        mock.relatedResults["seed1"] = [old, finished] + (mock.relatedResults["seed1"] ?? [])
+        let vm = makeHomeViewModel(
+            api: mock, localHistory: { Array(profile.history.videos.prefix(50)) }, profile: profile)
+        defer { vm.cancel() }
+        await vm.updateAuthToken(nil)
+        await waitForTasks { hasRow(vm, .becauseYouWatch) && !vm.isFillingRecommended }
+
+        let suggested = vm.feed.rows.filter { [.forYou, .becauseYouWatch, .recommended].contains($0.kind) }
+        #expect(!suggested.flatMap(\.videos).contains { $0.id == old.id || $0.id == finished.id })
+        #expect(hasRow(vm, .forYou))
+        await VideoStateStore.shared.clear(videoId: finished.id)
+    }
+
     @Test("Related videos already in the preload cache need no request")
     func relatedLookupHit() async {
-        let (profile, history) = seededProfile(4)
-        let mock = suggestionsMock(history)
+        let (profile, history) = seededHomeProfile(4)
+        let mock = homeSuggestionsMock(history)
         let cached = (1...12).map { video("cached\($0)", channel: "cc\($0)") }
         let vm = makeHomeViewModel(
             api: mock, localHistory: { profile.history.videos }, profile: profile,
@@ -430,38 +421,38 @@ struct TVHomeFeedViewModelTests {
         await vm.updateAuthToken(nil)
         await waitForTasks { hasRow(vm, .forYou) }
 
-        #expect(Set(seedLookups(mock, history)) == ["seed2", "seed3", "seed4"])
+        #expect(Set(homeSeedLookups(mock, history)) == ["seed2", "seed3", "seed4"])
         #expect(vm.feed.rows.flatMap(\.videos).contains { $0.id.hasPrefix("cached") })
     }
 
     @Test("A reload within 30 minutes reuses the related videos; after that it fetches them again")
     func relatedMemo() async {
         let clock = TestClock(Date(timeIntervalSinceReferenceDate: 800_000_000))
-        let (profile, history) = seededProfile(4, now: { clock.date })
-        let mock = suggestionsMock(history)
+        let (profile, history) = seededHomeProfile(4, now: { clock.date })
+        let mock = homeSuggestionsMock(history)
         let vm = makeHomeViewModel(
             api: mock, localHistory: { profile.history.videos }, profile: profile, now: { clock.date })
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
         await waitForTasks { hasRow(vm, .forYou) && !vm.isFillingRecommended }
-        #expect(seedLookups(mock, history).count == 4)
+        #expect(homeSeedLookups(mock, history).count == 4)
 
         clock.date += 29 * 60
         await vm.refresh()
         await waitForTasks { hasRow(vm, .forYou) && !vm.isFillingRecommended }
-        #expect(seedLookups(mock, history).count == 4)
+        #expect(homeSeedLookups(mock, history).count == 4)
 
         clock.date += 2 * 60
         await vm.refresh()
         await waitForTasks { hasRow(vm, .forYou) && !vm.isFillingRecommended }
-        #expect(seedLookups(mock, history).count == 8)
+        #expect(homeSeedLookups(mock, history).count == 8)
     }
 
     @Test("Not Interested on this device takes the video out of For You at once")
     func feedbackHidesForYouVideo() async throws {
-        let (profile, history) = seededProfile(4)
+        let (profile, history) = seededHomeProfile(4)
         let vm = makeHomeViewModel(
-            api: suggestionsMock(history), localHistory: { profile.history.videos }, profile: profile)
+            api: homeSuggestionsMock(history), localHistory: { profile.history.videos }, profile: profile)
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
         await waitForTasks { hasRow(vm, .forYou) }
@@ -475,9 +466,9 @@ struct TVHomeFeedViewModelTests {
 
     @Test("Erasing the taste data removes For You and the Because rows")
     func eraseRemovesSuggestions() async {
-        let (profile, history) = seededProfile(10)
+        let (profile, history) = seededHomeProfile(10)
         let vm = makeHomeViewModel(
-            api: suggestionsMock(history), localHistory: { profile.history.videos }, profile: profile)
+            api: homeSuggestionsMock(history), localHistory: { profile.history.videos }, profile: profile)
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
         await waitForTasks { hasRow(vm, .becauseYouWatch) }
@@ -489,9 +480,9 @@ struct TVHomeFeedViewModelTests {
 
     @Test("The Because rows show the subtitles the writer gives")
     func becauseSubtitles() async {
-        let (profile, history) = seededProfile(10)
+        let (profile, history) = seededHomeProfile(10)
         let vm = makeHomeViewModel(
-            api: suggestionsMock(history), localHistory: { profile.history.videos }, profile: profile)
+            api: homeSuggestionsMock(history), localHistory: { profile.history.videos }, profile: profile)
         vm.becauseLineWriter = { rows in
             Dictionary(uniqueKeysWithValues: rows.map { ($0.rowID, "Why \($0.channelTitle)") })
         }
@@ -503,8 +494,8 @@ struct TVHomeFeedViewModelTests {
 
     @Test("Personalization off: no For You or Because rows; related videos go to Recommended")
     func personalizationOff() async {
-        let (profile, history) = seededProfile(10)
-        let mock = suggestionsMock(history)
+        let (profile, history) = seededHomeProfile(10)
+        let mock = homeSuggestionsMock(history)
         let vm = makeHomeViewModel(api: mock, localHistory: { profile.history.videos }, profile: profile)
         vm.usesLocalProfile = false
         defer { vm.cancel() }
@@ -514,13 +505,13 @@ struct TVHomeFeedViewModelTests {
 
         #expect(!hasRow(vm, .forYou))
         #expect(!hasRow(vm, .becauseYouWatch))
-        #expect(seedLookups(mock, history).count == 10)
+        #expect(homeSeedLookups(mock, history).count == 10)
     }
 
     @Test("Under 3 watched videos, related videos only go to Recommended")
     func coldStart() async {
-        let (profile, history) = seededProfile(2)
-        let mock = suggestionsMock(history)
+        let (profile, history) = seededHomeProfile(2)
+        let mock = homeSuggestionsMock(history)
         let vm = makeHomeViewModel(api: mock, localHistory: { profile.history.videos }, profile: profile)
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
@@ -541,6 +532,40 @@ private final class ReadCounter {
 private final class TestClock {
     var date: Date
     init(_ date: Date) { self.date = date }
+}
+
+/// `count` history videos of distinct channels, each watched 5 minutes, newest first.
+@MainActor
+func seededHomeProfile(_ count: Int, now: @escaping () -> Date = Date.init) -> (LocalProfile, [Video]) {
+    let profile = scratchHomeProfile(now: now)
+    let history = (1...count).map {
+        Video(id: "seed\($0)", title: "seed\($0)", channelTitle: "c\($0)", channelId: "c\($0)", duration: 600)
+    }
+    for video in history.reversed() { profile.history.record(video) }
+    for video in history { profile.history.addWatchTime(videoId: video.id, seconds: 300) }
+    return (profile, history)
+}
+
+/// Signed out: YouTube's feed, Shorts, and 12 related videos of distinct channels per seed.
+@MainActor
+func homeSuggestionsMock(_ seeds: [Video]) -> MockInnerTubeAPI {
+    func video(_ id: String, channel: String = "other", short: Bool = false) -> Video {
+        Video(id: id, title: id, channelTitle: channel, channelId: channel, isShort: short)
+    }
+    let mock = MockInnerTubeAPI()
+    mock.homeRowsResult = [VideoGroup(title: "Home", videos: (1...8).map { video("r\($0)") })]
+    mock.shortsResult = VideoGroup(title: "Shorts", videos: [video("x1", short: true)])
+    for (index, seed) in seeds.enumerated() {
+        mock.relatedResults[seed.id] = (1...12).map { video("rel\(index + 1)-\($0)", channel: "rc\(index + 1)-\($0)") }
+    }
+    return mock
+}
+
+/// The related-video requests made for `seeds`.
+@MainActor
+func homeSeedLookups(_ mock: MockInnerTubeAPI, _ seeds: [Video]) -> [String] {
+    let ids = Set(seeds.map(\.id))
+    return mock.calls.filter { $0.method == "fetchNextInfo" }.compactMap(\.args.first).filter(ids.contains)
 }
 
 /// Scratch local stores: Home tests never read or change the device's own profile.

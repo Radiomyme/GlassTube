@@ -7,9 +7,10 @@ private let suggestionsLog = Logger(subsystem: appSubsystem, category: "TVHome")
 //
 // For You, "Because you watch" and the picks mixed into Recommended, from the related videos of
 // the history videos the user really watched (`SeedPicker`), ranked on the device
-// (`SuggestionRanker`). Related videos come from a 30-minute memo, then the player's preload
-// cache, then one anonymous WEB `/next` per seed (at most 8, 4 at a time). With personalization
-// off, or under 3 seeds, the related videos only go to Recommended, as before.
+// (`SuggestionRanker`), leaving out every video in this device's history or finished here.
+// Related videos come from a 30-minute memo, then the player's preload cache, then one anonymous
+// WEB `/next` per seed (at most 8, 4 at a time). With personalization off, or under 3 seeds, the
+// related videos only go to Recommended, as before.
 
 extension TVHomeFeedViewModel {
     /// Off (`usesLocalProfile`), Recommended mixes in related videos of this many recently
@@ -46,18 +47,37 @@ extension TVHomeFeedViewModel {
             return await leftoversOnly(seeds: seeds.map(\.video), generation: generation)
         }
         guard let related = await relatedVideos(of: seeds.map(\.video), generation: generation) else { return .empty }
-        // Finished videos are in the history (the ranker also drops candidates YouTube marks as
-        // watched to the end).
+        // `history` holds only the device's newest `localHistoryLimit` videos: the whole device
+        // history and the videos finished here are left out too (the ranker also drops
+        // candidates YouTube marks as watched to the end).
+        let watched = Set(history.map(\.id)).union(profile.history.entries.map(\.video.id)).union(hidden)
+        let finished = await Self.finishedHere(related.values.joined().map(\.id), skipping: watched)
+        guard generation == loadGeneration, !Task.isCancelled else { return .empty }
         let output = SuggestionRanker.rank(
             SuggestionInput(
                 seeds: seeds, related: related, taste: taste,
                 channelGenres: profile.channelGenres.genres.mapValues(\.genre),
-                excludedIDs: Set(history.map(\.id)).union(hidden),
+                excludedIDs: watched.union(finished),
                 blockedChannels: blockedChannelIDs, now: now()))
         suggestionsLog.notice(
             "suggestions: seeds=\(seeds.count) forYou=\(output.forYou.count) because=\(output.because.count) leftovers=\(output.leftovers.count)"
         )
         return output
+    }
+
+    /// The IDs among `ids` (not in `skipping`) that `VideoStateStore` has as watched to the end
+    /// on this device.
+    static func finishedHere(_ ids: some Sequence<String>, skipping: Set<String>) async -> Set<String> {
+        var finished = Set<String>()
+        var checked = skipping
+        for id in ids where checked.insert(id).inserted {
+            if let fraction = await VideoStateStore.shared.state(for: id)?.watchedFraction,
+                fraction >= SuggestionRanker.finishedProgress
+            {
+                finished.insert(id)
+            }
+        }
+        return finished
     }
 
     /// The first `relatedSourceCount` history videos that aren't Shorts, one per channel (by
