@@ -9,7 +9,8 @@ private let recapLog = Logger(subsystem: appSubsystem, category: "Recap")
 // The Recap screen's state: the period's stats and its text. The template text shows at once;
 // the intelligence's text (Apple Intelligence on the iPhone) replaces it when it comes, and is
 // cached per period with a signature of the stats it was written for, so a revisit doesn't ask
-// the model again until the figures change.
+// the model again until the figures change. "Erase Recap and Taste Data" drops the shown text and
+// the cache, and a text still being written when it happens is thrown away.
 
 /// A written Recap text, cached under its period's key.
 struct CachedRecapText: Codable, Sendable, Equatable {
@@ -27,13 +28,15 @@ public final class RecapViewModel {
     /// The signature counts the total and listening time in steps of this many seconds.
     static let signatureStep = 300
 
-    /// The period shown. Setting another one shows its stats and template at once, then loads.
+    /// The period shown. Setting another one shows its stats and template at once, and stops a
+    /// load still running from applying its result. It doesn't load: the view does, with
+    /// `.task(id: period) { await model.load() }`, so one change makes one load, cancelled with
+    /// the view.
     public var period: RecapPeriod {
         didSet {
             guard period != oldValue else { return }
+            generation += 1
             showTemplate()
-            reloadTask?.cancel()
-            reloadTask = Task { [weak self] in await self?.load() }
         }
     }
     public private(set) var stats: RecapStats
@@ -49,9 +52,11 @@ public final class RecapViewModel {
     @ObservationIgnored private let locale: Locale
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private var reloadTask: Task<Void, Never>?
-    /// Bumped by every `load()`: only the latest one applies its result.
+    /// Bumped by every `load()`, period change and erase: only the latest load applies its result.
     @ObservationIgnored private var generation = 0
+    /// Bumped by every erase of the profile: a text written across one is neither cached nor shown.
+    @ObservationIgnored private var eraseCount = 0
+    @ObservationIgnored private var eraseObserver: Task<Void, Never>?
 
     /// - Parameters:
     ///   - intelligence: read at each load, so a settings change applies to the next text.
@@ -74,11 +79,25 @@ public final class RecapViewModel {
         self.period = period
         self.stats = stats
         text = RecapTemplateWriter.write(stats, locale: locale)
+        // Subscribed here, not in the task, so an erase right after init is heard too.
+        let erases = NotificationCenter.default.notifications(named: .localProfileDidChange, object: profile)
+        eraseObserver = Task { [weak self] in
+            for await _ in erases {
+                guard let self else { return }
+                profileWasErased()
+            }
+        }
+    }
+
+    isolated deinit {
+        eraseObserver?.cancel()
     }
 
     /// Refines the genres, recomputes the stats and the template, then shows the cached text or
-    /// asks the intelligence for one. A result for a period that is no longer shown, or of a load
-    /// that a newer one replaced, is cached but not shown.
+    /// asks the intelligence for one. With the template intelligence (Apple Intelligence off or
+    /// unavailable) the cache is skipped, so a model's text isn't shown any more. A result for a
+    /// period that is no longer shown, or of a load that a newer one replaced, is cached but not
+    /// shown; one written while the profile was erased, or whose stats moved meanwhile, is dropped.
     public func load() async {
         generation += 1
         let loadGeneration = generation
@@ -89,14 +108,24 @@ public final class RecapViewModel {
         let stats = self.stats
         guard stats.hasEnoughData else { return }
 
+        let writer = intelligence()
+        guard !(writer is TemplateTasteIntelligence) else { return }
         let signature = Self.signature(of: stats, locale: locale)
         if let cached = cachedTexts()[requested.key], cached.signature == signature {
             text = cached.text
             return
         }
         isWriting = true
+        let erasesBefore = eraseCount
         let facts = RecapFacts.make(stats: stats, locale: locale)
-        let written = await intelligence().recapText(stats, facts: facts, locale: locale)
+        let written = await writer.recapText(stats, facts: facts, locale: locale)
+        // Erased meanwhile (or erased in another defaults suite): the text names channels that are
+        // gone, so it must not come back.
+        guard eraseCount == erasesBefore, signature == currentSignature(of: requested) else {
+            recapLog.info("Dropped a Recap text: the figures changed while it was written")
+            if isLatest(loadGeneration, for: requested) { showTemplate() }
+            return
+        }
         if let written, written.source == .appleIntelligence {
             store(written, for: requested, signature: signature)
         }
@@ -106,6 +135,20 @@ public final class RecapViewModel {
     }
 
     // MARK: Helpers
+
+    /// "Erase Recap and Taste Data": no load in flight applies or caches its text, the cache in
+    /// this model's suite goes too (the profile erases its own), and the empty stats show.
+    private func profileWasErased() {
+        eraseCount += 1
+        generation += 1
+        defaults.removeObject(forKey: LocalProfile.recapTextCacheKey)
+        showTemplate()
+    }
+
+    /// The signature of `period`'s stats as the stores hold them now.
+    private func currentSignature(of period: RecapPeriod) -> String {
+        Self.signature(of: profile.recapStats(period, now: now(), calendar: calendar), locale: locale)
+    }
 
     private func isLatest(_ loadGeneration: Int, for requested: RecapPeriod) -> Bool {
         loadGeneration == generation && requested == period

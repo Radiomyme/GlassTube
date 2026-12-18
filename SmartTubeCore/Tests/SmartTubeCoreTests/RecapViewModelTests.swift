@@ -6,7 +6,7 @@ import Testing
 // MARK: - RecapViewModelTests
 //
 // The Recap screen's state: the template at once, then the written text; the text cache; the
-// genre refinement hook; and a period change while the text is being written.
+// genre refinement hook; a period change while the text is being written; and an erase.
 
 @MainActor
 private final class RecapTestClock {
@@ -188,13 +188,15 @@ struct RecapViewModelTests {
         for period in [RecapPeriod.year(2026), .month(year: 2026, month: 11)] {
             clock.date += 60
             model.period = period
-            await waitForTasks { model.text.headline == "AI \(period.key)" }
+            await model.load()
+            #expect(model.text.headline == "AI \(period.key)")
         }
         #expect(cachedKeys(fixture.defaults) == ["y-2026", "m-2026-11"])
 
         clock.date += 60
         model.period = .month(year: 2026, month: 12)
-        await waitForTasks { model.text.headline == "AI m-2026-12" }
+        await model.load()
+        #expect(model.text.headline == "AI m-2026-12")
         #expect(intelligence.recapCalls.count == 4)  // December was evicted, so it is written again
         #expect(cachedKeys(fixture.defaults) == ["m-2026-11", "m-2026-12"])
     }
@@ -213,14 +215,101 @@ struct RecapViewModelTests {
         model.period = .year(2026)
         #expect(model.stats.period == .year(2026))  // the new period's stats and template at once
         #expect(model.text.source == .template)
+        #expect(!model.isWriting)
 
-        await waitForTasks { model.text.headline == "AI y-2026" }
+        await model.load()  // the view's .task(id: period)
+        #expect(model.text.headline == "AI y-2026")
         intelligence.release()
         await monthLoad.value
         #expect(model.period == .year(2026))
         #expect(model.text.headline == "AI y-2026")
         #expect(!model.isWriting)
         #expect(intelligence.recapCalls == [.month(year: 2026, month: 12), .year(2026)])
+    }
+
+    @Test("a period change starts no load of its own: the view's one load refines and writes once")
+    func periodChangeLoadsOnce() async {
+        let fixture = makeProfile()
+        let intelligence = FakeRecapIntelligence()
+        var refinements = 0
+        let model = makeViewModel(fixture, intelligence: intelligence) { refinements += 1 }
+        model.period = .year(2026)
+        await model.load()
+        // Give any stray task the model might have started a chance to run.
+        for _ in 0..<50 { await Task.yield() }
+        #expect(refinements == 1)
+        #expect(intelligence.recapCalls == [.year(2026)])
+        #expect(model.text.headline == "AI y-2026")
+    }
+
+    // MARK: Intelligence setting
+
+    @Test("with the template intelligence a cached model text isn't shown")
+    func templateIntelligenceSkipsCache() async {
+        let fixture = makeProfile()
+        let intelligence = FakeRecapIntelligence()
+        await makeViewModel(fixture, intelligence: intelligence).load()
+        #expect(cachedKeys(fixture.defaults) == ["m-2026-12"])
+
+        let now = today
+        let model = RecapViewModel(
+            profile: fixture.profile, intelligence: { TemplateTasteIntelligence() }, defaults: fixture.defaults,
+            locale: english, calendar: calendar, now: { now })
+        await model.load()
+        #expect(model.text.source == .template)
+        #expect(model.text == RecapTemplateWriter.write(model.stats, locale: english))
+    }
+
+    // MARK: Erasing
+
+    @Test("an erase while the text is being written neither caches nor shows it")
+    func eraseDuringWrite() async {
+        let fixture = makeProfile()
+        let intelligence = FakeRecapIntelligence()
+        intelligence.holdsFirstCall = true
+        let model = makeViewModel(fixture, intelligence: intelligence)
+
+        let load = Task { await model.load() }
+        await waitForTasks { intelligence.isHolding }
+        fixture.profile.eraseAll()
+        await waitForTasks { model.stats.totalSeconds == 0 }  // the model heard the erase
+        intelligence.release()
+        await load.value
+        #expect(cachedKeys(fixture.defaults).isEmpty)
+        #expect(model.text.source == .template)
+        #expect(!model.isWriting)
+    }
+
+    @Test("a text written across an erase is dropped even before the erase is heard")
+    func eraseNotYetHeard() async {
+        let fixture = makeProfile()
+        let intelligence = FakeRecapIntelligence()
+        intelligence.holdsFirstCall = true
+        let model = makeViewModel(fixture, intelligence: intelligence)
+
+        let load = Task { await model.load() }
+        await waitForTasks { intelligence.isHolding }
+        fixture.profile.stats.clear()  // the figures are gone, whatever the notification's timing
+        intelligence.release()
+        await load.value
+        #expect(cachedKeys(fixture.defaults).isEmpty)
+        #expect(model.text.source == .template)
+        #expect(model.stats.totalSeconds == 0)
+        #expect(!model.isWriting)
+    }
+
+    @Test("an erase shows the empty stats and clears this model's cache")
+    func eraseClearsCache() async {
+        let fixture = makeProfile()
+        let intelligence = FakeRecapIntelligence()
+        let model = makeViewModel(fixture, intelligence: intelligence)
+        await model.load()
+        #expect(model.text.source == .appleIntelligence)
+
+        fixture.profile.eraseAll()
+        await waitForTasks { model.text.source == .template }
+        #expect(model.stats.totalSeconds == 0)
+        #expect(cachedKeys(fixture.defaults).isEmpty)
     }
 
     // MARK: Genres
