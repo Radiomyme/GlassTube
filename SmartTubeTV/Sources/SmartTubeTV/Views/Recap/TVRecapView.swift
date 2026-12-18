@@ -175,17 +175,18 @@ struct TVRecapPeriods: Equatable {
     let chips: [Chip]
 
     /// The month chip is the month the page was opened on ("This Month" when it is the current
-    /// one, its name otherwise); the year chip is the opened year, or this year. Names are in
-    /// `calendar`'s locale.
+    /// one, its name otherwise); the year chip is the opened year, or the opened month's year:
+    /// in early January the page opens on December, and its chip then reaches the year that just
+    /// ended, not the new one. Names are in `calendar`'s locale.
     static func make(opened: RecapPeriod, now: Date, calendar: Calendar) -> TVRecapPeriods {
         let currentMonth = RecapPeriod.currentMonth(now: now, calendar: calendar)
         let currentYear = RecapPeriod.currentYear(now: now, calendar: calendar)
         let month: RecapPeriod
         let year: RecapPeriod
         switch opened {
-        case .month:
+        case .month(let openedYear, _):
             month = opened
-            year = currentYear
+            year = .year(openedYear)
         case .year:
             month = currentMonth
             year = opened

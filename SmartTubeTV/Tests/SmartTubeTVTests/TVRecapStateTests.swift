@@ -106,6 +106,14 @@ struct TVRecapPeriodsTests {
         #expect(periods.chips[1].period == .year(2026))
     }
 
+    @Test("opened on December in early January: the year chip is the year that just ended")
+    func decemberInJanuary() {
+        let periods = TVRecapPeriods.make(
+            opened: .month(year: 2025, month: 12), now: date(2026, 1, 3), calendar: paris)
+        #expect(periods.chips.map(\.period) == [.month(year: 2025, month: 12), .year(2025)])
+        #expect(periods.chips[1].title == "2025")
+    }
+
     @Test("opened on the year: the month chip is this month")
     func year() {
         let periods = TVRecapPeriods.make(opened: .year(2026), now: now, calendar: paris)
