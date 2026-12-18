@@ -23,20 +23,24 @@ This includes, whether or not you sign in:
   Not Interested choices;
 - the genres the app learns for the channels you watch, from which it builds your suggestions.
 
-None of this is ever sent anywhere: not to this project, not to YouTube or Google, not to Apple.
-Each device keeps its own copy; nothing is synced between devices. To fill the "For You" and
-"Because you watch" rows, the app asks YouTube for the videos related to a few videos you watched,
-the same request it makes when you open a video; the ranking happens on the device.
+The app never sends these local records anywhere: not to this project, not to YouTube or Google,
+not to Apple. If you sign in, your likes, dislikes, Not Interested choices and watches also go to
+your YouTube account, as described below. Each device keeps its own copy; nothing is synced
+between devices. To fill the "For You" and "Because you watch" rows, the app asks YouTube for the
+videos related to a few videos you watched, the same request it makes when you open a video; the
+ranking happens on the device.
 
 On an iPhone with Apple Intelligence, the Recap texts, the "Because you watch" lines and the
 channel genres are written by Apple's on-device model. They are generated on the iPhone itself,
 never in the cloud. You can turn this off in Settings › Personalization. Apple TV writes these
 texts from built-in templates.
 
-When Watch History is off, nothing is added to the watch history, Recap or your taste. "Erase Recap and Taste
-Data" in Settings › Personalization deletes the Recap statistics, local likes and dislikes, Not
-Interested choices and learned genres. "Clear Watch History on This Device" deletes the watch
-history only. Deleting the app deletes all of it.
+When Watch History is off, nothing is added to the watch history or Recap and no channel genres
+are learned. Likes, dislikes and Not Interested choices you make are still kept on the device, and
+suggestions use them again when Watch History is back on. "Erase Recap and Taste Data" in
+Settings › Personalization deletes the Recap statistics, local likes and dislikes, Not Interested
+choices and learned genres. "Clear Watch History on This Device" deletes the watch history only.
+Deleting the app deletes all of it.
 
 ## Services the app talks to directly
 
