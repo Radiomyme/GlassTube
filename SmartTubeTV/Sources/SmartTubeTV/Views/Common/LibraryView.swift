@@ -27,8 +27,15 @@ public struct LibraryView: View {
         case channels = "Channels"
 
         var id: String { rawValue }
-        /// The chip's label; `rawValue` stays the identifier.
-        var title: String { self == .subscriptions ? "Subscriptions" : rawValue }
+        /// The chip's label, localized; `rawValue` stays the identifier.
+        var title: String {
+            switch self {
+            case .subscriptions: String(localized: "Subscriptions")
+            case .history: String(localized: "History")
+            case .playlists: String(localized: "Playlists")
+            case .channels: String(localized: "Channels")
+            }
+        }
         /// The settings this section's videos follow.
         var feed: FeedFilter.Feed {
             switch self {
@@ -77,7 +84,7 @@ public struct LibraryView: View {
                                 selectedSection = sec
                             }
                         } label: {
-                            Text(LocalizedStringKey(sec.title))
+                            Text(sec.title)
                                 .font(.headline)
                         }
                         .buttonStyle(.tvChip(isSelected: isSelected))
@@ -130,6 +137,9 @@ public struct LibraryView: View {
                         if selectedSection == .playlists, queueVideosCount > 0 {
                             currentQueueRow
                         }
+                        if selectedSection == .history {
+                            LibraryRecapRow()
+                        }
                         VideoGrid(
                             videos: videos,
                             onSelect: { video in
@@ -141,6 +151,7 @@ public struct LibraryView: View {
                             },
                             onNearEnd: { vm.loadMore() }
                         )
+                        .environment(\.videoMenuRemovesFromHistory, selectedSection == .history)
                         ScrollOffsetRestorer(targetOffset: restoreOffset) {
                             restoreOffset = nil
                         }
@@ -277,6 +288,53 @@ public struct LibraryView: View {
                 SignInView()
             }
             .primaryActionButtonStyle()
+        }
+    }
+}
+
+// MARK: - Recap row
+
+/// At the top of History: opens Recap, once this month has enough to show. Its own view, so the
+/// statistics growing while a video plays update this row only. A Button: tvOS can only focus
+/// (and select) buttons.
+private struct LibraryRecapRow: View {
+    @Environment(LocalProfile.self) private var profile
+    @Environment(\.navigate) private var navigate
+
+    var body: some View {
+        if let entry = profile.recapEntry {
+            Button {
+                navigate?(.recap(entry.period))
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: AppSymbol.recap)
+                        .font(.title2)
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Recap")
+                            .font(.subheadline)
+                            .fontWeight(.medium)
+                            .foregroundStyle(.primary)
+                        Text(entry.title(locale: .appLanguage, calendar: .autoupdatingCurrent))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text("See Your Recap")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: AppSymbol.chevronRight)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.card)
+            .accessibilityIdentifier(AccessibilityID.libraryRecapCard)
+            Divider().padding(.horizontal)
         }
     }
 }

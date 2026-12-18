@@ -78,6 +78,7 @@ enum AccessibilityID {
     static let channelSubscribeButton = "channel.subscribeButton"
     static func homeRowSeeAll(_ rowId: String) -> String { "home.row.\(rowId).seeAll" }
     static let homeSignInBanner = "home.signInBanner"
+    static let homeRecapCapsule = "home.recapCapsule"
     static let homeRecommendedAge = "home.recommendedAge"
     static func homeRow(_ rowId: String) -> String { "home.row.\(rowId)" }
     static func homeFailedRow(_ rowKind: String) -> String { "home.failedRow.\(rowKind)" }
@@ -96,6 +97,15 @@ enum AccessibilityID {
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
     static let settingsBlockedChannels = "settings.blockedChannels"
     static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }
+    static let personalizationToggle = "settings.personalizationToggle"
+    static let personalizationErase = "settings.personalizationErase"
+
+    // MARK: Recap
+    static let libraryRecapCard = "library.recapCard"
+    /// A Recap card, by its place in the row (0 is the first card).
+    static func recapCard(_ index: Int) -> String { "recap.card.\(index)" }
+    /// A period chip of the Recap page: "month" or "year".
+    static func recapPeriodChip(_ name: String) -> String { "recap.chip.\(name)" }
 
     // MARK: Player
     static let playerEndScreen = "player.endScreen"

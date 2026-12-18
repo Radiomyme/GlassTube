@@ -24,6 +24,10 @@ struct VideoActionsMenu: View {
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.openChannel) private var openChannel
     @Environment(TVCardPresenter.self) private var presenter: TVCardPresenter?
+    @Environment(LocalProfile.self) private var environmentProfile: LocalProfile?
+    @Environment(\.videoMenuRemovesFromHistory) private var removesFromHistory
+
+    private var profile: LocalProfile { environmentProfile ?? .shared }
 
     var body: some View {
         if let channelId = VideoChannelStore.shared.channelId(of: video) {
@@ -71,18 +75,24 @@ struct VideoActionsMenu: View {
                 Label("Play Next", systemImage: AppSymbol.playNext)
             }
         }
-        if auth.isSignedIn {
+        if removesFromHistory, LocalWatchHistoryStore.shared.entries.contains(where: { $0.video.id == video.id }) {
             Button(role: .destructive) {
-                sendFeedback("NOT_INTERESTED")
+                LocalWatchHistoryStore.shared.remove(videoId: video.id)
             } label: {
-                Label("Not Interested", systemImage: AppSymbol.notInterested)
+                Label("Remove from History", systemImage: AppSymbol.trash)
             }
-            if context == .short {
-                Button(role: .destructive) {
-                    sendFeedback("DISLIKE")
-                } label: {
-                    Label("Don't Like This Video", systemImage: AppSymbol.thumbsDown)
-                }
+        }
+        // Signed out too: kept on this device, out of its suggestions.
+        Button(role: .destructive) {
+            notInterested()
+        } label: {
+            Label("Not Interested", systemImage: AppSymbol.notInterested)
+        }
+        if auth.isSignedIn, context == .short {
+            Button(role: .destructive) {
+                sendFeedback("DISLIKE")
+            } label: {
+                Label("Don't Like This Video", systemImage: AppSymbol.thumbsDown)
             }
         }
         if context != .featured {
@@ -203,15 +213,29 @@ struct VideoActionsMenu: View {
 
     // MARK: - Feedback
 
+    /// Signed out, the device keeps the choice and the video leaves the open feeds at once.
+    /// Signed in, YouTube is told first (`sendFeedback`), and the device keeps it once it was.
+    private func notInterested() {
+        guard auth.isSignedIn else {
+            profile.feedback.markNotInterested(video)
+            Self.hideFromFeeds(video)
+            presenter?.notify(String(localized: "Removed from Your Feed"), detail: video.title)
+            return
+        }
+        let feedback = profile.feedback
+        sendFeedback("NOT_INTERESTED") { feedback.markNotInterested($0) }
+    }
+
     /// Tells YouTube, then takes the video off the open feeds. When YouTube can't be told the
     /// video stays, and a notice says so: it would come back at the next load anyway.
-    private func sendFeedback(_ iconType: String) {
+    private func sendFeedback(_ iconType: String, onSent: (@MainActor (Video) -> Void)? = nil) {
         let video = video
         let presenter = presenter
         Task {
             do {
                 try await api.sendFeedback(for: video, iconType: iconType)
-                NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
+                onSent?(video)
+                Self.hideFromFeeds(video)
                 presenter?.notify(String(localized: "Removed from Your Feed"), detail: video.title)
             } catch {
                 presenter?.notify(
@@ -220,10 +244,22 @@ struct VideoActionsMenu: View {
         }
     }
 
+    private static func hideFromFeeds(_ video: Video) {
+        NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
+    }
+
     /// A notice in the corner rather than an alert to dismiss.
     private func showAlert(_ title: String, _ message: String, isError: Bool = false) {
         presenter?.notify(title, detail: message, isError: isError)
     }
+}
+
+// MARK: - Remove from History
+
+extension EnvironmentValues {
+    /// The menus below offer Remove from History for videos of this device's history (Library's
+    /// History). The cards build their menus themselves, so the screen sets it around them.
+    @Entry var videoMenuRemovesFromHistory = false
 }
 
 // MARK: - Channel lookup

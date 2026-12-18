@@ -18,6 +18,7 @@ struct TVHomeView: View {
     @Environment(AuthService.self) private var auth
     @Environment(TVHomeFeedViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
+    @Environment(AppServices.self) private var services
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
@@ -60,11 +61,11 @@ struct TVHomeView: View {
                                 focusScope: focusScope)
                         }
                         // Below the featured video, not above it: Down from the tab bar then reaches
-                        // the featured video and the banner in screen order, and the banner is what
+                        // the featured video and the banners in screen order, and the banners are what
                         // shows below the artwork.
-                        if !auth.isSignedIn {
-                            signInBanner
-                        }
+                        TVHomeBanners(
+                            showsSignIn: !auth.isSignedIn, belowTabBar: vm.feed.featured.isEmpty,
+                            signIn: { showSignIn = true })
                         ForEach(HomeRowKind.allCases.filter { failedRowShown($0) }, id: \.self) { kind in
                             TVHomeFailedRow(
                                 kind: kind, isRetrying: vm.retryingRows.contains(kind),
@@ -133,6 +134,7 @@ struct TVHomeView: View {
         .sheet(isPresented: $showSignIn) { SignInView() }
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
+            vm.usesLocalProfile = store.settings.personalizationEnabled
             apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.accessToken)
@@ -143,7 +145,10 @@ struct TVHomeView: View {
         .onChange(of: player?.video) { old, new in
             if old != nil, new == nil { vm.refreshContinueWatching() }
         }
+        // Apart from the feed's load: learning genres must not hold Home back.
+        .task { await services.refineGenresIfDue() }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
+        .onChange(of: store.settings.personalizationEnabled) { _, enabled in vm.usesLocalProfile = enabled }
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
@@ -168,29 +173,6 @@ struct TVHomeView: View {
         // Recommended failing with nothing else on Home is the page's own empty state.
         if kind == .recommended, vm.feed.rows.isEmpty, vm.feed.featured.isEmpty { return false }
         return !vm.feed.rows.contains { $0.kind == kind }
-    }
-
-    private var signInBanner: some View {
-        HStack(spacing: 24) {
-            Image(systemName: AppSymbol.personCircleQuestion)
-                .font(.system(size: 34))
-            Text("Sign in to see your subscriptions, history and playlists.")
-                .font(.system(size: 26, weight: .medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Spacer()
-            Button("Sign In") { showSignIn = true }
-                .buttonStyle(GlassTubePrimaryButtonStyle())
-        }
-        .padding(.leading, 34)
-        .padding(.trailing, 16)
-        .padding(.vertical, 14)
-        .glassEffect(.regular, in: Capsule())
-        .padding(.horizontal, TVHomeRowView.horizontalInset)
-        // Without featured videos (still loading, or none), the banner is first: below the tab bar.
-        .padding(.top, vm.feed.featured.isEmpty ? 140 : 0)
-        .focusSection()
-        .accessibilityIdentifier(AccessibilityID.homeSignInBanner)
     }
 
     /// Shown during a reload the user asked for, below the tab bar.
@@ -263,6 +245,56 @@ struct TVHomeView: View {
     }
 }
 
+// MARK: - Banners
+
+/// Below the featured video: the Recap capsule (when this month has enough to show, signed in or
+/// out) and, signed out, the sign-in capsule. Its own view, so the statistics growing while a
+/// video plays update the capsule only, not Home.
+private struct TVHomeBanners: View {
+    let showsSignIn: Bool
+    /// No featured video (still loading, or none): the banners are first, below the tab bar.
+    let belowTabBar: Bool
+    let signIn: () -> Void
+    @Environment(LocalProfile.self) private var profile
+
+    var body: some View {
+        let recap = profile.recapEntry
+        if recap != nil || showsSignIn {
+            HStack(spacing: 30) {
+                if let recap {
+                    TVRecapCapsule(entry: recap)
+                }
+                if showsSignIn {
+                    signInBanner
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, TVHomeRowView.horizontalInset)
+            .padding(.top, belowTabBar ? 140 : 0)
+            .focusSection()
+        }
+    }
+
+    private var signInBanner: some View {
+        HStack(spacing: 24) {
+            Image(systemName: AppSymbol.personCircleQuestion)
+                .font(.system(size: 34))
+            Text("Sign in to add your YouTube subscriptions and playlists.")
+                .font(.system(size: 26, weight: .medium))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 16)
+            Button("Sign In", action: signIn)
+                .buttonStyle(GlassTubePrimaryButtonStyle())
+        }
+        .padding(.leading, 34)
+        .padding(.trailing, 16)
+        .padding(.vertical, 14)
+        .glassEffect(.regular, in: Capsule())
+        .accessibilityIdentifier(AccessibilityID.homeSignInBanner)
+    }
+}
+
 // MARK: - See All (Shorts, Recommended)
 
 struct TVHomeSeeAllView: View {
@@ -276,7 +308,7 @@ struct TVHomeSeeAllView: View {
         let videos = row?.videos ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(row?.title ?? "")
+                Text(row?.displayTitle ?? "")
                     .font(.title2.weight(.bold))
                 VideoGrid(
                     videos: videos, kind: row?.kind == .shorts ? .shorts : .video(),

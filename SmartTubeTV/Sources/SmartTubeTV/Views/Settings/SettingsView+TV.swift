@@ -61,7 +61,7 @@ struct GitHubQRView: View {
 extension SettingsView {
     /// The top level of tvOS Settings; each category opens its own page.
     enum TVCategory: String, CaseIterable, Identifiable {
-        case account, homeAndFeeds, player, sponsorBlock, interface, playbackCheck, about
+        case account, homeAndFeeds, personalization, player, sponsorBlock, interface, playbackCheck, about
 
         var id: Self { self }
 
@@ -69,6 +69,7 @@ extension SettingsView {
             switch self {
             case .account: return "Account"
             case .homeAndFeeds: return "Home & Feeds"
+            case .personalization: return "Personalization"
             case .player: return "Player"
             case .sponsorBlock: return "SponsorBlock & DeArrow"
             case .interface: return "Interface"
@@ -81,6 +82,7 @@ extension SettingsView {
             switch self {
             case .account: return AppSymbol.personCircle
             case .homeAndFeeds: return AppSymbol.home
+            case .personalization: return AppSymbol.sparkles
             case .player: return AppSymbol.tvPlay
             case .sponsorBlock: return AppSymbol.skipSegment
             case .interface: return AppSymbol.appearance
@@ -160,6 +162,8 @@ extension SettingsView {
                     feedRows
                 }
                 generalSection
+            case .personalization:
+                TVPersonalizationSettingsView()
             case .player:
                 playerSection
             case .sponsorBlock:

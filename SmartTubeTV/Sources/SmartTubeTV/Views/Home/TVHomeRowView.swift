@@ -38,7 +38,7 @@ struct TVHomeRowView: View, Equatable {
     }
 
     private var header: some View {
-        TVHomeRowHeader(title: row.title)
+        TVHomeRowHeader(title: row.displayTitle, subtitle: row.subtitle)
     }
 
     private var strip: some View {
@@ -86,16 +86,26 @@ struct TVHomeRowView: View, Equatable {
 
 // MARK: - Row header
 
-/// A row's title. Not focusable: See All is the card at the end of the row.
+/// A row's title, localized already (`HomeRow.displayTitle`), and the line under it if the row
+/// has one. Not focusable: See All is the card at the end of the row.
 struct TVHomeRowHeader: View {
     let title: String
+    var subtitle: String?
 
     var body: some View {
-        Text(LocalizedStringKey(title))
-            .font(GlassTubeTheme.Font.sectionTitle)
-            .lineLimit(1)
-            .padding(.leading, TVHomeRowView.horizontalInset)
-            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(GlassTubeTheme.Font.sectionTitle)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle {
+                Text(subtitle)
+                    .font(GlassTubeTheme.Font.metadata)
+                    .foregroundStyle(GlassTubeTheme.secondaryText)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.leading, TVHomeRowView.horizontalInset)
     }
 }
 
@@ -112,7 +122,7 @@ struct TVHomeGridLines: View {
 
     var body: some View {
         HStack(spacing: 32) {
-            TVHomeRowHeader(title: row.title)
+            TVHomeRowHeader(title: row.displayTitle)
             ageMenu
         }
         // Full width, so Up and Down reach the button from every column.

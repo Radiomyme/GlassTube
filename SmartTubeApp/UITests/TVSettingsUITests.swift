@@ -14,7 +14,7 @@ final class TVSettingsUITests: XCTestCase {
 
     /// The categories in the order Settings lists them.
     private enum Category: Int {
-        case account, homeAndFeeds, player, sponsorBlock, interface, playbackCheck, about
+        case account, homeAndFeeds, personalization, player, sponsorBlock, interface, playbackCheck, about
     }
 
     // MARK: - Lifecycle
