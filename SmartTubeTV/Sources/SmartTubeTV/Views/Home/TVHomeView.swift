@@ -223,7 +223,8 @@ struct TVHomeView: View {
         case .continueWatching: return { showLibrary(.history) }
         case .subscriptions: return { showLibrary(.subscriptions) }
         case .playlists: return { showLibrary(.playlists) }
-        case .shorts, .recommended, .forYou, .becauseYouWatch: return { navigate?(.homeSeeAll(rowID: row.id)) }
+        case .shorts, .recommended, .forYou, .becauseYouWatch, .topTen, .trendingMusic:
+            return { navigate?(.homeSeeAll(rowID: row.id)) }
         }
     }
 

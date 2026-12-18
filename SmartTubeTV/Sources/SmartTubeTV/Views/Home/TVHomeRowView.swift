@@ -70,6 +70,10 @@ struct TVHomeRowView: View, Equatable {
                     .frame(width: Self.shortsCardWidth, height: Self.shortsCardWidth * 16 / 9)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
+        case .topTen:
+            ForEach(Array(row.videos.enumerated()), id: \.element.id) { index, video in
+                TVRankedCard(rank: index + 1, cardWidth: Self.videoCardWidth) { videoCard(video) }
+            }
         default:
             ForEach(row.videos) { video in
                 videoCard(video)

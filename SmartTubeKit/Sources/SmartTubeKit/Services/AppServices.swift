@@ -41,7 +41,7 @@ public final class AppServices {
         let intelligence = TasteIntelligenceProvider(enabled: settings.settings.appleIntelligenceEnabled)
         self.profile = profile
         self.intelligence = intelligence
-        home = TVHomeFeedViewModel(api: api, profile: profile)
+        home = TVHomeFeedViewModel(api: api, profile: profile, chartDefaults: .standard)
         home.becauseLineWriter = { [intelligence] rows in
             // Cheap, and the model may have finished downloading since the last check. If it
             // did, the status change has Home write the rows again (`forgetWrittenSubtitles`):

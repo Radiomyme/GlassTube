@@ -1,8 +1,9 @@
 import SmartTubeKit
 import SwiftUI
 
-/// Home: the featured video large, the Recap card, then the feed's rows (subscriptions, For You,
-/// "Because you watch", recommended, Shorts, playlists…) side-scrolling, as on Apple TV.
+/// Home: the featured video large, the Recap card, then the feed's rows (Top 10, subscriptions,
+/// For You, Trending Music, "Because you watch", recommended, Shorts, playlists…) side-scrolling,
+/// as on Apple TV.
 /// Settings › Home & Feeds choose the rows; signed out, For You and "Because you watch" come from
 /// what is watched on this iPhone.
 struct PhoneHomeView: View {
@@ -210,7 +211,11 @@ private struct HomeRowSection: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal)
-                cards
+                if row.kind == .topTen {
+                    RankedVideoCards(videos: row.videos)
+                } else {
+                    cards
+                }
             }
         }
     }

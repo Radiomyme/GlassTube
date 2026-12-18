@@ -43,6 +43,12 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var searchPagesByToken: [String: VideoGroup] = [:]
     var suggestionsResult: [String] = []
     var playlistVideosResult = VideoGroup(title: "Playlist", videos: [])
+    /// A playlist's first page by its ID, before `playlistVideosResult`.
+    var playlistVideosByID: [String: VideoGroup] = [:]
+    /// `fetchMusicChartPlaylists`'s answer; nil answers no charts.
+    var musicChartsResult: MusicChartPlaylists?
+    /// Thrown by `fetchMusicChartPlaylists` alone.
+    var musicChartsError: Error?
     /// Later pages of a playlist, by the continuation token that fetches each.
     var playlistPagesByToken: [String: VideoGroup] = [:]
     /// Awaited by `fetchPlaylistVideos` with the page's token (a test can hold a page).
@@ -92,6 +98,12 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         await feedGate?("fetchHistory", continuationToken)
         if let e = errorToThrow { throw e }
         return historyResult
+    }
+
+    func fetchMusicChartPlaylists(region: String) throws -> MusicChartPlaylists {
+        calls.append(Call(method: "fetchMusicChartPlaylists", args: [region]))
+        if let e = musicChartsError { throw e }
+        return musicChartsResult ?? MusicChartPlaylists(region: region)
     }
 
     func fetchShorts() async throws -> VideoGroup {
@@ -178,6 +190,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         await playlistVideosGate?(continuationToken)
         if let e = errorToThrow { throw e }
         if let token = continuationToken, let page = playlistPagesByToken[token] { return page }
+        if continuationToken == nil, let page = playlistVideosByID[playlistId] { return page }
         return playlistVideosResult
     }
 
