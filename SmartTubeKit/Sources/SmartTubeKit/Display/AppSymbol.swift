@@ -1,4 +1,5 @@
 import Foundation
+import SmartTubeCore
 
 // MARK: - AppSymbol
 //
@@ -104,4 +105,36 @@ public enum AppSymbol {
     public static let closePlayer = "chevron.down"
     public static let playbackSettings = "gearshape"
     public static let speed = "gauge.with.dots.needle.67percent"
+
+    // MARK: - Recap and personalization
+    public static let recap = "sparkles.rectangle.stack"
+    /// Personalization settings, Apple Intelligence.
+    public static let sparkles = "sparkles"
+    /// Listening time (audio only or in the background).
+    public static let listening = "headphones"
+
+    /// A genre's symbol, in Recap's top genres and the taste list.
+    public static func genre(_ genre: Genre) -> String {
+        switch genre {
+        case .music: "music.note"
+        case .gaming: "gamecontroller"
+        case .news: "newspaper"
+        case .sports: "sportscourt"
+        case .comedy: "theatermasks"
+        case .entertainment: "sparkles.tv"
+        case .film: "film"
+        case .education: "graduationcap"
+        case .science: "atom"
+        case .tech: "desktopcomputer"
+        case .howTo: "hammer"
+        case .food: "fork.knife"
+        case .travel: "airplane"
+        case .podcasts: "mic"
+        case .lifestyle: "leaf"
+        case .kids: "teddybear"
+        case .autos: "car"
+        case .fitness: "figure.run"
+        case .other: "tag"
+        }
+    }
 }
