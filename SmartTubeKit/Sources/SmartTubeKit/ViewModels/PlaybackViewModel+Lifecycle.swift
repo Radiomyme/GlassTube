@@ -55,6 +55,9 @@ extension PlaybackViewModel {
     /// with its background audio mode): the next video then starts without the Up Next
     /// countdown. `handleForeground()` ends it.
     public func continueInBackground() {
+        // What played in the foreground was watched; from here it is listened to (unless in
+        // Picture in Picture).
+        flushWatchStats(persist: true)
         isPlayingInBackground = true
         playerLog.notice("[continueInBackground] playing on in the background")
     }
@@ -62,6 +65,7 @@ extension PlaybackViewModel {
     /// Call when the app enters the background. Pauses playback: the Apple TV app has no
     /// background audio mode, and on iPhone the setting can turn it off.
     public func handleBackground() {
+        flushWatchStats(persist: true)
         // Nothing may start playing in the background.
         cancelUpNext()
         // Written before the guard, so a flag left from an earlier background can't restart a
@@ -80,6 +84,7 @@ extension PlaybackViewModel {
     /// Called when the PlayerView temporarily disappears (e.g. a sheet slides over it).
     /// Use `resume()` to restart playback, or `load(video:)` to switch videos.
     public func suspend() {
+        flushWatchStats(persist: true)
         playerLog.notice(
             "[suspend] suspend() called — currentVideo=\(self.currentVideo?.id ?? "nil") currentTime=\(Int(self.currentTime))s"
         )

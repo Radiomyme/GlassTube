@@ -83,6 +83,7 @@ extension ShortsPlayerView {
         settings.shuffleEnabled = false
         vm.updateSettings(settings)
         vm.playsPlayNextPickAtEnd = false
+        vm.markAsShortsPlayer()  // Recap counts its videos as Shorts
         vm.updateAuthToken(authService.accessToken)
         vm.load(video: video)
         vm.setPlaybackSpeed(store.settings.playbackSpeed)

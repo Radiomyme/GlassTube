@@ -117,6 +117,7 @@ struct PhoneShortsPlayerView: View {
         settings.shuffleEnabled = false
         vm.updateSettings(settings)
         vm.playsPlayNextPickAtEnd = false
+        vm.markAsShortsPlayer()  // Recap counts its videos as Shorts
         vm.offersTrackCommands = false  // Now Playing's next would play another video under this page
         vm.updateAuthToken(auth.accessToken)
         vm.load(video: video)

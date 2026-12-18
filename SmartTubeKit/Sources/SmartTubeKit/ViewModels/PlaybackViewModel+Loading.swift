@@ -36,6 +36,8 @@ extension PlaybackViewModel {
             playerLog.notice("[load] already loading \(video.id) — ignoring duplicate call")
             return
         }
+        // The last video's seconds, under its own ID (the recorder keeps its context).
+        flushWatchStats()
         playerLog.notice("[load] active video \(video.id) (\(video.title.prefix(120)))")
         isClosed = false
         // A pick (a related video, Previous) replaces the countdown to the recommendation.
@@ -64,10 +66,11 @@ extension PlaybackViewModel {
         // #150: on-device history, kept alongside the account reporting (which YouTube
         // doesn't always credit for device-code sign-in).
         if settings.historyState == .enabled {
-            LocalWatchHistoryStore.shared.record(video)
+            profile.history.record(video)
         }
         clearLastVideo()
         makeCurrent(video, addingCurrentToHistory: addingCurrentToHistory)
+        beginWatchSession(for: video)
 
         // Show the loading spinner synchronously — set before the Task starts so the
         // first frame of PlayerView already has isLoading=true. Without this, there is a
@@ -455,6 +458,7 @@ extension PlaybackViewModel {
         playerLog.notice(
             "[stop] stop() called — currentVideo=\(self.currentVideo?.id ?? "nil") currentTime=\(Int(self.currentTime))s isLoading=\(self.isLoading)"
         )
+        flushWatchStats(persist: true)
         if settings.historyState == .enabled, duration > 0 {
             let pos = self.currentTime
             let dur = self.duration

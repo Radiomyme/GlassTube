@@ -18,6 +18,7 @@ extension PlaybackViewModel {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if self.player.timeControlStatus == .playing { self.playingItem = self.player.currentItem }
+                self.noteWatchTick()
                 guard !self.sponsorBlockManager.isSkippingSegment else { return }
                 // Suspend time updates during a quality-change transition: the new
                 // AVPlayerItem is not yet ready and player.currentTime() may return 0

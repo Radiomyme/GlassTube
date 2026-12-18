@@ -16,7 +16,10 @@ final class PhonePlayerSession {
     /// Made once and reused by every `SystemVideoPlayer` showing this session: Picture in
     /// Picture belongs to it.
     @ObservationIgnored let controller: AVPlayerViewController
-    private(set) var isInPictureInPicture = false
+    private(set) var isInPictureInPicture = false {
+        // A video in its window is watched, even with the app in the background (Recap).
+        didSet { vm.setPictureInPicture(isInPictureInPicture) }
+    }
     /// The video was loaded once: a player opened again on this session doesn't reload it.
     @ObservationIgnored var hasStarted = false
     /// Set by the presenter while it keeps the session: the window's restore button opens the

@@ -30,7 +30,10 @@ public final class PlaybackViewModel {
 
     public internal(set) var playerInfo: PlayerInfo? {
         // A video opened from the Top Shelf was recorded in the device history by ID alone.
-        didSet { if let video = playerInfo?.video { LocalWatchHistoryStore.shared.fillIn(video) } }
+        didSet {
+            if let video = playerInfo?.video { profile.history.fillIn(video) }
+            refreshWatchContext()
+        }
     }
     /// When the playing video was published, from its `/next` response. The `Video` the player
     /// was opened with may not know (opened from the Top Shelf, or a history entry).
@@ -340,6 +343,16 @@ public final class PlaybackViewModel {
     public static let sleepTimerOptions: [Int] = [15, 30, 45, 60]
     /// See WatchtimeTracker.
     var tracker: WatchtimeTracker
+    /// The device's history, Recap statistics and channel genres (`LocalProfile.shared` in the app).
+    @ObservationIgnored let profile: LocalProfile
+    /// Measures the watch and listening seconds Recap counts (`PlaybackViewModel+WatchStats`).
+    @ObservationIgnored let watchRecorder: WatchSessionRecorder
+    /// The video whose genre guess went to its channel: one guess per video, not per player answer.
+    @ObservationIgnored var genreNotedVideoId: String?
+    /// The Shorts player (`markAsShortsPlayer()`): every video counts as a Short.
+    @ObservationIgnored public internal(set) var isShortsPlayer = false
+    /// The video plays in a Picture in Picture window (iPhone): it is watched, even in the background.
+    @ObservationIgnored public internal(set) var isInPictureInPicture = false
 
     // videoId of the item stop() left alive in player.currentItem. load() reuses it for the same id while it is
     // still .readyToPlay; cleared when a different video is requested.
@@ -371,9 +384,13 @@ public final class PlaybackViewModel {
         preloadCache: any PlaybackPreloadCache = VideoPreloadCache.shared,
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
         settings: AppSettings = AppSettings(),
-        feedback: LocalFeedbackStore? = nil
+        feedback: LocalFeedbackStore? = nil,
+        profile: LocalProfile? = nil
     ) {
         self.api = api
+        let profile = profile ?? .shared
+        self.profile = profile
+        self.watchRecorder = WatchSessionRecorder(sink: profile)
         self.preloadCache = preloadCache
         self.tracker = WatchtimeTracker(api: api)
         self.sponsorBlock = sponsorBlock
