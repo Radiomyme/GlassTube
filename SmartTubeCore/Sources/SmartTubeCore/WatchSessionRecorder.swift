@@ -16,7 +16,8 @@ public struct WatchContext: Sendable, Equatable {
     public var videoId: String
     public var title: String
     public var channelTitle: String
-    /// The channel's key in the local stores: its ID, else "t:" + its title.
+    /// The channel's key in the local stores: its ID, else "t:" + its title; empty when the video
+    /// has neither yet (opened before its details came).
     public var channelKey: String
     public var isShort: Bool
     public var isLive: Bool
@@ -38,10 +39,16 @@ public struct WatchContext: Sendable, Equatable {
 
     /// `isShortsPlayer`: the video plays in the Shorts player, whatever the feed said about it.
     public init(video: Video, isShortsPlayer: Bool) {
-        let channelId = video.channelId.flatMap { $0.isEmpty ? nil : $0 }
+        let channelKey =
+            if let channelId = video.channelId, !channelId.isEmpty {
+                channelId
+            } else if !video.channelTitle.isEmpty {
+                "t:\(video.channelTitle)"
+            } else {
+                ""
+            }
         self.init(
-            videoId: video.id, title: video.title, channelTitle: video.channelTitle,
-            channelKey: channelId ?? "t:\(video.channelTitle)",
+            videoId: video.id, title: video.title, channelTitle: video.channelTitle, channelKey: channelKey,
             isShort: isShortsPlayer || video.isShort, isLive: video.isLive, duration: video.duration)
     }
 }

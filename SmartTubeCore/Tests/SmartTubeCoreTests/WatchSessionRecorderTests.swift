@@ -181,7 +181,7 @@ final class WatchSessionRecorderTests {
         #expect(recorder.context == nil)
     }
 
-    @Test("a context built from a video uses its channel ID, else its channel title")
+    @Test("a context built from a video uses its channel ID, else its channel title, else nothing")
     func contextFromVideo() {
         let video = Video(id: "v", title: "T", channelTitle: "Chan", channelId: "UC9", duration: 90)
         let withId = WatchContext(video: video, isShortsPlayer: false)
@@ -191,5 +191,8 @@ final class WatchSessionRecorderTests {
         let noId = WatchContext(video: Video(id: "v", title: "T", channelTitle: "Chan"), isShortsPlayer: true)
         #expect(noId.channelKey == "t:Chan")
         #expect(noId.isShort)
+        let bare = WatchContext(
+            video: Video(id: "v", title: "", channelTitle: "", channelId: ""), isShortsPlayer: false)
+        #expect(bare.channelKey.isEmpty)
     }
 }
