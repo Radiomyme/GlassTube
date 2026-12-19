@@ -18,12 +18,12 @@ jobs:
       - name: Docs sanity
         run: |
           test $(wc -l < AGENTS.md) -le 200
-      - name: tvOS Simulator for the SmartTubeKit and SmartTubeTV tests
+      - name: tvOS Simulator for the GlassTubeKit and GlassTubeTV tests
         run: |
           xcrun simctl list runtimes | grep -q '^tvOS' || xcodebuild -downloadPlatform tvOS
           RUNTIME=$(xcrun simctl list runtimes | awk '/^tvOS/ {id=$NF} END {print id}')
-          xcrun simctl create "SmartTube CI" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$RUNTIME"
-          echo "SMARTTUBE_SIM=SmartTube CI" >> "$GITHUB_ENV"
+          xcrun simctl create "GlassTube CI" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$RUNTIME"
+          echo "GLASSTUBE_SIM=GlassTube CI" >> "$GITHUB_ENV"
       - name: Gate (secrets, doc links, format, size caps, lint, unit tests, iPhone app build)
         run: just ci
       - name: Build tvOS app (Debug, warnings are errors)

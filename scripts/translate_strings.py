@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 XCSTRINGS_PATH = (
-    Path(__file__).resolve().parent.parent / "SmartTubeApp" / "SmartTube tvOS" / "Localizable.xcstrings"
+    Path(__file__).resolve().parent.parent / "GlassTubeApp" / "GlassTube tvOS" / "Localizable.xcstrings"
 )
 
 # xcstrings lang code → GoogleTranslator lang code
