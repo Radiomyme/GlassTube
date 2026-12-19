@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workspace
+   version = "1.0">
+   <FileRef
+      location = "group:GlassTubeApp/GlassTubeApp.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:GlassTubePhone.swiftpm">
+   </FileRef>
+   <FileRef
+      location = "group:GlassTubeTV">
+   </FileRef>
+   <FileRef
+      location = "group:GlassTubeKit">
+   </FileRef>
+   <FileRef
+      location = "group:GlassTubeCore">
+   </FileRef>
+</Workspace>

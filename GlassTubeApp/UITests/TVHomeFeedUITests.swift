@@ -1,0 +1,120 @@
+import XCTest
+
+// MARK: - TVHomeFeedUITests
+//
+// Run against the "GlassTube tvOS" tvOS scheme:
+//   xcodebuild test -workspace GlassTube.xcworkspace -scheme "GlassTube tvOS"
+//     -destination "id=<simulator-udid>"
+//     -only-testing:GlassTubeTVUITests/TVHomeFeedUITests
+
+final class TVHomeFeedUITests: XCTestCase {
+
+    private var app: XCUIApplication!
+    private let remote = XCUIRemote.shared
+
+    // MARK: - Lifecycle
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchInEnglish()
+    }
+
+    override func tearDownWithError() throws {
+        app = nil
+    }
+
+    // MARK: - Helpers
+
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@", identifier))
+            .firstMatch
+    }
+
+    private func waitForAny(prefix: String, timeout: TimeInterval = 20) -> Bool {
+        let predicate = NSPredicate(format: "identifier BEGINSWITH %@", prefix)
+        let matches = app.descendants(matching: .any).matching(predicate)
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > 0"), object: matches)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    // MARK: - Tests
+
+    func testHomeFeedLoadsWithinTimeout() throws {
+        XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear within 15 s of launch")
+    }
+
+    func testVideoCardsPopulateHomeFeed() throws {
+        XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
+        guard waitForAny(prefix: "video.card.") else {
+            try captureAndSkip("No video cards within 20 s — network unavailable or feed empty", in: app)
+        }
+    }
+
+    func testFeaturedAndRowsAppear() throws {
+        XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
+        guard element("home.featured").waitForExistence(timeout: 20) else {
+            try captureAndSkip("No featured videos — network unavailable or feed empty", in: app)
+        }
+        XCTAssertTrue(element("home.featured.play").exists, "The featured card must exist")
+        XCTAssertTrue(waitForAny(prefix: "home.row.", timeout: 10), "At least one Home row must appear")
+    }
+
+    func testNoErrorStateOnHomeLoad() throws {
+        XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
+        guard waitForAny(prefix: "video.card.") else {
+            try captureAndSkip("No video cards within 20 s — network unavailable or feed empty", in: app)
+        }
+        XCTAssertFalse(
+            app.staticTexts["Couldn't Load Your Feed"].exists,
+            "The load-error state must not show when the feed loaded")
+    }
+
+    func testReselectingHomeTabReturnsToTop() throws {
+        XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
+        guard element("home.featured.play").waitForExistence(timeout: 20), waitForAny(prefix: "video.card.") else {
+            try captureAndSkip("No featured videos or cards — network unavailable or feed empty", in: app)
+        }
+
+        let contentFocus = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true"))
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'home.' OR identifier BEGINSWITH 'video.card.'"))
+            .firstMatch
+        for _ in 0..<3 { press(.down, in: app) }
+        for _ in 0..<4 where contentFocus.exists { press(.up, in: app) }
+        // Stop here if focus is still in the content: Select would play a video.
+        XCTAssertTrue(contentFocus.waitForNonExistence(timeout: 5), "Up from the featured card must reach the tab bar")
+        // Select on the (selected) Home tab: at the top, it reloads.
+        remote.press(.select)
+        XCTAssertTrue(element("home.featured.play").waitForExistence(timeout: 20), "Home must reload")
+        if !app.focusedElement("home.featured.play").waitForExistence(timeout: 3) {
+            remote.press(.down)
+        }
+        XCTAssertTrue(
+            app.focusedElement("home.featured.play").waitForExistence(timeout: 5),
+            "After re-selecting the Home tab, focus must be able to land on the featured card")
+    }
+
+    func testLongPressRightAfterMovingToAnotherLineOpensMenu() throws {
+        XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
+        guard element("home.featured.play").waitForExistence(timeout: 20) else {
+            try captureAndSkip("No featured videos — network unavailable or feed empty", in: app)
+        }
+        let focusedCard = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "hasFocus == true AND identifier BEGINSWITH 'video.card.'")).firstMatch
+        for _ in 0..<8 where !focusedCard.exists { press(.down, in: app) }
+        guard focusedCard.exists else {
+            try captureAndSkip("Down reached no video card — feed empty", in: app)
+        }
+
+        let menuItem = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Play Next'")).firstMatch
+        for line in 1...3 {
+            // The list is still scrolling to the new line when the press starts.
+            remote.press(.down)
+            remote.press(.select, forDuration: 0.6)
+            XCTAssertTrue(menuItem.waitForExistence(timeout: 3), "The menu must open on line \(line)")
+            remote.press(.menu)
+            XCTAssertTrue(menuItem.waitForNonExistence(timeout: 5), "Back must close the menu")
+        }
+    }
+}
