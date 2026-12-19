@@ -325,9 +325,10 @@ private struct AboutSettings: View {
         Form {
             Section {
                 LabeledContent("Version", value: appVersion)
-                // The original project, credited as its licence (GPL-3.0) asks: keeps its name and link.
-                if let url = URL(string: "https://github.com/Lacrowx/smarttube-tvos") {
-                    Link(destination: url) { Label("Based on SmartTube", systemImage: AppSymbol.sourceCode) }
+                // GlassTube's own source code, which the GPL-3.0 asks to offer; the footer credits SmartTube,
+                // and NOTICE and the README link the original project.
+                if let url = URL(string: "https://github.com/Radiomyme/GlassTube") {
+                    Link(destination: url) { Label("View on GitHub", systemImage: AppSymbol.sourceCode) }
                 }
             } footer: {
                 Text("GlassTube is a modified version of SmartTube, free software under the GPL-3.0 licence.")

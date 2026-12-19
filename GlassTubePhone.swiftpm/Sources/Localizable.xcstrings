@@ -461,16 +461,6 @@
         }
       }
     },
-    "Based on SmartTube": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Basé sur SmartTube"
-          }
-        }
-      }
-    },
     "Because You Watch": {
       "localizations": {
         "fr": {
@@ -3387,6 +3377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nombre de vues"
+          }
+        }
+      }
+    },
+    "View on GitHub": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir sur GitHub"
           }
         }
       }

@@ -8,8 +8,9 @@ import SwiftUI
 struct GitHubQRView: View {
     @Environment(\.dismiss) private var dismiss
 
-    /// The original project, credited in About (GPL-3.0).
-    private let githubURL = "https://github.com/Lacrowx/smarttube-tvos"
+    /// GlassTube's own source code, which the GPL-3.0 asks to offer; the text credits SmartTube,
+    /// and NOTICE and the README link the original project.
+    private let githubURL = "https://github.com/Radiomyme/GlassTube"
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -25,7 +26,7 @@ struct GitHubQRView: View {
                         .font(.largeTitle).fontWeight(.bold)
 
                     Text(
-                        "GlassTube is a modified version of SmartTube, free software under the GPL-3.0 licence. Scan the code to see the original project on GitHub."
+                        "GlassTube is a modified version of SmartTube, free software under the GPL-3.0 licence. Scan the code to see GlassTube's source code on GitHub."
                     )
                     .font(.title3)
                     .foregroundStyle(.secondary)

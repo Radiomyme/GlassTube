@@ -11338,13 +11338,13 @@
         }
       }
     },
-    "GlassTube is a modified version of SmartTube, free software under the GPL-3.0 licence. Scan the code to see the original project on GitHub." : {
+    "GlassTube is a modified version of SmartTube, free software under the GPL-3.0 licence. Scan the code to see GlassTube's source code on GitHub." : {
       "extractionState" : "stale",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GlassTube est une version modifiée de SmartTube, un logiciel libre sous licence GPL-3.0. Scannez le code pour voir le projet d’origine sur GitHub."
+            "value" : "GlassTube est une version modifiée de SmartTube, un logiciel libre sous licence GPL-3.0. Scannez le code pour voir le code source de GlassTube sur GitHub."
           }
         }
       }
