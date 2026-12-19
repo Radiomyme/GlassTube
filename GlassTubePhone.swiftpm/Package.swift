@@ -2,9 +2,10 @@
 import AppleProductTypes
 import PackageDescription
 
-// GlassTube for iPhone: SwiftUI screens over the same app layer as the Apple TV app
+// GlassTube for iPhone and iPad: SwiftUI screens over the same app layer as the Apple TV app
 // (GlassTubeKit). An app package, so it builds with `xcodebuild` and opens in Xcode without
-// a project file.
+// a project file. On iPad the window can take any size (Split View, Slide Over, Stage Manager)
+// and several windows can be open: the package's default scene manifest allows them.
 let package = Package(
     name: "GlassTubePhone",
     defaultLocalization: "en",
@@ -21,8 +22,14 @@ let package = Package(
             // The Apple TV app's icon, its layers put together on a square.
             appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.red),
-            supportedDeviceFamilies: [.phone],
-            supportedInterfaceOrientations: [.portrait, .landscapeLeft, .landscapeRight],
+            supportedDeviceFamilies: [.pad, .phone],
+            // Upside down only on iPad: an iPhone has no use for it.
+            supportedInterfaceOrientations: [
+                .portrait,
+                .landscapeLeft,
+                .landscapeRight,
+                .portraitUpsideDown(.when(deviceFamilies: [.pad])),
+            ],
             appCategory: .entertainment,
             // The background audio mode: a video goes on playing, sound only, in the background.
             additionalInfoPlistContentFilePath: "AdditionalInfo.plist"
