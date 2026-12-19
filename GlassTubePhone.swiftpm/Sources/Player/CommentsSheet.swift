@@ -2,6 +2,39 @@ import GlassTubeKit
 import SwiftUI
 
 /// The video's comments, page by page, with their replies one tap away.
+struct CommentsList: View {
+    let comments: CommentsController
+    let videoId: String
+
+    var body: some View {
+        List {
+            ForEach(comments.comments) { comment in
+                CommentThread(comment: comment, replies: comments.replies(of: comment))
+                    .onAppear { if comment.id == comments.comments.last?.id { comments.loadMore() } }
+            }
+            .listRowBackground(Color.clear)
+            if comments.isLoading { ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+        }
+        .listStyle(.plain)
+        .overlay {
+            if comments.comments.isEmpty, !comments.isLoading {
+                if comments.failed {
+                    ContentUnavailableView {
+                        Label("Couldn't Load Comments", systemImage: AppSymbol.warningOutline)
+                    } actions: {
+                        Button("Try Again") { comments.retry() }
+                    }
+                } else {
+                    ContentUnavailableView("No Comments", systemImage: AppSymbol.comments)
+                }
+            }
+        }
+        // Again when the video changes under the open list (Up Next, Next, Play Now).
+        .task(id: videoId) { comments.load(videoId: videoId) }
+    }
+}
+
+/// The comments in a sheet, on iPhone.
 struct CommentsSheet: View {
     let comments: CommentsController
     let videoId: String
@@ -9,38 +42,45 @@ struct CommentsSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(comments.comments) { comment in
-                    CommentThread(comment: comment, replies: comments.replies(of: comment))
-                        .onAppear { if comment.id == comments.comments.last?.id { comments.loadMore() } }
-                }
-                if comments.isLoading { ProgressView().frame(maxWidth: .infinity) }
-            }
-            .listStyle(.plain)
-            .overlay {
-                if comments.comments.isEmpty, !comments.isLoading {
-                    if comments.failed {
-                        ContentUnavailableView {
-                            Label("Couldn't Load Comments", systemImage: AppSymbol.warningOutline)
-                        } actions: {
-                            Button("Try Again") { comments.retry() }
-                        }
-                    } else {
-                        ContentUnavailableView("No Comments", systemImage: AppSymbol.comments)
+            CommentsList(comments: comments, videoId: videoId)
+                .navigationTitle("Comments")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
                     }
                 }
-            }
-            .navigationTitle("Comments")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
         }
         .presentationDetents([.medium, .large])
-        // Again when the video changes under the open sheet (Up Next, Next, Play Now).
-        .task(id: videoId) { comments.load(videoId: videoId) }
+    }
+}
+
+/// The comments in a panel of the player, beside or under the video (iPad, wide windows), so
+/// the video stays in view. No navigation stack: the player's cover has none to nest in.
+struct CommentsPanel: View {
+    let comments: CommentsController
+    let videoId: String
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Comments").font(.headline)
+                Spacer()
+                Button("Close Comments", systemImage: AppSymbol.xmark, action: close)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .tint(.primary)
+                    .hoverEffect(.highlight)
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+            Divider()
+            CommentsList(comments: comments, videoId: videoId).scrollContentBackground(.hidden)
+        }
+        .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: PlayerLayout.videoCornerRadius))
+        .clipShape(.rect(cornerRadius: PlayerLayout.videoCornerRadius))
     }
 }
 

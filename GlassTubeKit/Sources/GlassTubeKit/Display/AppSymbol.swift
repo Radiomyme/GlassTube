@@ -109,6 +109,13 @@ public enum AppSymbol {
     public static let playbackSettings = "gearshape"
     public static let speed = "gauge.with.dots.needle.67percent"
 
+    // MARK: - iPad player
+    /// Out of the full window a keyboard's F opened.
+    public static let exitFullScreen = "arrow.down.right.and.arrow.up.left"
+    /// The Shorts player's buttons beside the Short, for a pointer.
+    public static let previousShort = "chevron.up"
+    public static let nextShort = "chevron.down"
+
     // MARK: - Recap and personalization
     public static let recap = "sparkles.rectangle.stack"
     /// Personalization settings, Apple Intelligence.
