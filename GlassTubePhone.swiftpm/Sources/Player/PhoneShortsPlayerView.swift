@@ -20,6 +20,9 @@ struct PhoneShortsPlayerView: View {
     @State private var notices = NoticeCenter()
     /// The page, safe areas included: whether the Short is a card, and its size.
     @State private var pageSize = CGSize.zero
+    /// An iPad window smaller than the screen, with its own controls in the top-leading corner:
+    /// Close moves to the other one, as in the main player.
+    @State private var isWindowed = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.innerTubeAPI) private var api
@@ -57,13 +60,14 @@ struct PhoneShortsPlayerView: View {
         .ignoresSafeArea()
         .onGeometryChange(for: CGSize.self, of: \.size) { pageSize = $0 }
         .background(.black)
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: isWindowed ? .topTrailing : .topLeading) {
             Button("Close", systemImage: AppSymbol.closePlayer) { dismiss() }
                 .labelStyle(.iconOnly)
                 .font(.title3.weight(.semibold))
                 .buttonStyle(.glass)
                 .hoverEffect(.highlight)
                 .padding()
+                .readsWindowed($isWindowed)
         }
         .playerKeyCommands([
             PlayerKeyCommand(title: "Previous Short", key: .upArrow) { move(by: -1) },
