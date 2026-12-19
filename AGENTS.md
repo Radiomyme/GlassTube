@@ -45,3 +45,4 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 
 ## Where things are
 - Tests how-to: docs/how-to/run-tests.md · Device logs: docs/how-to/device-logs.md
+- App icons, Top Shelf images and the README logo: rendered by `scripts/logo/generate.sh --install` from `scripts/logo/source.jpg`; change the generator, not the PNGs.
