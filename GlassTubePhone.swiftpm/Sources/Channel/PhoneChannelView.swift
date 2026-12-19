@@ -17,6 +17,9 @@ struct PhoneChannelView: View {
     @Environment(NoticeCenter.self) private var notices
     @State private var model = LazyModel<ChannelViewModel>()
     @State private var tab: Tab = .videos
+    @State private var width: CGFloat = 0
+
+    private var isWide: Bool { width >= AdaptiveLayout.wideWidth }
 
     private var vm: ChannelViewModel { model { ChannelViewModel(api: api) } }
     private var showsShorts: Bool { !vm.shorts.isEmpty && !store.settings.hideShorts }
@@ -36,6 +39,7 @@ struct PhoneChannelView: View {
                             Text("Shorts").tag(Tab.shorts)
                         }
                         .pickerStyle(.segmented)
+                        .frame(maxWidth: 360)
                         .padding(.horizontal)
                     }
                     if tab == .shorts, showsShorts {
@@ -48,6 +52,7 @@ struct PhoneChannelView: View {
             }
             .padding(.bottom)
         }
+        .onWidthChange { width = $0 }
         .overlay {
             if vm.channel == nil {
                 FeedStatus(isLoading: vm.error == nil, isEmpty: true, error: vm.error) {
@@ -56,6 +61,7 @@ struct PhoneChannelView: View {
                 }
             }
         }
+        .refreshCommand { vm.load(channelId: channelId) }
         .onChange(of: showsShorts) { _, shows in if !shows { tab = .videos } }
         .navigationTitle(vm.channel?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -76,24 +82,42 @@ struct PhoneChannelView: View {
                     .aspectRatio(6, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: PhoneTheme.cornerRadius))
             }
-            HStack(spacing: 14) {
-                ChannelAvatar(url: channel.thumbnailURL, size: 64)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(channel.title).font(.title3.bold())
-                    if let subscribers = channel.subscriberCount {
-                        Text(subscribers).font(.subheadline).foregroundStyle(.secondary)
-                    }
+            // In a wide window the buttons sit beside the name; under the description otherwise.
+            if isWide {
+                HStack(spacing: 14) {
+                    identity(channel)
+                    Spacer(minLength: 24)
+                    buttons(channel)
                 }
+            } else {
+                identity(channel)
             }
             if let description = channel.description, !description.isEmpty {
                 Text(description).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                    .frame(maxWidth: AdaptiveLayout.readableWidth, alignment: .leading)
             }
-            HStack(spacing: 10) {
-                subscribeButton(channel)
-                sponsorBlockButton(channel)
-            }
+            if !isWide { buttons(channel) }
         }
         .padding(.horizontal)
+    }
+
+    private func identity(_ channel: Channel) -> some View {
+        HStack(spacing: 14) {
+            ChannelAvatar(url: channel.thumbnailURL, size: 64)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(channel.title).font(.title3.bold())
+                if let subscribers = channel.subscriberCount {
+                    Text(subscribers).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func buttons(_ channel: Channel) -> some View {
+        HStack(spacing: 10) {
+            subscribeButton(channel)
+            sponsorBlockButton(channel)
+        }
     }
 
     /// Signed in, the account's subscription; signed out, a favorite kept on the device.

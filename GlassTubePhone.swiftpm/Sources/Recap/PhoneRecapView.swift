@@ -9,6 +9,10 @@ struct PhoneRecapView: View {
     let period: RecapPeriod
     @Environment(AppServices.self) private var services
     @State private var model = LazyModel<RecapViewModel>()
+    @State private var width: CGFloat = 0
+
+    /// The widest the cards get together, in two columns.
+    private static let maxWidth: CGFloat = 1100
 
     private var vm: RecapViewModel {
         model {
@@ -30,8 +34,11 @@ struct PhoneRecapView: View {
                     Text(yearLabel).tag(yearChoice)
                 }
                 .pickerStyle(.segmented)
+                .frame(maxWidth: 420)
                 if vm.stats.hasEnoughData {
-                    PhoneRecapCards(stats: vm.stats, text: vm.text, isWriting: vm.isWriting)
+                    PhoneRecapCards(
+                        stats: vm.stats, text: vm.text, isWriting: vm.isWriting,
+                        isWide: width >= AdaptiveLayout.wideWidth)
                 } else {
                     ContentUnavailableView(
                         "Your Recap fills in as you watch.", systemImage: AppSymbol.recap,
@@ -42,6 +49,8 @@ struct PhoneRecapView: View {
                 }
             }
             .padding()
+            .onWidthChange { width = $0 }
+            .readableWidth(Self.maxWidth)
         }
         .navigationTitle("Recap")
         .navigationBarTitleDisplayMode(.inline)
@@ -82,33 +91,71 @@ struct PhoneRecapView: View {
 }
 
 /// The cards of a Recap with enough data, in order; a card with nothing to show is left out.
+/// `isWide`: under the first card, the others in two columns.
 struct PhoneRecapCards: View {
     let stats: RecapStats
     let text: RecapText
     let isWriting: Bool
+    var isWide = false
 
     /// Shorts get their own card from this many plays.
     static let shortsCardPlays = 10
+    private static let spacing: CGFloat = 16
 
     var body: some View {
         RecapHeroCard(stats: stats, text: text, isWriting: isWriting)
-        RecapTimeSplitCard(stats: stats)
+        if isWide {
+            HStack(alignment: .top, spacing: Self.spacing) {
+                VStack(spacing: Self.spacing) {
+                    RecapTimeSplitCard(stats: stats)
+                    topChannels
+                    topVideos
+                }
+                VStack(spacing: Self.spacing) {
+                    rhythm
+                    topGenres
+                    shorts
+                }
+            }
+        } else {
+            RecapTimeSplitCard(stats: stats)
+            rhythm
+            topChannels
+            topGenres
+            topVideos
+            shorts
+        }
+        RecapCountingSince(stats: stats)
+    }
+
+    @ViewBuilder private var rhythm: some View {
         if stats.series.contains(where: { $0.totalSeconds > 0 }) {
             RecapRhythmCard(stats: stats)
         }
+    }
+
+    @ViewBuilder private var topChannels: some View {
         if !stats.topChannels.isEmpty {
             RecapTopChannelsCard(stats: stats)
         }
+    }
+
+    @ViewBuilder private var topGenres: some View {
         if !stats.topGenres.isEmpty {
             RecapTopGenresCard(genres: stats.topGenres)
         }
+    }
+
+    @ViewBuilder private var topVideos: some View {
         if !stats.topVideos.isEmpty {
             RecapTopVideosCard(videos: stats.topVideos)
         }
+    }
+
+    @ViewBuilder private var shorts: some View {
         if stats.shortsPlays >= Self.shortsCardPlays {
             RecapShortsCard(stats: stats)
         }
-        RecapCountingSince(stats: stats)
     }
 }
 
@@ -136,9 +183,14 @@ private struct RecapHeroCard: View {
             personas
             summary
             if text.source == .appleIntelligence {
-                Label("Written on this iPhone by Apple Intelligence", systemImage: AppSymbol.sparkles)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.7))
+                Label(
+                    DeviceWording.text(
+                        iPhone: "Written on this iPhone by Apple Intelligence",
+                        iPad: "Written on this iPad by Apple Intelligence"),
+                    systemImage: AppSymbol.sparkles
+                )
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.7))
             }
         }
         .foregroundStyle(.white)

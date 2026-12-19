@@ -47,6 +47,9 @@ struct PhoneLibraryView: View {
     @State private var model = LazyModel<LibraryViewModel>()
     @State private var queueCount = 0
     @State private var showsSignIn = false
+    /// Channels in as many columns as the width holds; fewer with large text.
+    @ScaledMetric(relativeTo: .body) private var channelMinimum: CGFloat = 320
+    @State private var width: CGFloat = 0
 
     private var vm: LibraryViewModel { model { LibraryViewModel(api: api, section: section.model) } }
 
@@ -58,9 +61,11 @@ struct PhoneLibraryView: View {
             }
             .padding(.vertical, 8)
         }
+        .onWidthChange { width = $0 }
         .overlay { status }
         .navigationTitle("Library")
         .refreshable { vm.reload() }
+        .refreshCommand { vm.reload() }
         .sheet(isPresented: $showsSignIn) { PhoneSignInView() }
         .onChange(of: section) { _, section in vm.select(section.model) }
         .onChange(of: FeedFilter(store.settings, for: section.feed), initial: true) { _, filter in
@@ -112,15 +117,19 @@ struct PhoneLibraryView: View {
 
     @ViewBuilder private var content: some View {
         if section == .channels {
-            LazyVStack(spacing: 0) {
+            let columns = AdaptiveLayout.columns(width: width, minimum: channelMinimum, spacing: 0)
+            LazyVGrid(columns: AdaptiveLayout.gridItems(columns, spacing: 0), spacing: 0) {
                 ForEach(vm.channels) { channel in
-                    Button {
-                        navigate(.channel(id: channel.id))
-                    } label: {
-                        ChannelRow(channel: channel)
+                    VStack(spacing: 0) {
+                        Button {
+                            navigate(.channel(id: channel.id))
+                        } label: {
+                            ChannelRow(channel: channel)
+                        }
+                        .buttonStyle(.plain)
+                        .cardHoverEffect()
+                        Divider().padding(.leading, 76)
                     }
-                    .buttonStyle(.plain)
-                    Divider().padding(.leading, 76)
                 }
             }
         } else {
@@ -171,6 +180,8 @@ struct PhoneLibraryView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .cardHoverEffect()
+        .frame(maxWidth: AdaptiveLayout.readableWidth, alignment: .leading)
     }
 
     /// The Current Queue row, on Playlists while the queue has videos. `queueCount` keeps its
@@ -235,6 +246,8 @@ private struct PhoneLibraryRecapRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .cardHoverEffect()
+            .frame(maxWidth: AdaptiveLayout.readableWidth, alignment: .leading)
         }
     }
 }
@@ -259,7 +272,10 @@ extension PhoneLibraryView {
         case .nothingWatched:
             ContentUnavailableView(
                 "Nothing Watched Yet", systemImage: AppSymbol.recentSearch,
-                description: Text("Videos you watch on this iPhone appear here."))
+                description: Text(
+                    DeviceWording.text(
+                        iPhone: "Videos you watch on this iPhone appear here.",
+                        iPad: "Videos you watch on this iPad appear here.")))
         }
     }
 }

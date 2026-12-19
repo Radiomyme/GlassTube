@@ -49,6 +49,7 @@ struct PhonePlaylistView: View {
             }
         }
         .refreshable { vm.load(playlistId: playlistId, refresh: true) }
+        .refreshCommand { vm.load(playlistId: playlistId, refresh: true) }
         .onAppear { vm.load(playlistId: playlistId) }
         .onDisappear { vm.cancelLoading() }
         .onChange(of: FeedFilter(store.settings, for: .playlist), initial: true) { _, filter in vm.filter = filter }
