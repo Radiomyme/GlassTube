@@ -4,70 +4,118 @@ import SwiftUI
 /// Settings, in the same pages as on Apple TV: Account, Home & Feeds, Personalization, Player,
 /// SponsorBlock & DeArrow, Interface, Playback Check and About. The TV-only ones (display mode, video codec,
 /// end cards, the remote's Up button, the Settings PIN) are left out.
+/// With `selection`, the list of a split view: a row selects its page, shown beside the list.
+/// Without, each row pushes its page.
 struct PhoneSettingsView: View {
+    var selection: Binding<SettingsPage?>?
     @Environment(AuthService.self) private var auth
 
     var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    AccountSettings()
-                } label: {
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text(
-                                auth.isSignedIn
-                                    ? auth.accountName ?? String(localized: "Account") : String(localized: "Account"))
-                            if !auth.isSignedIn {
-                                Text("Not signed in").font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    } icon: {
-                        Image(systemName: AppSymbol.personCircle)
-                    }
-                }
-            }
-            Section {
-                NavigationLink {
-                    HomeAndFeedsSettings()
-                } label: {
-                    Label("Home & Feeds", systemImage: AppSymbol.home)
-                }
-                NavigationLink {
-                    PersonalizationSettings()
-                } label: {
-                    Label("Personalization", systemImage: AppSymbol.sparkles)
-                }
-                NavigationLink {
-                    PlayerSettings()
-                } label: {
-                    Label("Player", systemImage: AppSymbol.tvPlay)
-                }
-                NavigationLink {
-                    SponsorBlockSettings()
-                } label: {
-                    Label("SponsorBlock & DeArrow", systemImage: AppSymbol.skipSegment)
-                }
-                NavigationLink {
-                    InterfaceSettings()
-                } label: {
-                    Label("Interface", systemImage: AppSymbol.appearance)
-                }
-            }
-            Section {
-                NavigationLink {
-                    PlaybackCheckSettings()
-                } label: {
-                    Label("Playback Check", systemImage: AppSymbol.playbackCheck)
-                }
-                NavigationLink {
-                    AboutSettings()
-                } label: {
-                    Label("About", systemImage: AppSymbol.info)
-                }
+        if let selection {
+            List(selection: selection) { sections }
+                .navigationTitle("Settings")
+        } else {
+            List { sections }
+                .navigationTitle("Settings")
+        }
+    }
+
+    @ViewBuilder private var sections: some View {
+        Section { row(.account) }
+        Section {
+            ForEach([SettingsPage.homeAndFeeds, .personalization, .player, .sponsorBlock, .interface], id: \.self) {
+                row($0)
             }
         }
-        .navigationTitle("Settings")
+        Section {
+            row(.playbackCheck)
+            row(.about)
+        }
+    }
+
+    @ViewBuilder private func row(_ page: SettingsPage) -> some View {
+        if selection != nil {
+            NavigationLink(value: page) { label(page) }
+        } else {
+            NavigationLink {
+                page.destination
+            } label: {
+                label(page)
+            }
+        }
+    }
+
+    @ViewBuilder private func label(_ page: SettingsPage) -> some View {
+        switch page {
+        case .account:
+            Label {
+                VStack(alignment: .leading) {
+                    Text(
+                        auth.isSignedIn
+                            ? auth.accountName ?? String(localized: "Account") : String(localized: "Account"))
+                    if !auth.isSignedIn {
+                        Text("Not signed in").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } icon: {
+                Image(systemName: AppSymbol.personCircle)
+            }
+        case .homeAndFeeds: Label("Home & Feeds", systemImage: AppSymbol.home)
+        case .personalization: Label("Personalization", systemImage: AppSymbol.sparkles)
+        case .player: Label("Player", systemImage: AppSymbol.tvPlay)
+        case .sponsorBlock: Label("SponsorBlock & DeArrow", systemImage: AppSymbol.skipSegment)
+        case .interface: Label("Interface", systemImage: AppSymbol.appearance)
+        case .playbackCheck: Label("Playback Check", systemImage: AppSymbol.playbackCheck)
+        case .about: Label("About", systemImage: AppSymbol.info)
+        }
+    }
+}
+
+/// A page of Settings.
+enum SettingsPage: Hashable {
+    case account, homeAndFeeds, personalization, player, sponsorBlock, interface, playbackCheck, about
+
+    @MainActor @ViewBuilder var destination: some View {
+        switch self {
+        case .account: AccountSettings()
+        case .homeAndFeeds: HomeAndFeedsSettings()
+        case .personalization: PersonalizationSettings()
+        case .player: PlayerSettings()
+        case .sponsorBlock: SponsorBlockSettings()
+        case .interface: InterfaceSettings()
+        case .playbackCheck: PlaybackCheckSettings()
+        case .about: AboutSettings()
+        }
+    }
+}
+
+/// The Settings tab: pages pushed over the list in a narrow window; in a wide one, the list
+/// beside the page it selects, as in the Settings app.
+struct SettingsTab: View {
+    /// The tab's pushed pages (`PhoneRoute`); a page's own links push over them.
+    @Binding var path: [PhoneRoute]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var page: SettingsPage? = .account
+    /// The list stays beside the page, also in portrait.
+    @State private var columns: NavigationSplitViewVisibility = .all
+
+    var body: some View {
+        if sizeClass == .regular {
+            NavigationSplitView(columnVisibility: $columns) {
+                PhoneSettingsView(selection: $page)
+            } detail: {
+                NavigationStack(path: $path) {
+                    (page ?? .account).destination.phoneRoutes($path)
+                }
+                .id(page)
+            }
+            .navigationSplitViewStyle(.balanced)
+            .onChange(of: page) { path = [] }
+        } else {
+            NavigationStack(path: $path) {
+                PhoneSettingsView().phoneRoutes($path)
+            }
+        }
     }
 }
 
