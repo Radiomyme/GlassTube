@@ -25,15 +25,20 @@ struct PhoneSignInView: View {
             }
             .padding(24)
             .padding(.top, 24)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) {
                         auth.cancelSignIn()
                         dismiss()
                     }
+                    .keyboardShortcut(.cancelAction)
                 }
             }
         }
+        // A form sheet on iPad, not the whole screen; on iPhone, a sheet as before.
+        .presentationSizing(.form)
         .alert("Sign-In Failed", isPresented: $showsError, presenting: auth.error) { _ in
             Button("Try Again") { Task { await auth.beginSignIn() } }
             // Nothing runs after a failure: staying would leave "Connecting to Google…" spinning.

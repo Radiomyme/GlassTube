@@ -127,7 +127,10 @@ struct PlayerSettings: View {
             Section {
                 Toggle("Play in Background", isOn: $store.settings.playsInBackground)
             } footer: {
-                Text("A video goes on playing, sound only, when you leave the app or lock the iPhone.")
+                Text(
+                    DeviceWording.text(
+                        iPhone: "A video goes on playing, sound only, when you leave the app or lock the iPhone.",
+                        iPad: "A video goes on playing, sound only, when you leave the app or lock the iPad."))
             }
         }
         .navigationTitle("Player")

@@ -1,10 +1,15 @@
 import GlassTubeKit
 import SwiftUI
 
-/// Opens the player, or the Shorts player, over the tabs, from any screen.
+/// Opens the player, or the Shorts player, over the tabs, from any screen. One per window; one
+/// video plays at a time: a player opening in one iPad window closes the others' (two would
+/// play over each other and fight for the Lock Screen's controls).
 @MainActor
 @Observable
 final class PlayerPresenter {
+    /// Every window's presenter.
+    private static let all = NSHashTable<PlayerPresenter>.weakObjects()
+
     /// The video the player is open on; nil when it's closed.
     var video: Video?
     /// The Shorts the Shorts player is open on.
@@ -16,8 +21,15 @@ final class PlayerPresenter {
     @ObservationIgnored private var pictureInPicture: PhonePlayerSession?
     /// The kept session the next player opens with instead of a new one.
     @ObservationIgnored private var resuming: PhonePlayerSession?
+    /// Another window's player took over: this one's video doesn't go on in Picture in Picture.
+    @ObservationIgnored private var closedForAnotherWindow = false
+
+    init() {
+        Self.all.add(self)
+    }
 
     func play(_ video: Video) {
+        closeOtherWindowsPlayers()
         // Another video ends the one in Picture in Picture; the same one brings its player back.
         if let kept = pictureInPicture {
             pictureInPicture = nil
@@ -42,6 +54,10 @@ final class PlayerPresenter {
     /// The player closed during Picture in Picture: the window keeps playing `session`, its
     /// restore button opens the player again, and closing it ends the session.
     func keepInPictureInPicture(_ session: PhonePlayerSession) {
+        guard !closedForAnotherWindow else {
+            session.end()
+            return
+        }
         pictureInPicture = session
         session.restoreUserInterface = { [weak self, weak session] in
             guard let self, let session else { return }
@@ -78,11 +94,29 @@ final class PlayerPresenter {
     /// The Shorts player on `videos`, starting at `video`. `fetchesMore`: the list goes on with
     /// the Shorts feed (Home's Shorts), not for a channel's own Shorts.
     func playShorts(_ videos: [Video], startingAt video: Video, fetchesMore: Bool = false) {
+        closeOtherWindowsPlayers()
         // The Shorts take over: the video in Picture in Picture ends.
         pictureInPicture?.end()
         pictureInPicture = nil
         let index = videos.firstIndex { $0.id == video.id } ?? 0
         shorts = ShortsPresentation(videos: videos, startIndex: index, fetchesMore: fetchesMore)
+    }
+
+    /// The other windows' players close, and their videos in Picture in Picture end.
+    private func closeOtherWindowsPlayers() {
+        closedForAnotherWindow = false
+        for other in Self.all.allObjects where other !== self {
+            other.closeForAnotherWindow()
+        }
+    }
+
+    private func closeForAnotherWindow() {
+        guard video != nil || shorts != nil || pictureInPicture != nil else { return }
+        closedForAnotherWindow = true
+        pictureInPicture?.end()
+        pictureInPicture = nil
+        video = nil
+        shorts = nil
     }
 
     /// Closes the players, then opens `route` in the tab under them.

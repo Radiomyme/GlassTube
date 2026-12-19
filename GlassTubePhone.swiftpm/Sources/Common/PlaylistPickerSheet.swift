@@ -49,10 +49,12 @@ struct PlaylistPickerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationSizing(.form)
         .task { await load() }
     }
 

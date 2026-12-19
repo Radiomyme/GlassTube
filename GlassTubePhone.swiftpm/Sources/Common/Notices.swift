@@ -66,6 +66,8 @@ private struct NoticePresenting: ViewModifier {
 private struct NoticeBanner: View {
     @Binding var notice: Notice?
 
+    private static let maxWidth: CGFloat = 480
+
     var body: some View {
         ZStack {
             if let notice {
@@ -82,6 +84,8 @@ private struct NoticeBanner: View {
                 }
                 .padding(12)
                 .glassEffect(in: .rect(cornerRadius: 16))
+                // A banner, not a bar across a wide window.
+                .frame(maxWidth: Self.maxWidth)
                 .padding(.horizontal)
                 .id(notice.id)
                 .transition(.move(edge: .top).combined(with: .opacity))

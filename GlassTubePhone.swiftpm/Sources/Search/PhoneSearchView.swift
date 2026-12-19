@@ -10,6 +10,7 @@ struct PhoneSearchView: View {
 
     @Environment(SearchViewModel.self) private var search
     @Environment(SettingsStore.self) private var store
+    @Environment(SceneCommands.self) private var commands
     @State private var isSearchPresented = false
     @FocusState private var isFieldFocused: Bool
 
@@ -53,6 +54,12 @@ struct PhoneSearchView: View {
             isSearchPresented = true
             isFieldFocused = true
         }
+        // ⌘F: the field takes the keyboard, also with results on screen.
+        .onChange(of: commands.searchFieldRequests) {
+            isSearchPresented = true
+            isFieldFocused = true
+        }
+        .refreshCommand { if search.searchedQuery != nil { search.search() } }
         .searchSuggestions {
             ForEach(suggestions, id: \.self) { suggestion in
                 Label(suggestion, systemImage: AppSymbol.search).searchCompletion(suggestion)
@@ -99,6 +106,7 @@ struct PhoneSearchView: View {
             }
         }
         .padding(.horizontal)
+        .readableWidth()
     }
 
     // MARK: - Filters

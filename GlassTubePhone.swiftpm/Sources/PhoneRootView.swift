@@ -2,20 +2,26 @@ import GlassTubeKit
 import SwiftUI
 
 /// The tabs, as on Apple TV (Home, Library, Settings, and Search), each with its own pages,
-/// and the players over them: any screen plays through `PlayerPresenter`.
+/// and the players over them: any screen plays through `PlayerPresenter`. A tab bar on iPhone;
+/// in a wide window the tabs can also show as a sidebar. One per window: each iPad window has
+/// its own tabs, pages, search and player over the app's shared services.
 struct PhoneRootView: View {
     enum Section: Hashable {
         case home, library, settings, search
     }
 
-    @State private var selection: Section = .home
+    @Environment(\.innerTubeAPI) private var api
+    @State private var commands = SceneCommands()
     @State private var paths: [Section: [PhoneRoute]] = [:]
     @State private var player = PlayerPresenter()
     @State private var notices = NoticeCenter()
+    /// This window's search: another window's query and results don't show here.
+    @State private var search = LazyModel<SearchViewModel>()
 
     var body: some View {
         @Bindable var player = player
-        TabView(selection: $selection) {
+        @Bindable var commands = commands
+        TabView(selection: $commands.tab) {
             Tab("Home", systemImage: AppSymbol.home, value: .home) {
                 stack(.home) { PhoneHomeView() }
             }
@@ -23,14 +29,18 @@ struct PhoneRootView: View {
                 stack(.library) { PhoneLibraryView() }
             }
             Tab("Settings", systemImage: AppSymbol.settings, value: .settings) {
-                stack(.settings) { PhoneSettingsView() }
+                SettingsTab(path: path(.settings))
             }
             Tab("Search", systemImage: AppSymbol.search, value: .search, role: .search) {
                 stack(.search) { PhoneSearchView() }
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
         .notices(notices)
         .environment(player)
+        .environment(commands)
+        .environment(search { SearchViewModel(api: api) })
+        .focusedSceneValue(commands)
         .fullScreenCover(item: $player.video) { video in
             PhonePlayerView(video: video).environment(player)
         }
@@ -38,16 +48,21 @@ struct PhoneRootView: View {
             PhoneShortsPlayerView(videos: shorts.videos, startIndex: shorts.startIndex, fetchesMore: shorts.fetchesMore)
                 .environment(player)
         }
+        .onChange(of: player.video != nil || player.shorts != nil) { _, shown in commands.isPlayerShown = shown }
         .onAppear {
             // The page under the player may already be that page (a video from its channel).
             player.leaveForRoute = { route in
-                if paths[selection]?.last != route { paths[selection, default: []].append(route) }
+                if paths[commands.tab]?.last != route { paths[commands.tab, default: []].append(route) }
             }
         }
     }
 
+    private func path(_ section: Section) -> Binding<[PhoneRoute]> {
+        Binding(get: { paths[section] ?? [] }, set: { paths[section] = $0 })
+    }
+
     private func stack(_ section: Section, @ViewBuilder root: () -> some View) -> some View {
-        let path = Binding(get: { paths[section] ?? [] }, set: { paths[section] = $0 })
+        let path = path(section)
         return NavigationStack(path: path) {
             root().phoneRoutes(path)
         }

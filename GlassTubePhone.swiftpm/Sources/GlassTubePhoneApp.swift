@@ -21,6 +21,8 @@ struct GlassTubePhoneApp: App {
                 .modifier(ThemeFromSettings())
                 .appServices(services)
         }
+        // The tabs, search and refresh from a hardware keyboard, and in the iPad's menu bar.
+        .commands { GlassTubeCommands() }
         // The token can have expired while the app was in the background.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }

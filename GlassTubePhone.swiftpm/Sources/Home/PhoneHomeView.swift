@@ -17,6 +17,8 @@ struct PhoneHomeView: View {
     /// Home is on screen, not under a pushed page or another tab: only then does coming back
     /// to the app reload it (a reload would replace the open "see all" list).
     @State private var isShown = false
+    /// The page's width: a wide window gets the billboard as a banner.
+    @State private var width: CGFloat = 0
 
     /// A stored sign-in whose token expired waits this long for the refreshed one before
     /// loading without it (offline, the refresh doesn't come).
@@ -34,9 +36,10 @@ struct PhoneHomeView: View {
                     Button {
                         player.open(featured, navigate: navigate)
                     } label: {
-                        FeaturedVideoCard(video: featured)
+                        FeaturedVideoCard(video: featured, pageWidth: width)
                     }
                     .buttonStyle(.plain)
+                    .cardHoverEffect(cornerRadius: FeaturedVideoCard.cornerRadius)
                     .videoMenu(featured)
                     .padding(.horizontal)
                 }
@@ -56,6 +59,7 @@ struct PhoneHomeView: View {
             }
             .padding(.vertical)
         }
+        .onWidthChange { width = $0 }
         .overlay {
             FeedStatus(
                 isLoading: home.isLoading || home.loadedAt == nil, isEmpty: isEmpty,
@@ -64,6 +68,7 @@ struct PhoneHomeView: View {
         }
         .navigationTitle("GlassTube")
         .refreshable { await home.refresh() }
+        .refreshCommand { Task { await home.refresh() } }
         .task(id: AuthState(token: auth.accessToken, isSignedIn: auth.isSignedIn)) {
             home.featuredCount = 1
             home.usesLocalProfile = learnsFromWatching
@@ -158,30 +163,79 @@ private extension HomeRow {
     }
 }
 
-/// The Home billboard: a large thumbnail with the title over it.
+/// The Home billboard: a large thumbnail with the title over it. In a wide window, a banner
+/// instead (the picture cropped to a wider frame, the title larger on its left), so it doesn't
+/// take the whole screen.
 private struct FeaturedVideoCard: View {
     let video: Video
+    /// Home's width, the card's margins included.
+    let pageWidth: CGFloat
+
+    static let cornerRadius: CGFloat = 16
+    /// The banner's shape, and the tallest it gets on the largest screens.
+    private static let bannerRatio: CGFloat = 2.4
+    private static let bannerMaxHeight: CGFloat = 540
+
+    private var isWide: Bool { pageWidth >= AdaptiveLayout.wideWidth }
+    private var bannerHeight: CGFloat { min((pageWidth - 32) / Self.bannerRatio, Self.bannerMaxHeight) }
 
     var body: some View {
         DeArrowBranded(video: video) { video in
-            ThumbnailView(
-                urls: ([video.deArrowThumbnailURL, video.maxResThumbnailURL].compactMap { $0 }
-                    + video.highResThumbnailFallbackURLs).uniqued(),
-                maxPixelSize: 1280
-            )
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(video.shownTitle).font(.title3.bold()).lineLimit(2)
-                    Text(video.channelTitle).font(.subheadline).foregroundStyle(.secondary)
+            Group {
+                if isWide {
+                    Color.clear
+                        .frame(maxWidth: .infinity)
+                        .frame(height: bannerHeight)
+                        .overlay { thumbnail(video) }
+                        .overlay(alignment: .bottomLeading) { bannerText(video) }
+                } else {
+                    thumbnail(video)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .overlay(alignment: .bottomLeading) { caption(video) }
                 }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    .linearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
             }
-            .clipShape(.rect(cornerRadius: 16))
+            .clipShape(.rect(cornerRadius: Self.cornerRadius))
             .contentShape(.rect)
+        }
+    }
+
+    private func thumbnail(_ video: Video) -> some View {
+        ThumbnailView(
+            urls: ([video.deArrowThumbnailURL, video.maxResThumbnailURL].compactMap { $0 }
+                + video.highResThumbnailFallbackURLs).uniqued(),
+            maxPixelSize: isWide ? 1920 : 1280
+        )
+    }
+
+    private func caption(_ video: Video) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(video.shownTitle).font(.title3.bold()).lineLimit(2)
+            Text(video.channelTitle).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.linearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
+    }
+
+    /// The banner's text, on its lower left over a shade that keeps it legible on any picture.
+    private func bannerText(_ video: Video) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(video.channelTitle).font(.headline).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+            Text(video.shownTitle).font(.largeTitle.bold()).lineLimit(3).minimumScaleFactor(0.7)
+            if !video.metadataLine.isEmpty {
+                Text(video.metadataLine).font(.subheadline).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+            }
+        }
+        .foregroundStyle(.white)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: 560, alignment: .leading)
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .background {
+            ZStack {
+                LinearGradient(colors: [.black.opacity(0.75), .clear], startPoint: .leading, endPoint: .center)
+                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+            }
         }
     }
 }
@@ -193,6 +247,9 @@ private struct HomeRowSection: View {
     @Environment(TVHomeFeedViewModel.self) private var home
     @Environment(PlayerPresenter.self) private var player
     @Environment(\.navigate) private var navigate
+    /// The narrowest a card gets: a wider window shows more cards, larger text fewer.
+    @ScaledMetric(relativeTo: .body) private var videoMinimum: CGFloat = 280
+    @ScaledMetric(relativeTo: .body) private var shortMinimum: CGFloat = 170
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -227,7 +284,11 @@ private struct HomeRowSection: View {
             if let subtitle = row.subtitle {
                 Text(subtitle).font(.footnote).foregroundStyle(.secondary)
             } else if row.kind == .forYou {
-                Text("From what you watch on this iPhone").font(.footnote).foregroundStyle(.secondary)
+                Text(
+                    DeviceWording.text(
+                        iPhone: "From what you watch on this iPhone", iPad: "From what you watch on this iPad")
+                )
+                .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .multilineTextAlignment(.leading)
@@ -246,31 +307,38 @@ private struct HomeRowSection: View {
 
     private var cards: some View {
         ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: 14) {
+            LazyHStack(alignment: .top, spacing: AdaptiveLayout.rowSpacing) {
                 ForEach(row.cards, id: \.gridID) { video in
                     if row.kind == .shorts {
                         Button {
                             player.playShorts(row.videos, startingAt: video, fetchesMore: true)
                         } label: {
-                            ShortCard(video: video).frame(width: 140)
+                            ShortCard(video: video)
+                                .containerRelativeFrame(.horizontal) { length, _ in
+                                    AdaptiveLayout.rowCardWidth(length: length, minimum: shortMinimum)
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .buttonStyle(.plain)
+                        .cardHoverEffect()
                         .videoMenu(video, context: .short)
                     } else if video.isPlaylistCard {
                         // A playlist has no video menu: its actions would act on a placeholder.
                         Button {
                             player.open(video, navigate: navigate)
                         } label: {
-                            VideoCard(video: video).frame(width: 250)
+                            videoCard(video)
                         }
                         .buttonStyle(.plain)
+                        .cardHoverEffect()
                     } else {
                         Button {
                             player.open(video, navigate: navigate)
                         } label: {
-                            VideoCard(video: video).frame(width: 250)
+                            videoCard(video)
                         }
                         .buttonStyle(.plain)
+                        .cardHoverEffect()
                         .videoMenu(video)
                     }
                 }
@@ -280,6 +348,15 @@ private struct HomeRowSection: View {
         .scrollTargetBehavior(.viewAligned)
         .contentMargins(.horizontal, 16, for: .scrollContent)
         .scrollIndicators(.hidden)
+    }
+
+    private func videoCard(_ video: Video) -> some View {
+        // Its own height: a two-line title beside a one-line one must not shrink its thumbnail.
+        VideoCard(video: video)
+            .containerRelativeFrame(.horizontal) { length, _ in
+                AdaptiveLayout.rowCardWidth(length: length, minimum: videoMinimum)
+            }
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
