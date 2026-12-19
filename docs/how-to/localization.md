@@ -27,9 +27,9 @@
 **Total keys: 346** (plus the empty key). All 345 that need translating are translated in all 15 languages. Check with
 the coverage snippet at the end.
 
-The strings file lives in the app target, not in the SmartTubeKit or SmartTubeTV packages:
+The strings file lives in the app target, not in the GlassTubeKit or GlassTubeTV packages:
 ```
-SmartTubeApp/SmartTube tvOS/Localizable.xcstrings
+GlassTubeApp/GlassTube tvOS/Localizable.xcstrings
 ```
 SwiftUI's `Text("…")` looks its key up in the app's main bundle, and iOS picks the app's language
 from the languages the main bundle has. With the catalog in the package, the app shipped no
@@ -99,7 +99,7 @@ Overwrites every entry for that language, even ones that already exist.
    ```
    Use the [xcstrings language code](https://developer.apple.com/documentation/xcode/choosing-localization-regions-and-scripts) as the key and the [Google Translate language code](https://py-googletrans.readthedocs.io/en/latest/#googletrans-languages) as the value. Usually they match; notable exceptions are `pt-BR → pt` and `zh-Hans → zh-CN`.
 
-2. Add the language in Xcode: open `SmartTubeApp/SmartTubeApp.xcodeproj`, select the project,
+2. Add the language in Xcode: open `GlassTubeApp/GlassTubeApp.xcodeproj`, select the project,
    then Info › Localizations › +. Do not edit `project.pbxproj` by hand (a hook blocks it).
 
 3. Run the script:
@@ -117,16 +117,16 @@ New strings use the English text itself as the key: a literal in `Text("My New F
 `String(localized: "My New Feature")`.
 
 Xcode only adds keys from the app target's own sources to the catalog, so it doesn't pick up new
-strings in the packages. The build still writes what it extracts from SmartTubeKit and SmartTubeTV to `.stringsdata`
+strings in the packages. The build still writes what it extracts from GlassTubeKit and GlassTubeTV to `.stringsdata`
 files; after `just build-tvos`, this lists the keys the catalog lacks:
 
 ```bash
 python3 - <<'EOF'
 import glob, json, os
-derived = os.path.expanduser("~/DevTemp/smarttube/derived-data/xcode/Build/Intermediates.noindex")
-catalog = json.load(open("SmartTubeApp/SmartTube tvOS/Localizable.xcstrings"))["strings"]
+derived = os.path.expanduser("~/DevTemp/glasstube/derived-data/xcode/Build/Intermediates.noindex")
+catalog = json.load(open("GlassTubeApp/GlassTube tvOS/Localizable.xcstrings"))["strings"]
 found = set()
-for package in ("SmartTubeKit", "SmartTubeTV"):
+for package in ("GlassTubeKit", "GlassTubeTV"):
     for f in glob.glob(f"{derived}/{package}.build/**/*.stringsdata", recursive=True):
         for entries in json.load(open(f)).get("tables", {}).values():
             found.update(e["key"] for e in entries)
@@ -145,7 +145,7 @@ script only fills missing languages of keys that are already in the catalog.
 ```bash
 python3 - <<'EOF'
 import json
-with open('SmartTubeApp/SmartTube tvOS/Localizable.xcstrings') as f:
+with open('GlassTubeApp/GlassTube tvOS/Localizable.xcstrings') as f:
     data = json.load(f)
 strings = data['strings']
 total = len(strings)

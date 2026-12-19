@@ -4,6 +4,14 @@ GlassTube's changes come first; the original SmartTube for Apple TV history foll
 
 ---
 
+## Unreleased
+
+### Changed
+- The code is named GlassTube throughout: the packages GlassTubeCore, GlassTubeKit and GlassTubeTV,
+  the Xcode project GlassTubeApp (app target and scheme GlassTube tvOS, UI tests GlassTubeTVUITests),
+  GlassTube.xcworkspace and the iPhone app package GlassTubePhone.swiftpm. Settings, history and
+  sign-in saved by earlier builds are kept: what is stored on the device keeps its old name
+
 ## GlassTube – 2026-12-17
 
 Forked from SmartTube for Apple TV 6.1.

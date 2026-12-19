@@ -123,7 +123,7 @@ player GlassTube keeps unchanged.</sub>
 </table>
 
 The iPhone app has the Apple TV app's screens, laid out for a phone, on the same playback engine
-(SmartTubeKit): the same stream choice and fallbacks, SponsorBlock, DeArrow and history.
+(GlassTubeKit): the same stream choice and fallbacks, SponsorBlock, DeArrow and history.
 
 - **Home**: the featured video, the rows (each opens in full), Shorts in a swipeable player.
 - **Search**: suggestions, recent searches and the filters (sort, date, type, length).
@@ -140,7 +140,7 @@ The iPhone app has the Apple TV app's screens, laid out for a phone, on the same
 A video goes on playing, sound only, in the background and on the lock screen (Settings ›
 Player › Play in Background). The app is in English and French.
 
-To run it, open `SmartTube.xcworkspace` in Xcode and pick the **GlassTube** scheme, set your team
+To run it, open `GlassTube.xcworkspace` in Xcode and pick the **GlassTube** scheme, set your team
 and a bundle identifier of your own under **Signing & Capabilities**, then run it on your iPhone. From the
 command line, `just build-phone` builds it for the simulator.
 
@@ -154,10 +154,10 @@ prebuilt releases, so you build and install it yourself.
    ```bash
    git clone https://github.com/Radiomyme/GlassTube
    cd GlassTube
-   open SmartTube.xcworkspace
+   open GlassTube.xcworkspace
    ```
 2. In Xcode, add your Apple ID under **Settings → Accounts**.
-3. Select the **SmartTube tvOS** target → **Signing & Capabilities**, keep "Automatically manage
+3. Select the **GlassTube tvOS** target → **Signing & Capabilities**, keep "Automatically manage
    signing" on, pick your team, and set a **Bundle Identifier** of your own (e.g.
    `com.yourname.glasstube`).
 4. Pair your Apple TV with Xcode (**Window → Devices and Simulators**), pick it as the run
@@ -167,21 +167,22 @@ With a free account, you have to install the app again every 7 days.
 
 ## Build and project layout
 
-The workspace has one scheme per app: **SmartTube tvOS** for Apple TV and **GlassTube** for
+The workspace has one scheme per app: **GlassTube tvOS** for Apple TV and **GlassTube** for
 iPhone. From the command line,
 `just build-tvos` builds it for the simulator without signing (`just build-phone` the iPhone app),
 and `just ci` runs the checks and unit tests. Run `just` to list all commands; [AGENTS.md](AGENTS.md) has the project's rules.
 
 ```
-SmartTubeCore/          Swift package: models, InnerTube API, SponsorBlock, DeArrow, stores
-SmartTubeKit/           Swift package: playback, view models and services, for tvOS and iOS
-SmartTubeTV/            Swift package: the tvOS views, on top of SmartTubeKit
-SmartTubeApp/           Xcode project: the tvOS app ("SmartTube tvOS") and its UI tests
-SmartTube.xcworkspace/  Xcode workspace: the tvOS app, the iPhone app and the packages
-SmartTubePhone.swiftpm/ App package: the iPhone app (preview), on top of SmartTubeKit
+GlassTubeCore/          Swift package: models, InnerTube API, SponsorBlock, DeArrow, stores
+GlassTubeKit/           Swift package: playback, view models and services, for tvOS and iOS
+GlassTubeTV/            Swift package: the tvOS views, on top of GlassTubeKit
+GlassTubeApp/           Xcode project: the tvOS app ("GlassTube tvOS") and its UI tests
+GlassTube.xcworkspace/  Xcode workspace: the tvOS app, the iPhone app and the packages
+GlassTubePhone.swiftpm/ App package: the iPhone app (preview), on top of GlassTubeKit
 ```
 
-The folders keep their SmartTube names, so changes from the original project still merge:
+The folders and modules are named GlassTube (they were SmartTube upstream); git follows the
+renames, so changes from the original project still merge:
 
 ```bash
 git remote add upstream https://github.com/Lacrowx/smarttube-tvos.git

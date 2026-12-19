@@ -10,7 +10,7 @@ All commands are `just` recipes (run `just` from the repo root to list them). Do
 ## Target simulator
 
 The UI tests run on a tvOS simulator. The default is set once in `justfile` (`sim`, currently
-`Apple TV 4K (4th generation)`); override it with `SMARTTUBE_SIM` or `just sim="<name>" test-ui`.
+`Apple TV 4K (4th generation)`); override it with `GLASSTUBE_SIM` or `just sim="<name>" test-ui`.
 
 ### One-time simulator setup
 
@@ -33,9 +33,9 @@ it without more RAM.
 
 ## Commands
 
-- `just test-unit` — Swift Testing unit tests: `just test-core` (SmartTubeCore on the Mac, no simulator),
-  then `just test-kit` (SmartTubeKit: playback and services) and `just test-tv` (SmartTubeTV: the tvOS
+- `just test-unit` — Swift Testing unit tests: `just test-core` (GlassTubeCore on the Mac, no simulator),
+  then `just test-kit` (GlassTubeKit: playback and services) and `just test-tv` (GlassTubeTV: the tvOS
   views), both on the tvOS Simulator.
-- `just test-ui` — tvOS UI tests (`SmartTubeTVUITests`), 3 parallel workers.
-- `just test-ui-one <SmartTubeTVUITests/Suite/testMethod>` — a single UI test.
+- `just test-ui` — tvOS UI tests (`GlassTubeTVUITests`), 3 parallel workers.
+- `just test-ui-one <GlassTubeTVUITests/Suite/testMethod>` — a single UI test.
 - Device/app log capture during a test run: `docs/how-to/device-logs.md`.
