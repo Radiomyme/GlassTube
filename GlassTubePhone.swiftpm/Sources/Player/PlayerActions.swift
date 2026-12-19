@@ -42,6 +42,7 @@ struct PlayerActions: View {
                     }
                     .buttonStyle(.glass)
                     .buttonBorderShape(.capsule)
+                    .pillHoverEffect()
                 }
                 pill("Comments", AppSymbol.comments, action: showComments)
                 PlaybackSettingsMenu(vm: vm)
@@ -70,10 +71,12 @@ struct PlayerActions: View {
                     Image(systemName: vm.likeStatus == .like ? AppSymbol.thumbsUpFilled : AppSymbol.thumbsUp)
                 }
             }
+            .pillHoverEffect()
             Divider().frame(height: 18)
             Button("Dislike", systemImage: AppSymbol.thumbsDown) { vm.dislike() }
                 .labelStyle(.iconOnly)
                 .symbolVariant(vm.likeStatus == .dislike ? .fill : .none)
+                .pillHoverEffect()
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
@@ -95,12 +98,14 @@ struct PlayerActions: View {
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
+        .pillHoverEffect()
     }
 
     private func pill(_ title: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(title, systemImage: symbol, action: action)
             .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
+            .pillHoverEffect()
     }
 
     private func toggleWatchLater(saved: Bool) {
@@ -175,6 +180,7 @@ private struct PlaybackSettingsMenu: View {
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
+        .pillHoverEffect()
     }
 
     private var format: Binding<UUID?> {
@@ -197,5 +203,13 @@ private struct PlaybackSettingsMenu: View {
 
     private var sleepTimer: Binding<Int?> {
         Binding(get: { vm.sleepTimerMinutes }, set: { vm.setSleepTimer(minutes: $0) })
+    }
+}
+
+extension View {
+    /// A pointer over a pill (iPad with a trackpad or mouse) lifts it, as the system's own
+    /// buttons do.
+    func pillHoverEffect() -> some View {
+        contentShape(.hoverEffect, .capsule).hoverEffect(.lift)
     }
 }

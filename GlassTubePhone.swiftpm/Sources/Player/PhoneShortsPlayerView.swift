@@ -5,7 +5,8 @@ import UIKit
 
 /// Shorts, full screen, one per page: swipe up for the next one. From the Shorts feed, more are
 /// fetched as the end comes near, and with Autoplay on the next one starts when one ends, as on
-/// Apple TV.
+/// Apple TV. In a page much wider than 9:16 (iPad, a phone in landscape) the Short is a card in
+/// the middle, its actions beside it, rather than cropped to fill the page.
 struct PhoneShortsPlayerView: View {
     @State private var videos: [Video]
     @State private var position: Int?
@@ -17,6 +18,8 @@ struct PhoneShortsPlayerView: View {
     @State private var feedEnded = false
     @State private var model = LazyModel<PlaybackViewModel>()
     @State private var notices = NoticeCenter()
+    /// The page, safe areas included: whether the Short is a card, and its size.
+    @State private var pageSize = CGSize.zero
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.innerTubeAPI) private var api
@@ -52,14 +55,22 @@ struct PhoneShortsPlayerView: View {
         .scrollPosition(id: $position)
         .scrollIndicators(.hidden)
         .ignoresSafeArea()
+        .onGeometryChange(for: CGSize.self, of: \.size) { pageSize = $0 }
         .background(.black)
         .overlay(alignment: .topLeading) {
             Button("Close", systemImage: AppSymbol.closePlayer) { dismiss() }
                 .labelStyle(.iconOnly)
                 .font(.title3.weight(.semibold))
                 .buttonStyle(.glass)
+                .hoverEffect(.highlight)
                 .padding()
         }
+        .playerKeyCommands([
+            PlayerKeyCommand(title: "Previous Short", key: .upArrow) { move(by: -1) },
+            PlayerKeyCommand(title: "Next Short", key: .downArrow) { move(by: 1) },
+            PlayerKeyCommand(title: "Play or Pause", key: .space) { vm.togglePlayPause() },
+            PlayerKeyCommand(title: "Close", key: .escape) { dismiss() },
+        ])
         .notices(notices)
         .environment(\.navigate, NavigateAction { presenter.leave(for: $0) })
         .onAppear { load(at: currentIndex) }
@@ -73,40 +84,122 @@ struct PhoneShortsPlayerView: View {
     }
 
     /// The playing Short shows the player; the others their thumbnail until they're scrolled to.
+    /// The Short keeps its place in the page whatever its form: a page that changes form keeps
+    /// its player.
     private func page(_ index: Int) -> some View {
         let video = shownVideo(at: index)
-        return ZStack {
-            if index == currentIndex {
-                PlayerLayerView(player: vm.player)
-                    .onTapGesture { vm.togglePlayPause() }
-                if vm.isLoading { ProgressView().tint(.white) }
-            } else {
-                ThumbnailView(
-                    urls: [video.portraitThumbnailURL].compactMap { $0 } + video.thumbnailCandidates, maxPixelSize: 720)
+        let card = cardSize
+        return HStack(spacing: Self.cardSpacing) {
+            // As wide as the actions on the other side: the Short stays in the middle.
+            if card != nil { Color.clear.frame(width: Self.actionsWidth) }
+            ZStack {
+                if index == currentIndex {
+                    PlayerLayerView(player: vm.player)
+                        .onTapGesture { vm.togglePlayPause() }
+                    if vm.isLoading { ProgressView().tint(.white) }
+                } else {
+                    ThumbnailView(
+                        urls: [video.portraitThumbnailURL].compactMap { $0 } + video.thumbnailCandidates,
+                        maxPixelSize: 720)
+                }
             }
+            .frame(width: card?.width, height: card?.height)
+            .overlay(alignment: .bottomLeading) { shortInfo(video, isCard: card != nil) }
+            .clipShape(.rect(cornerRadius: card == nil ? 0 : Self.cardCornerRadius))
+            if card != nil { cardActions(video) }
         }
-        .overlay(alignment: .bottomLeading) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if !video.channelTitle.isEmpty {
-                        Text(video.channelTitle).font(.subheadline.weight(.semibold))
-                    }
-                    Text(video.shownTitle).font(.footnote).lineLimit(3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The channel and title over the foot of the Short, with the actions' menu when there's no
+    /// room beside it.
+    private func shortInfo(_ video: Video, isCard: Bool) -> some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                if !video.channelTitle.isEmpty {
+                    Text(video.channelTitle).font(.subheadline.weight(.semibold))
                 }
-                Spacer()
-                Menu {
-                    VideoActionsMenu(video: video, context: .short)
-                } label: {
-                    Image(systemName: AppSymbol.more).font(.title2)
-                }
-                .buttonStyle(.glass)
+                Text(video.shownTitle).font(.footnote).lineLimit(3)
             }
-            .foregroundStyle(.white)
-            .shadow(radius: 4)
-            .padding()
-            .padding(.bottom, 24)
+            Spacer()
+            if !isCard { moreMenu(video).font(.title2) }
+        }
+        .foregroundStyle(.white)
+        .shadow(radius: 4)
+        .padding()
+        .padding(.bottom, isCard ? 0 : 24)
+        .background {
+            if isCard {
+                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+            }
         }
     }
+
+    /// Beside the card: the previous and next Shorts at the top, for a pointer (swiping and the
+    /// arrow keys work too), and Share and the actions' menu at the foot.
+    private func cardActions(_ video: Video) -> some View {
+        VStack(spacing: 14) {
+            Button("Previous Short", systemImage: AppSymbol.previousShort) { move(by: -1) }
+                .disabled(currentIndex == 0)
+            Button("Next Short", systemImage: AppSymbol.nextShort) { move(by: 1) }
+                .disabled(currentIndex >= videos.count - 1)
+            Spacer()
+            if let url = URL(string: "https://youtube.com/shorts/\(video.id)") {
+                ShareLink(item: url, subject: Text(video.title)) {
+                    Label("Share", systemImage: AppSymbol.share)
+                }
+            }
+            moreMenu(video)
+        }
+        .labelStyle(.iconOnly)
+        .font(.title3)
+        .controlSize(.large)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .tint(.white)
+        .frame(width: Self.actionsWidth, height: cardSize?.height)
+    }
+
+    private func moreMenu(_ video: Video) -> some View {
+        Menu {
+            VideoActionsMenu(video: video, context: .short)
+        } label: {
+            Label("More", systemImage: AppSymbol.more).labelStyle(.iconOnly)
+        }
+        .buttonStyle(.glass)
+        .hoverEffect(.highlight)
+    }
+
+    /// The Short's size as a card, in the middle of a page much wider than 9:16; nil when it
+    /// fills the page (a phone held upright, a narrow window).
+    private var cardSize: CGSize? {
+        guard pageSize.height > 0, pageSize.width >= pageSize.height * 9 / 16 * 1.1 else { return nil }
+        // Clear of the Close button above the card on a tall page; less on a short one, where
+        // the button is beside the card.
+        let margin = min(Self.cardVerticalMargin, max(16, pageSize.height * 0.06))
+        var height = pageSize.height - 2 * margin
+        var width = height * 9 / 16
+        // Room for the actions on one side and as much on the other, so the Short stays centred.
+        let maxWidth = pageSize.width - 2 * (Self.actionsWidth + Self.cardSpacing + 16)
+        if width > maxWidth {
+            width = maxWidth
+            height = width * 16 / 9
+        }
+        return CGSize(width: width.rounded(), height: height.rounded())
+    }
+
+    /// The previous or next Short, from the buttons beside the card or the arrow keys.
+    private func move(by offset: Int) {
+        let target = currentIndex + offset
+        guard videos.indices.contains(target) else { return }
+        withAnimation(.snappy) { position = target }
+    }
+
+    private static let cardCornerRadius: CGFloat = 20
+    /// Room above and below the card, at most.
+    private static let cardVerticalMargin: CGFloat = 64
+    private static let cardSpacing: CGFloat = 16
+    private static let actionsWidth: CGFloat = 56
 
     private func load(at index: Int) {
         guard videos.indices.contains(index) else { return }

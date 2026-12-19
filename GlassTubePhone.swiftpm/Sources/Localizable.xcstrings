@@ -421,6 +421,16 @@
         }
       }
     },
+    "Back 10 Seconds": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reculer de 10 secondes"
+          }
+        }
+      }
+    },
     "Background Listener": {
       "localizations": {
         "fr": {
@@ -657,6 +667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fermer"
+          }
+        }
+      }
+    },
+    "Close Comments": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer les commentaires"
           }
         }
       }
@@ -1091,6 +1111,16 @@
         }
       }
     },
+    "Exit Full Screen": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitter le plein écran"
+          }
+        }
+      }
+    },
     "Explorer": {
       "localizations": {
         "fr": {
@@ -1211,6 +1241,16 @@
         }
       }
     },
+    "Forward 10 Seconds": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avancer de 10 secondes"
+          }
+        }
+      }
+    },
     "From what you watch on this Apple TV": {
       "localizations": {
         "fr": {
@@ -1227,6 +1267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "D’après ce que vous regardez sur cet iPhone"
+          }
+        }
+      }
+    },
+    "Full Screen": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plein écran"
           }
         }
       }
@@ -1611,6 +1661,16 @@
         }
       }
     },
+    "More": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus"
+          }
+        }
+      }
+    },
     "Most often around %@": {
       "localizations": {
         "fr": {
@@ -1707,6 +1767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suivante"
+          }
+        }
+      }
+    },
+    "Next Short": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short suivant"
           }
         }
       }
@@ -2081,6 +2151,16 @@
         }
       }
     },
+    "Play or Pause": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture ou pause"
+          }
+        }
+      }
+    },
     "Playback Check": {
       "localizations": {
         "fr": {
@@ -2167,6 +2247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Précédente"
+          }
+        }
+      }
+    },
+    "Previous Short": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short précédent"
           }
         }
       }
