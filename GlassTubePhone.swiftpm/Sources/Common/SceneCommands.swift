@@ -9,13 +9,16 @@ final class SceneCommands {
     var tab: PhoneRootView.Section = .home
     /// Goes up each time ⌘F asks for the search field: Search gives it the keyboard.
     private(set) var searchFieldRequests = 0
-    /// A player covers the tabs: the page under it isn't refreshed.
+    /// A player covers the tabs: the page under it isn't refreshed, nor the tab or search field
+    /// behind it changed.
     var isPlayerShown = false
     /// What Refresh does on the page on screen, set by the page while it shows.
     private(set) var refresh: (@MainActor () -> Void)?
     @ObservationIgnored private var refreshOwner: UUID?
 
     var canRefresh: Bool { refresh != nil && !isPlayerShown }
+    /// The tabs and the search field are on screen, not under a player.
+    var canNavigate: Bool { !isPlayerShown }
 
     func focusSearchField() {
         tab = .search
@@ -68,7 +71,7 @@ struct GlassTubeCommands: Commands {
             Divider()
             Button("Search YouTube") { commands?.focusSearchField() }
                 .keyboardShortcut("f")
-                .disabled(commands == nil)
+                .disabled(commands?.canNavigate != true)
             Button("Refresh") { commands?.refresh?() }
                 .keyboardShortcut("r")
                 .disabled(commands?.canRefresh != true)
@@ -80,6 +83,6 @@ struct GlassTubeCommands: Commands {
     ) -> some View {
         Button(title) { commands?.tab = tab }
             .keyboardShortcut(key)
-            .disabled(commands == nil)
+            .disabled(commands?.canNavigate != true)
     }
 }
