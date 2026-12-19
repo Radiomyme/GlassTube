@@ -19,6 +19,10 @@ GlassTube's changes come first; the original SmartTube for Apple TV history foll
   the Xcode project GlassTubeApp (app target and scheme GlassTube tvOS, UI tests GlassTubeTVUITests),
   GlassTube.xcworkspace and the iPhone app package GlassTubePhone.swiftpm. Settings, history and
   sign-in saved by earlier builds are kept: what is stored on the device keeps its old name
+- A new logo: the glass play mark lit by an iridescent rim light on a deep indigo, violet and
+  rose ground. It is the Apple TV icon (with depth between its layers), the Top Shelf images and
+  the iPhone and iPad icon, which now also has dark and tinted versions. scripts/logo/generate.sh
+  renders every size from the artwork
 
 ## GlassTube – 2026-12-17
 

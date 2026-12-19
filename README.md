@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/glasstube-logo.jpg" width="220" alt="GlassTube logo"/>
+<img src="docs/glasstube-logo.png" width="220" alt="GlassTube logo"/>
 
 # GlassTube
 
