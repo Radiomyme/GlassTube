@@ -2971,6 +2971,16 @@
         }
       }
     },
+    "Texts are written on this iPad.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les textes sont rédigés sur cet iPad."
+          }
+        }
+      }
+    },
     "Texts are written on this iPhone.": {
       "localizations": {
         "fr": {

@@ -30,7 +30,12 @@ struct PersonalizationSettings: View {
                 Section {
                     Toggle("Use Apple Intelligence", isOn: $store.settings.appleIntelligenceEnabled)
                 } footer: {
-                    if intelligence.status != .turnedOff {
+                    if intelligence.status == .available {
+                        // Core's line names the iPhone: the device is only known here.
+                        Text(
+                            DeviceWording.text(
+                                iPhone: "Texts are written on this iPhone.", iPad: "Texts are written on this iPad."))
+                    } else if intelligence.status != .turnedOff {
                         Text(intelligence.status.displayText)
                     }
                 }
