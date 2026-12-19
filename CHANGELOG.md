@@ -6,6 +6,14 @@ GlassTube's changes come first; the original SmartTube for Apple TV history foll
 
 ## Unreleased
 
+### New
+- GlassTube for iPad: the iPhone app runs on iPad in all four orientations and at any window size
+  (Split View, Slide Over, Stage Manager), in several windows. A sidebar in wide windows; Home's
+  billboard becomes a banner and its rows show more, larger cards; the full lists, search results,
+  channels and playlists are grids; Recap's cards are in two columns; Settings shows its pages
+  beside the list. Hover effects for the pointer, and keyboard shortcuts: ⌘1–⌘4 for the tabs,
+  ⌘F to search, ⌘R to refresh, Esc to close a sheet. One video plays at a time across windows
+
 ### Changed
 - The code is named GlassTube throughout: the packages GlassTubeCore, GlassTubeKit and GlassTubeTV,
   the Xcode project GlassTubeApp (app target and scheme GlassTube tvOS, UI tests GlassTubeTVUITests),

@@ -1,7 +1,7 @@
 # GlassTube for Apple TV — agent guide
 
 Native Swift/SwiftUI YouTube client for tvOS (26.6+), the main app (scheme `GlassTube tvOS`), with an
-iPhone preview (iOS 26+) on the same layers: `GlassTubePhone.swiftpm/`, an app package (no project
+iPhone and iPad app (iOS/iPadOS 26+; layouts go by the window's width, never by the device) on the same layers: `GlassTubePhone.swiftpm/`, an app package (no project
 file; scheme `GlassTube` in `GlassTube.xcworkspace`, builds with `just build-phone`) with the tvOS app's screens in iPhone form. (The earlier
 iPhone/iPad/Mac app was removed at tag `ios-app-final`; its code doesn't come back as it was.)
 Three local packages: `GlassTubeCore/` (Foundation-only models/API/stores and the feed view models; builds

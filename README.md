@@ -123,7 +123,9 @@ player GlassTube keeps unchanged.</sub>
 </table>
 
 The iPhone app has the Apple TV app's screens, laid out for a phone, on the same playback engine
-(GlassTubeKit): the same stream choice and fallbacks, SponsorBlock, DeArrow and history.
+(GlassTubeKit): the same stream choice and fallbacks, SponsorBlock, DeArrow and history. The same
+app runs on iPad, in any orientation and any window size: a sidebar, grids that add columns as the
+window widens, Settings beside its pages, several windows, and keyboard shortcuts (⌘1–⌘4, ⌘F, ⌘R).
 
 - **Home**: the featured video, the rows (each opens in full), Shorts in a swipeable player.
 - **Search**: suggestions, recent searches and the filters (sort, date, type, length).
