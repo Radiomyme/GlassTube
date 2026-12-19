@@ -5,6 +5,9 @@
       location = "group:SmartTubeApp/SmartTubeApp.xcodeproj">
    </FileRef>
    <FileRef
+      location = "group:SmartTubePhone.swiftpm">
+   </FileRef>
+   <FileRef
       location = "group:SmartTubeTV">
    </FileRef>
    <FileRef

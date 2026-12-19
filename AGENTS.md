@@ -2,7 +2,7 @@
 
 Native Swift/SwiftUI YouTube client for tvOS (26.6+), the main app (scheme `SmartTube tvOS`), with an
 iPhone preview (iOS 26+) on the same layers: `SmartTubePhone.swiftpm/`, an app package (no project
-file; opens in Xcode, builds with `just build-phone`) with the tvOS app's screens in iPhone form. (The earlier
+file; scheme `GlassTube` in `SmartTube.xcworkspace`, builds with `just build-phone`) with the tvOS app's screens in iPhone form. (The earlier
 iPhone/iPad/Mac app was removed at tag `ios-app-final`; its code doesn't come back as it was.)
 Three local packages: `SmartTubeCore/` (Foundation-only models/API/stores and the feed view models; builds
 for tvOS, iOS and, as the unit-test host, macOS), `SmartTubeKit/` (the app layer without views: the

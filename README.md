@@ -140,8 +140,8 @@ The iPhone app has the Apple TV app's screens, laid out for a phone, on the same
 A video goes on playing, sound only, in the background and on the lock screen (Settings ›
 Player › Play in Background). The app is in English and French.
 
-To run it, open `SmartTubePhone.swiftpm` in Xcode, pick your team and a bundle
-identifier of your own under **Signing & Capabilities**, then run it on your iPhone. From the
+To run it, open `SmartTube.xcworkspace` in Xcode and pick the **GlassTube** scheme, set your team
+and a bundle identifier of your own under **Signing & Capabilities**, then run it on your iPhone. From the
 command line, `just build-phone` builds it for the simulator.
 
 ## Install
@@ -167,7 +167,8 @@ With a free account, you have to install the app again every 7 days.
 
 ## Build and project layout
 
-Run the **SmartTube tvOS** scheme on an Apple TV simulator. From the command line,
+The workspace has one scheme per app: **SmartTube tvOS** for Apple TV and **GlassTube** for
+iPhone. From the command line,
 `just build-tvos` builds it for the simulator without signing (`just build-phone` the iPhone app),
 and `just ci` runs the checks and unit tests. Run `just` to list all commands; [AGENTS.md](AGENTS.md) has the project's rules.
 
@@ -176,7 +177,7 @@ SmartTubeCore/          Swift package: models, InnerTube API, SponsorBlock, DeAr
 SmartTubeKit/           Swift package: playback, view models and services, for tvOS and iOS
 SmartTubeTV/            Swift package: the tvOS views, on top of SmartTubeKit
 SmartTubeApp/           Xcode project: the tvOS app ("SmartTube tvOS") and its UI tests
-SmartTube.xcworkspace/  Xcode workspace that references all four
+SmartTube.xcworkspace/  Xcode workspace: the tvOS app, the iPhone app and the packages
 SmartTubePhone.swiftpm/ App package: the iPhone app (preview), on top of SmartTubeKit
 ```
 
